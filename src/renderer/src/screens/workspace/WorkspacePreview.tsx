@@ -288,7 +288,7 @@ function PreviewPane({ task, project, cwd, sessionId }: { task: Task; project: P
                   height: 22,
                   background: 'var(--bg-panel-3)',
                   border: '1px solid var(--bd-2)',
-                  borderRadius: 4,
+                  borderRadius: 6,
                   padding: '0 8px',
                   color: 'var(--t2)',
                   font: "11.5px var(--font-mono)",

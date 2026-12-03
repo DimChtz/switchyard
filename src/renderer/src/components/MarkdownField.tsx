@@ -204,7 +204,7 @@ export function MarkdownField({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => edit.current(fn)}
             title={tip}
-            style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', font, userSelect: 'none' }}
+            style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', font, userSelect: 'none' }}
             hover={{ background: 'var(--bg-hover)', color: 'var(--t1)' }}
           >
             {l}
@@ -216,7 +216,7 @@ export function MarkdownField({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pickRef.current?.click()}
               title="Image - or paste a screenshot, or drop image files in"
-              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', userSelect: 'none' }}
+              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', userSelect: 'none' }}
               hover={{ background: 'var(--bg-hover)', color: 'var(--t1)' }}
             >
               <ImageIcon />
@@ -241,7 +241,7 @@ export function MarkdownField({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => attachRef.current?.click()}
               title="Attach a file - a PDF, a log, a spreadsheet… (or drop files in)"
-              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', userSelect: 'none' }}
+              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', userSelect: 'none' }}
               hover={{ background: 'var(--bg-hover)', color: 'var(--t1)' }}
             >
               <AttachIcon />

@@ -75,7 +75,7 @@ export function AcceptanceCriteria({ task }: { task: Task }): React.JSX.Element 
           onBlur={add}
           rows={2}
           placeholder={`What must be true when it's done? ${keyLabel('⇧↵')} for another line`}
-          style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 5, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
+          style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 7, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
         />
       ) : (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -139,7 +139,7 @@ function CriterionRow({
               if (editing !== null) onEdit(editing)
               setEditing(null)
             }}
-            style={{ font: '12.5px/1.45 var(--font-ui)', color: 'var(--t1)', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 4, padding: '1px 5px', outline: 'none' }}
+            style={{ font: '12.5px/1.45 var(--font-ui)', color: 'var(--t1)', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 6, padding: '1px 5px', outline: 'none' }}
           />
         ) : (
           <span onDoubleClick={() => setEditing(c.text)} title="Double-click to edit" style={{ font: '12.5px/1.45 var(--font-ui)', color: c.status === 'passed' ? 'var(--t2)' : 'var(--t1)', overflowWrap: 'anywhere' }}>
@@ -170,7 +170,7 @@ function CriterionRow({
 function Thumb({ path, onClick }: { path: string; onClick: () => void }): React.JSX.Element | null {
   const src = useEvidence(path)
   if (!src) return null
-  return <img src={src} onClick={onClick} alt="Evidence" title="The agent's screenshot - click to enlarge" style={{ width: 64, maxHeight: 48, objectFit: 'cover', objectPosition: 'top', borderRadius: 3, border: '1px solid var(--bd-3)', cursor: 'zoom-in', flex: 'none' }} />
+  return <img src={src} onClick={onClick} alt="Evidence" title="The agent's screenshot - click to enlarge" style={{ width: 64, maxHeight: 48, objectFit: 'cover', objectPosition: 'top', borderRadius: 4, border: '1px solid var(--bd-3)', cursor: 'zoom-in', flex: 'none' }} />
 }
 
 function useEvidence(path: string): string | null {
@@ -201,7 +201,7 @@ function EvidenceModal({ c, onClose }: { c: Criterion; onClose: () => void }): R
     <Modal width={900} top={60} kicker={c.status === 'passed' ? 'Verified' : c.status === 'failed' ? 'Failed' : 'Evidence'} title={c.text} onClose={onClose}>
       <div style={{ overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {c.note ? <div style={{ font: '13px/1.5 var(--font-ui)', color: 'var(--t2)' }}>{c.note}</div> : null}
-        {src ? <img src={src} alt="Evidence" style={{ maxWidth: '100%', border: '1px solid var(--bd-3)', borderRadius: 5 }} /> : null}
+        {src ? <img src={src} alt="Evidence" style={{ maxWidth: '100%', border: '1px solid var(--bd-3)', borderRadius: 7 }} /> : null}
       </div>
     </Modal>
   )

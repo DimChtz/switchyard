@@ -5,3 +5,4 @@ export { Combo, Menu, Select, useContextMenu, type MenuAnchor, type MenuItem } f
 export { TextContextMenu } from './TextMenu'
 export { Tooltip, TooltipHost, TipNote, TipRows, TipTitle, hideTip, showTip, leaveTip } from './Tooltip'
 export { Modal, ModalHeader, ModalFooter, FooterNote, ConfirmHost, confirm, choose, type ConfirmOptions, type ChooseOptions } from './Modal'
+export { PAGE_META, PAGE_TITLE, PAGE_WIDTH, pagePadding } from './Page'

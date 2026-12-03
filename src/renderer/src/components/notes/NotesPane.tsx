@@ -154,7 +154,7 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
             zIndex: 2,
             pointerEvents: 'none',
             border: '1.5px dashed var(--c-blue)',
-            borderRadius: 8,
+            borderRadius: 10,
             background: 'color-mix(in srgb, var(--bg-app) 88%, transparent)',
             display: 'flex',
             flexDirection: 'column',
@@ -171,7 +171,7 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
       ) : null}
       <div style={{ padding: header ? '2px 10px 8px' : '12px 12px 8px', display: 'flex', flexDirection: 'column', gap: 9 }}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <div style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 7, padding: '0 6px 0 9px', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 5, boxSizing: 'border-box' }}>
+          <div style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 7, padding: '0 6px 0 9px', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 7, boxSizing: 'border-box' }}>
             <svg width="13" height="13" viewBox="0 0 14 14" fill="none" style={{ stroke: 'var(--t3)', flex: 'none' }} strokeWidth="1.3" strokeLinecap="round">
               <circle cx="6" cy="6" r="3.8" />
               <path d="m8.8 8.8 3.2 3.2" />
@@ -199,7 +199,7 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
               <HoverBox
                 onClick={() => setQuery('')}
                 title="Clear · Esc"
-                style={{ width: 18, height: 18, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T3, cursor: 'pointer', fontSize: 13 }}
+                style={{ width: 18, height: 18, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T3, cursor: 'pointer', fontSize: 13 }}
                 hover={{ color: T1, background: 'var(--bd-1)' }}
               >
                 ×
@@ -209,7 +209,7 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
           <HoverBox
             onClick={() => newNote()}
             title={task ? `New note for ${task.key}` : 'New note · N'}
-            style={{ width: 30, height: 30, flex: 'none', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T2, cursor: 'pointer' }}
+            style={{ width: 30, height: 30, flex: 'none', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T2, cursor: 'pointer' }}
             hover={{ color: T1, border: '1px solid var(--bd-5)', background: 'var(--bg-panel)' }}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
@@ -340,7 +340,7 @@ export function NewNoteButton({ onClick, hint }: { onClick: () => void; hint: st
   return (
     <HoverBox
       onClick={onClick}
-      style={{ height: 28, padding: '0 12px', background: T1, color: 'var(--bg-app)', borderRadius: 5, display: 'flex', alignItems: 'center', gap: 10, font: '500 12.5px var(--font-ui)', cursor: 'pointer', whiteSpace: 'nowrap' }}
+      style={{ height: 28, padding: '0 12px', background: T1, color: 'var(--bg-app)', borderRadius: 7, display: 'flex', alignItems: 'center', gap: 10, font: '500 12.5px var(--font-ui)', cursor: 'pointer', whiteSpace: 'nowrap' }}
       hover={{ background: 'var(--t-max)' }}
     >
       New note
@@ -367,7 +367,7 @@ function NoteItem({ note, active, query, onClick }: { note: Note; active: boolea
   return (
     <HoverBox
       onClick={onClick}
-      style={{ padding: '8px 10px 9px', borderRadius: 6, background: active ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'transparent', display: 'flex', flexDirection: 'column', gap: 4, cursor: 'pointer' }}
+      style={{ padding: '8px 10px 9px', borderRadius: 8, background: active ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'transparent', display: 'flex', flexDirection: 'column', gap: 4, cursor: 'pointer' }}
       hover={{ background: active ? 'color-mix(in srgb, var(--c-blue) 13%, transparent)' : 'var(--bg-panel)' }}
     >
       <span onContextMenu={ctx.onContextMenu} style={{ display: 'contents' }}>

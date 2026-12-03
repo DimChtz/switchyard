@@ -242,7 +242,7 @@ export function Inbox(): React.JSX.Element {
                     }}
                     rows={2}
                     placeholder={item.kind === 'review' ? `Reply in the comment's thread - ${agent} answers there` : `Reply to ${agent}`}
-                    style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 6, padding: '8px 10px', font: '13px/1.45 var(--font-ui)', outline: 'none' }}
+                    style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 8, padding: '8px 10px', font: '13px/1.45 var(--font-ui)', outline: 'none' }}
                   />
                 ) : null}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -274,7 +274,7 @@ function ItemRow({ item, task, active, onClick }: { item: InboxItem; task?: Task
       data-inbox={item.kind}
       onClick={onClick}
       {...hoverProps}
-      style={{ display: 'flex', gap: 10, padding: '9px 10px', borderRadius: 6, cursor: 'pointer', background: active ? 'var(--bg-panel-3)' : hover ? 'var(--bg-hover)' : 'transparent', boxShadow: active ? 'inset 2px 0 0 var(--c-blue)' : 'none' }}
+      style={{ display: 'flex', gap: 10, padding: '9px 10px', borderRadius: 8, cursor: 'pointer', background: active ? 'var(--bg-panel-3)' : hover ? 'var(--bg-hover)' : 'transparent', boxShadow: active ? 'inset 2px 0 0 var(--c-blue)' : 'none' }}
     >
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: k.color, flex: 'none', marginTop: 5 }} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -296,7 +296,7 @@ function Context({ item, task }: { item: InboxItem; task: Task | null }): React.
   const terminal = item.kind === 'tests' ? `tests-${task?.id}` : `agent-${task?.id}`
   const showTail = !!task && item.kind !== 'team' && item.kind !== 'review'
   const tail = usePtyTail(showTail ? terminal : '', 28)
-  const box: React.CSSProperties = { font: '13px/1.55 var(--font-ui)', color: 'var(--t1)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '10px 12px', borderRadius: 8, background: 'var(--bg-panel)', border: '1px solid var(--bd-2)' }
+  const box: React.CSSProperties = { font: '13px/1.55 var(--font-ui)', color: 'var(--t1)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '10px 12px', borderRadius: 10, background: 'var(--bg-panel)', border: '1px solid var(--bd-2)' }
   return (
     <>
       {item.kind === 'review' && item.comment ? (
@@ -323,7 +323,7 @@ function Context({ item, task }: { item: InboxItem; task: Task | null }): React.
         <div style={box}>{item.detail}</div>
       ) : null}
       {showTail && tail?.length ? (
-        <pre style={{ margin: 0, font: '12px/1.5 var(--font-mono)', color: 'var(--t2)', background: 'var(--bg-console)', border: '1px solid var(--bd-2)', borderRadius: 8, padding: '10px 12px', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{tail.join('\n')}</pre>
+        <pre style={{ margin: 0, font: '12px/1.5 var(--font-mono)', color: 'var(--t2)', background: 'var(--bg-console)', border: '1px solid var(--bd-2)', borderRadius: 10, padding: '10px 12px', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{tail.join('\n')}</pre>
       ) : null}
     </>
   )

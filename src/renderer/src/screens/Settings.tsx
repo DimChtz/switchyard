@@ -1171,7 +1171,7 @@ function ProjectSettings({ project: p }: { project: Project }): React.JSX.Elemen
         <Button onClick={onRescan}>Re-scan repository</Button>
       </Head>
       {p.untrusted ? (
-        <div style={{ margin: '0 0 18px', border: '1px solid var(--bd-2)', borderRadius: 6, overflow: 'hidden' }}>
+        <div style={{ margin: '0 0 18px', border: '1px solid var(--bd-2)', borderRadius: 8, overflow: 'hidden' }}>
           <TrustStrip project={p} />
         </div>
       ) : null}
@@ -1440,7 +1440,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
       <SectionLabel note={note} style={{ paddingBottom: 8 }}>
         <span data-sy-title="">{title}</span>
       </SectionLabel>
-      <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-panel-2)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ border: '1px solid var(--bd-2)', borderRadius: 10, background: 'var(--bg-panel-2)', display: 'flex', flexDirection: 'column' }}>
         {rows.map((r, i) => (
           <div key={i} data-sy-cell="" style={{ borderTop: `1px solid ${i ? 'var(--bd-1)' : 'transparent'}` }}>
             {r}
@@ -1722,7 +1722,7 @@ function Appearance(): React.JSX.Element {
           style={{
             border: '1px solid color-mix(in srgb, var(--c-red) 40%, transparent)',
             background: 'color-mix(in srgb, var(--c-red) 6%, transparent)',
-            borderRadius: 8,
+            borderRadius: 10,
             padding: '10px 14px',
             display: 'flex',
             flexDirection: 'column',
@@ -1774,7 +1774,7 @@ function ThemeCard({ name, note, selected, left, right, onClick }: { name: strin
         </div>
         <div style={{ flex: 1, padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 10, fontWeight: 600, color: c.t1, whiteSpace: 'nowrap' }}>Aa</div>
-          <div style={{ background: c['bg-panel'], border: `1px solid ${c['bd-2']}`, borderRadius: 4, padding: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ background: c['bg-panel'], border: `1px solid ${c['bd-2']}`, borderRadius: 6, padding: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
               <span style={{ width: 5, height: 5, borderRadius: '50%', background: c['c-green'] }} />
               <div style={{ height: 3, flex: 1, borderRadius: 2, background: c.t2 }} />
@@ -1784,7 +1784,7 @@ function ThemeCard({ name, note, selected, left, right, onClick }: { name: strin
               <div style={{ height: 3, width: '60%', borderRadius: 2, background: c.t3 }} />
             </div>
           </div>
-          <div style={{ height: 8, width: 34, borderRadius: 3, background: c['c-blue'] }} />
+          <div style={{ height: 8, width: 34, borderRadius: 4, background: c['c-blue'] }} />
         </div>
         {t.effects.scanlines ? <div style={{ position: 'absolute', inset: 0, background: `repeating-linear-gradient(to bottom, transparent 0, transparent 2px, color-mix(in srgb, ${c.sh} 25%, transparent) 3px, transparent 4px)` }} /> : null}
       </div>
@@ -1796,7 +1796,7 @@ function ThemeCard({ name, note, selected, left, right, onClick }: { name: strin
         style={{
           position: 'relative',
           height: 96,
-          borderRadius: 8,
+          borderRadius: 10,
           overflow: 'hidden',
           border: `1.5px solid ${selected ? 'var(--c-blue)' : hover ? 'var(--bd-5)' : 'var(--bd-3)'}`,
           boxShadow: selected ? '0 0 0 3px color-mix(in srgb, var(--c-blue) 22%, transparent)' : 'none'
@@ -1908,7 +1908,7 @@ const KEYCAP: React.CSSProperties = {
   font: `11.5px ${MONO}`,
   color: 'var(--t1)',
   padding: '2px 7px',
-  borderRadius: 4,
+  borderRadius: 6,
   border: '1px solid var(--bd-3)',
   background: 'var(--bg-app)',
   whiteSpace: 'nowrap'
@@ -1948,7 +1948,7 @@ function KeyRecorder({ onKey, onCancel }: { onKey: (key: string) => void; onCanc
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 5,
+        borderRadius: 7,
         border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)',
         background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)',
         font: `12px ${MONO}`,
@@ -2220,7 +2220,7 @@ function Select({ value, options, onChange }: { value: string; options: [string,
         width: '100%',
         background: 'var(--bg-app)',
         border: '1px solid var(--bd-3)',
-        borderRadius: 5,
+        borderRadius: 7,
         padding: '0 10px',
         color: 'var(--t1)',
         font: '12.5px var(--font-ui)'
@@ -2249,7 +2249,7 @@ function NavRow({ label, active, onClick }: { label: string; active: boolean; on
     <HoverText
       onClick={onClick}
       active={active}
-      style={{ height: 28, padding: '0 10px', borderRadius: 5, display: 'flex', alignItems: 'center', background: active ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'transparent', fontSize: 13 }}
+      style={{ height: 28, padding: '0 10px', borderRadius: 7, display: 'flex', alignItems: 'center', background: active ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'transparent', fontSize: 13 }}
     >
       {label}
     </HoverText>
@@ -2288,7 +2288,7 @@ export function total(items: { price: number; qty: number }[]): number {
 function EditorPreview({ prefs }: { prefs: Prefs }): React.JSX.Element {
   const extensions = useMemo(() => [...languageFor('preview.ts'), ...editorExtensions(prefs), EditorState.readOnly.of(true)], [prefs])
   return (
-    <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-console)', overflow: 'hidden', height: 250, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ border: '1px solid var(--bd-2)', borderRadius: 10, background: 'var(--bg-console)', overflow: 'hidden', height: 250, display: 'flex', flexDirection: 'column' }}>
       <CodeMirror value={PREVIEW} height="250px" theme={codeTheme} extensions={extensions} basicSetup={editorBasicSetup(prefs)} editable={false} />
     </div>
   )
@@ -2402,7 +2402,7 @@ function PluginsSettings(): React.JSX.Element {
         />
       ) : null}
       {plugins.length === 0 ? (
-        <div style={{ border: '1px dashed var(--bd-3)', borderRadius: 8, padding: '22px 20px', display: 'flex', flexDirection: 'column', gap: 8, font: '13px/1.55 var(--font-ui)', color: 'var(--t3)' }}>
+        <div style={{ border: '1px dashed var(--bd-3)', borderRadius: 10, padding: '22px 20px', display: 'flex', flexDirection: 'column', gap: 8, font: '13px/1.55 var(--font-ui)', color: 'var(--t3)' }}>
           <span style={{ color: 'var(--t1)', fontWeight: 500 }}>No plugins yet</span>
           <span>
             Plugins add commands (to the palette, the Plugins menu and keys), put badges on cards, react to tasks changing and add agent CLIs. Install one from a{' '}
@@ -2424,7 +2424,7 @@ function PluginsSettings(): React.JSX.Element {
             position: 'absolute',
             inset: -12,
             border: '1px dashed color-mix(in srgb, var(--c-blue) 70%, transparent)',
-            borderRadius: 10,
+            borderRadius: 12,
             background: 'color-mix(in srgb, var(--c-blue) 6%, transparent)',
             display: 'flex',
             alignItems: 'center',
@@ -2434,7 +2434,7 @@ function PluginsSettings(): React.JSX.Element {
             pointerEvents: 'none'
           }}
         >
-          <span style={{ background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 6, padding: '6px 12px' }}>Drop a .syplugin to install it</span>
+          <span style={{ background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 8, padding: '6px 12px' }}>Drop a .syplugin to install it</span>
         </div>
       ) : null}
       {urlOpen ? <InstallFromUrl onClose={() => setUrlOpen(false)} /> : null}
@@ -2539,7 +2539,7 @@ function PluginRow({ p, onTurn, onPackage }: { p: PluginInfo; onTurn: (on: boole
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: color }} />
             {label}
           </span>
-          <span title={from} style={{ font: `10.5px ${MONO}`, color: tagColor, border: '1px solid var(--bd-3)', borderRadius: 4, padding: '0 5px' }}>
+          <span title={from} style={{ font: `10.5px ${MONO}`, color: tagColor, border: '1px solid var(--bd-3)', borderRadius: 6, padding: '0 5px' }}>
             {tag}
           </span>
         </span>

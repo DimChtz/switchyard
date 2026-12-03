@@ -99,7 +99,7 @@ export function KeyboardHelp(): React.JSX.Element | null {
           flexDirection: 'column',
           background: 'var(--bg-panel)',
           border: '1px solid var(--bd-3)',
-          borderRadius: 8,
+          borderRadius: 10,
           overflow: 'hidden',
           boxShadow: '0 20px 60px color-mix(in srgb, var(--sh) 50%, transparent)'
         }}
@@ -121,7 +121,7 @@ export function KeyboardHelp(): React.JSX.Element | null {
             }}
             placeholder="Filter…"
             spellCheck={false}
-            style={{ width: 200, height: 26, boxSizing: 'border-box', padding: '0 10px', background: 'var(--bg-app)', border: '1px solid var(--bd-3)', borderRadius: 5, color: 'var(--t1)', font: '12.5px var(--font-ui)', outline: 'none' }}
+            style={{ width: 200, height: 26, boxSizing: 'border-box', padding: '0 10px', background: 'var(--bg-app)', border: '1px solid var(--bd-3)', borderRadius: 7, color: 'var(--t1)', font: '12.5px var(--font-ui)', outline: 'none' }}
           />
         </div>
         <div style={{ overflow: 'auto', padding: '14px 16px 18px', columnWidth: 360, columnGap: 28 }}>
@@ -132,7 +132,7 @@ export function KeyboardHelp(): React.JSX.Element | null {
               {g.keys.map(([k, t]) => (
                 <div key={`${k}${t}`} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '3px 0' }}>
                   <span style={{ flex: 1, minWidth: 0, font: '12.5px var(--font-ui)', color: 'var(--t2)' }}>{t}</span>
-                  <span style={{ flex: 'none', font: '11.5px var(--font-mono)', color: 'var(--t1)', padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--ov) 7%, transparent)' }}>{k}</span>
+                  <span style={{ flex: 'none', font: '11.5px var(--font-mono)', color: 'var(--t1)', padding: '1px 6px', borderRadius: 6, background: 'color-mix(in srgb, var(--ov) 7%, transparent)' }}>{k}</span>
                 </div>
               ))}
             </div>

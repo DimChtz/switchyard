@@ -3,7 +3,7 @@ import { useAppStore } from '../store/AppStore'
 import { useUsage } from '../lib/usage'
 import { useHover } from '../lib/useHover'
 import { dayOf, formatCost, formatTokens, periodStart, sumUsage, totalTokens, usageCsv, type UsageSum } from '@shared/usage'
-import { Button, TipRows, TipTitle, Tooltip } from '../components/ui'
+import { Button, TipRows, TipTitle, Tooltip, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
 import { errText } from '../lib/errors'
 
 type Range = '7' | '30' | 'all'
@@ -61,16 +61,16 @@ export function Usage(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-      <div style={{ height: 56, display: 'flex', alignItems: 'center', gap: 14, padding: '0 24px', borderBottom: '1px solid var(--bd-1)' }}>
-        <span style={{ font: '600 16px var(--font-ui)' }}>Usage</span>
-        <span style={{ font: `12px ${MONO}`, color: 'var(--t3)' }}>Claude Code and Codex sessions · cost at API prices</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: pagePadding(36, 16) }}>
+        <span style={PAGE_TITLE}>Usage</span>
+        <span style={PAGE_META}>Claude Code and Codex sessions · cost at API prices</span>
         <div style={{ flex: 1 }} />
         {entries.length ? (
           <Button onClick={exportCsv} title="Every session's tokens and cost, a row per day and model">
             Export CSV
           </Button>
         ) : null}
-        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 5 }}>
+        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 7 }}>
           {(
             [
               ['7', '7 days'],
@@ -81,7 +81,7 @@ export function Usage(): React.JSX.Element {
             <span
               key={k}
               onClick={() => setRange(k)}
-              style={{ height: 22, padding: '0 10px', borderRadius: 3, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', cursor: 'pointer', color: range === k ? 'var(--t1)' : 'var(--t3)', background: range === k ? 'var(--bd-2)' : 'transparent' }}
+              style={{ height: 22, padding: '0 10px', borderRadius: 4, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', cursor: 'pointer', color: range === k ? 'var(--t1)' : 'var(--t3)', background: range === k ? 'var(--bd-2)' : 'transparent' }}
             >
               {l}
             </span>
@@ -90,14 +90,14 @@ export function Usage(): React.JSX.Element {
       </div>
 
       {!entries.length ? (
-        <div style={{ padding: '60px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+        <div style={{ padding: pagePadding(60, 24), textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
           <div style={{ font: '500 15px var(--font-ui)', color: 'var(--t1)' }}>No usage recorded yet</div>
           <div style={{ font: '13px/1.55 var(--font-ui)', color: 'var(--t3)', maxWidth: 440 }}>
             Tokens are read from Claude Code&apos;s transcripts and Codex&apos;s session logs as they work - start a task with either and they show up here. Gemini and the others don&apos;t record theirs.
           </div>
         </div>
       ) : (
-        <div style={{ padding: '22px 24px 40px', display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1100 }}>
+        <div style={{ padding: pagePadding(8, 40), display: 'flex', flexDirection: 'column', gap: 22 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
             <Card label={range === 'all' ? 'Cost, all time' : `Cost, last ${range} days`} value={formatCost(total?.cost ?? 0)} note={total?.unpriced ? `+ ${formatTokens(total.unpriced)} tokens without a price` : 'estimated at API prices'} />
             <Card label="Today" value={formatCost(todaySum?.cost ?? 0)} note={`${formatTokens(totalTokens(todaySum?.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }))} tokens`} />
@@ -220,7 +220,7 @@ function shareOf(s: UsageSum, total: UsageSum | null): number {
 
 function Card({ label, value, note }: { label: string; value: string; note: string }): React.JSX.Element {
   return (
-    <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-panel-2)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+    <div style={{ border: '1px solid var(--bd-2)', borderRadius: 10, background: 'var(--bg-panel-2)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={{ font: `500 11px ${MONO}`, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--t4)' }}>{label}</span>
       <span style={{ font: '600 22px var(--font-ui)', color: 'var(--t1)', letterSpacing: '-0.01em' }}>{value}</span>
       <span style={{ font: `11.5px ${MONO}`, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</span>
@@ -232,7 +232,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <span style={{ font: `500 11px ${MONO}`, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t4)' }}>{title}</span>
-      <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-panel-2)', display: 'flex', flexDirection: 'column' }}>{children}</div>
+      <div style={{ border: '1px solid var(--bd-2)', borderRadius: 10, background: 'var(--bg-panel-2)', display: 'flex', flexDirection: 'column' }}>{children}</div>
     </div>
   )
 }

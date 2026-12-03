@@ -53,7 +53,7 @@ export function PanelIcon({
         width: size,
         height: size,
         flex: 'none',
-        borderRadius: 4,
+        borderRadius: 6,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

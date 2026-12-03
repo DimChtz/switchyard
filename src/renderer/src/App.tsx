@@ -1,3 +1,4 @@
+import { useTaskSplit, workspacePanes } from './lib/taskSplit'
 import React, { useEffect } from 'react'
 import { cardVisible, inBoardOrder, pinnedFirst } from './lib/boardFilter'
 import { AppStoreProvider, useAppStore } from './store/AppStore'
@@ -73,6 +74,7 @@ function isTyping(): boolean {
 
 function Shell(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
+  const taskSplit = useTaskSplit()
 
   // Agent spending past an alert or a project's budget (Settings → Agents → Spending).
   useSpendAlerts(state.prefs, (a) => {
@@ -254,6 +256,7 @@ function Shell(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [state, dispatch, run])
 
+  const twoTasks = state.view === 'workspace' && !!workspacePanes(taskSplit, state.taskId, state.tasks).split
   return (
     <div
       style={{
@@ -263,7 +266,7 @@ function Shell(): React.JSX.Element {
         minHeight: 680,
         display: 'flex',
         flexDirection: 'column',
-        background: 'var(--bg-app)',
+        background: 'var(--bg-chrome)',
         color: 'var(--t1)',
         overflow: 'hidden',
         position: 'relative'
@@ -272,7 +275,21 @@ function Shell(): React.JSX.Element {
       <TitleBar menus={menus} run={run} />
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         {state.zen ? null : <Sidebar />}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {/* The main panel: a rounded box on the window's chrome (as VS Code's and Claude's). */}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            margin: state.zen ? 8 : '0 8px 0 0',
+            // (Two tasks side by side are boxes of their own: no box around them.)
+            ...(twoTasks
+              ? { background: 'transparent' }
+              : { borderRadius: 10, border: '1px solid var(--bd-2)', background: 'var(--bg-app)', overflow: 'hidden', boxShadow: '0 1px 3px color-mix(in srgb, var(--sh) 18%, transparent)' })
+          }}
+        >
           <ErrorBoundary what={VIEW_NAME[state.view] ?? 'this view'} resetKey={`${state.view}:${state.taskId ?? ''}:${state.projectId ?? ''}`}>
           {state.view === 'dashboard' ? <Dashboard /> : null}
           {state.view === 'board' ? <Board /> : null}

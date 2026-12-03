@@ -43,7 +43,7 @@ export function Toast(): React.JSX.Element | null {
             maxWidth: 'min(560px, calc(100% - 32px))',
             background: 'var(--bg-panel)',
             border: `1px solid ${error ? 'color-mix(in srgb, var(--c-red) 45%, var(--bd-3))' : 'var(--bd-3)'}`,
-            borderRadius: 6,
+            borderRadius: 8,
             padding: '10px 14px',
             display: 'flex',
             alignItems: 'center',
@@ -87,7 +87,7 @@ function ToastButton({ label, onClick }: { label: string; onClick: () => void })
     <button
       type="button"
       onClick={onClick}
-      style={{ flex: 'none', marginLeft: 4, padding: '2px 9px', borderRadius: 4, border: '1px solid var(--bd-4)', color: 'var(--c-blue)', font: '500 12px var(--font-ui)', cursor: 'pointer' }}
+      style={{ flex: 'none', marginLeft: 4, padding: '2px 9px', borderRadius: 6, border: '1px solid var(--bd-4)', color: 'var(--c-blue)', font: '500 12px var(--font-ui)', cursor: 'pointer' }}
     >
       {label}
     </button>

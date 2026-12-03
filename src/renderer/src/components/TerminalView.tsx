@@ -447,7 +447,7 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
               zIndex: 5,
               pointerEvents: 'none',
               border: '1px dashed color-mix(in srgb, var(--c-blue) 70%, transparent)',
-              borderRadius: 6,
+              borderRadius: 8,
               background: 'color-mix(in srgb, var(--c-blue) 7%, transparent)',
               display: 'flex',
               alignItems: 'flex-end',
@@ -457,7 +457,7 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
               color: 'var(--t1)'
             }}
           >
-            <span style={{ background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 5, padding: '3px 9px' }}>Drop to insert the path</span>
+            <span style={{ background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 7, padding: '3px 9px' }}>Drop to insert the path</span>
           </div>
         ) : null}
         {find !== null ? (
@@ -500,11 +500,11 @@ function FindBar({ initial, search, onClose }: { initial: string; search: Search
     else search?.clearDecorations()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, caseSensitive, regex])
-  const toggle = (on: boolean): React.CSSProperties => ({ font: '11px var(--font-mono)', padding: '1px 5px', borderRadius: 3, cursor: 'pointer', color: on ? 'var(--t1)' : 'var(--t4)', background: on ? 'color-mix(in srgb, var(--c-blue) 25%, transparent)' : 'transparent' })
+  const toggle = (on: boolean): React.CSSProperties => ({ font: '11px var(--font-mono)', padding: '1px 5px', borderRadius: 4, cursor: 'pointer', color: on ? 'var(--t1)' : 'var(--t4)', background: on ? 'color-mix(in srgb, var(--c-blue) 25%, transparent)' : 'transparent' })
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      style={{ position: 'absolute', top: 6, right: 14, zIndex: 5, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', background: 'var(--bg-panel)', border: '1px solid var(--bd-4)', borderRadius: 6, boxShadow: '0 6px 20px color-mix(in srgb, var(--sh) 40%, transparent)' }}
+      style={{ position: 'absolute', top: 6, right: 14, zIndex: 5, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', background: 'var(--bg-panel)', border: '1px solid var(--bd-4)', borderRadius: 8, boxShadow: '0 6px 20px color-mix(in srgb, var(--sh) 40%, transparent)' }}
     >
       <input
         autoFocus
@@ -516,7 +516,7 @@ function FindBar({ initial, search, onClose }: { initial: string; search: Search
           if (e.key === 'Escape') onClose()
           else if (e.key === 'Enter') go(e.shiftKey)
         }}
-        style={{ width: 180, background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 4, padding: '3px 6px', color: 'var(--t1)', font: '12px var(--font-mono)', outline: 'none' }}
+        style={{ width: 180, background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 6, padding: '3px 6px', color: 'var(--t1)', font: '12px var(--font-mono)', outline: 'none' }}
       />
       <span style={{ font: '11px var(--font-mono)', color: 'var(--t3)', minWidth: 44, textAlign: 'right' }}>{q ? (count && count.total ? `${count.index + 1}/${count.total}` : 'none') : ''}</span>
       <span title="Match case" style={toggle(caseSensitive)} onClick={() => setCase((v) => !v)}>

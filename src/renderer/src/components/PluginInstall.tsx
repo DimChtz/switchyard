@@ -93,7 +93,7 @@ export function PluginInstallDialog(): React.JSX.Element | null {
           </div>
         ) : null}
         {m.main ? (
-          <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 40%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 7%, transparent)', borderRadius: 6, padding: '9px 12px', color: 'var(--t1)' }}>
+          <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 40%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 7%, transparent)', borderRadius: 8, padding: '9px 12px', color: 'var(--t1)' }}>
             It runs a script ({m.main}) on this computer with your permissions - it can read and change files and run programs, like a VS Code extension. Install plugins
             only from people you trust.
           </div>

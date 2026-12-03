@@ -47,7 +47,7 @@ export const TextInput = forwardRef<HTMLInputElement, InputProps>(function TextI
         minWidth: 0,
         background: 'var(--bg-app)',
         border: `1px solid ${invalid ? 'var(--c-red)' : focused ? 'color-mix(in srgb, var(--c-blue) 60%, transparent)' : 'var(--bd-3)'}`,
-        borderRadius: 5,
+        borderRadius: 7,
         padding: '0 10px',
         color: 'var(--t1)',
         font: mono ? "12.5px var(--font-mono)" : '12.5px var(--font-ui)',
@@ -82,7 +82,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, AreaProps>(function Text
         resize: 'vertical',
         background: 'var(--bg-app)',
         border: `1px solid ${focused ? 'color-mix(in srgb, var(--c-blue) 60%, transparent)' : 'var(--bd-3)'}`,
-        borderRadius: 5,
+        borderRadius: 8,
         padding: '7px 10px',
         color: 'var(--t1)',
         font: mono ? "12.5px/1.5 var(--font-mono)" : '12.5px/1.5 var(--font-ui)',
@@ -136,7 +136,7 @@ export function Segmented<T extends string>({
   return (
     <div
       role="radiogroup"
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 2, background: 'var(--bg-app)', border: '1px solid var(--bd-2)', borderRadius: 6, padding: 2, font: '12px var(--font-ui)', flex: 'none', ...style }}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 2, background: 'var(--bg-app)', border: '1px solid var(--bd-2)', borderRadius: 8, padding: 2, font: '12px var(--font-ui)', flex: 'none', ...style }}
     >
       {options.map(([v, label]) => (
         <button
@@ -148,7 +148,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(v)}
           style={{
             padding: '3px 10px',
-            borderRadius: 4,
+            borderRadius: 6,
             background: value === v ? 'var(--bd-3)' : 'transparent',
             color: value === v ? 'var(--t1)' : 'var(--t3)',
             cursor: 'pointer',

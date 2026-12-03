@@ -91,7 +91,7 @@ export function QuickCapture(): React.JSX.Element {
   const mod = isMac ? '⌘' : 'Ctrl+'
   if (annotating && clip?.image)
     return (
-      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-app)', border: '1px solid var(--bd-3)', borderRadius: 10, overflow: 'hidden', boxSizing: 'border-box' }}>
+      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-app)', border: '1px solid var(--bd-3)', borderRadius: 12, overflow: 'hidden', boxSizing: 'border-box' }}>
         <Annotator
           src={image ?? clip.image}
           onCancel={stopAnnotating}
@@ -113,7 +113,7 @@ export function QuickCapture(): React.JSX.Element {
           close()
         }
       }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px 10px', background: 'var(--bg-panel)', color: 'var(--t1)', font: '13px var(--font-ui)', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 10 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px 10px', background: 'var(--bg-panel)', color: 'var(--t1)', font: '13px var(--font-ui)', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 12 }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ font: '600 11px var(--font-mono)', letterSpacing: '.08em', color: 'var(--c-blue)', textTransform: 'uppercase', flex: 'none' }}>New task</span>
@@ -161,11 +161,11 @@ export function QuickCapture(): React.JSX.Element {
           }}
           rows={3}
           placeholder="Details (optional)"
-          style={{ resize: 'none', background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 6, color: 'var(--t1)', font: '13px/1.5 var(--font-ui)', padding: '7px 9px', outline: 'none' }}
+          style={{ resize: 'none', background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 8, color: 'var(--t1)', font: '13px/1.5 var(--font-ui)', padding: '7px 9px', outline: 'none' }}
         />
       ) : null}
       {clip?.image || clip?.text ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', border: '1px solid var(--bd-2)', borderRadius: 6, background: 'var(--bg-input)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-input)' }}>
           <input type="checkbox" checked={clip.image ? withImage : withText} onChange={(e) => (clip.image ? setWithImage(e.target.checked) : setWithText(e.target.checked))} style={{ margin: 0 }} />
           {clip.image ? (
             <img
@@ -173,7 +173,7 @@ export function QuickCapture(): React.JSX.Element {
               alt=""
               onClick={startAnnotating}
               title="Draw on it - an arrow, a box, a blur over a secret"
-              style={{ height: 40, maxWidth: 120, objectFit: 'cover', borderRadius: 3, border: '1px solid var(--bd-2)', cursor: 'pointer' }}
+              style={{ height: 40, maxWidth: 120, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--bd-2)', cursor: 'pointer' }}
             />
           ) : null}
           <span style={{ flex: 1, minWidth: 0, font: '12px var(--font-ui)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -192,7 +192,7 @@ export function QuickCapture(): React.JSX.Element {
             value={projectId ?? ''}
             onChange={(e) => setProjectId(e.target.value || null)}
             title="The board it goes on"
-            style={{ background: 'var(--bg-input)', color: 'var(--t2)', border: '1px solid var(--bd-2)', borderRadius: 4, font: '12px var(--font-ui)', padding: '2px 4px', maxWidth: 200 }}
+            style={{ background: 'var(--bg-input)', color: 'var(--t2)', border: '1px solid var(--bd-2)', borderRadius: 6, font: '12px var(--font-ui)', padding: '2px 4px', maxWidth: 200 }}
           >
             {show.projects.map((p) => (
               <option key={p.id} value={p.id}>

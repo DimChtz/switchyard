@@ -34,7 +34,7 @@ export function TaskDescription({ task }: { task: Task }): React.JSX.Element {
       <div
         onClick={edit}
         {...hoverProps}
-        style={{ font: '13px/1.5 var(--font-ui)', color: 'var(--t4)', margin: '0 -8px', padding: '4px 8px', borderRadius: 5, cursor: 'pointer', background: hover ? 'var(--bg-panel)' : 'transparent' }}
+        style={{ font: '13px/1.5 var(--font-ui)', color: 'var(--t4)', margin: '0 -8px', padding: '4px 8px', borderRadius: 7, cursor: 'pointer', background: hover ? 'var(--bg-panel)' : 'transparent' }}
       >
         Add a description…
       </div>

@@ -8,7 +8,7 @@ import { usePtyTail } from '../lib/ptyTail'
 import { askText } from '../lib/agentControl'
 import type { Task } from '@shared/types'
 import { whereLabel } from '@shared/scratch'
-import { Button, useContextMenu } from '../components/ui'
+import { Button, useContextMenu, PAGE_TITLE, pagePadding } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import { taskMenuItems } from '../lib/menus'
 import { shortcut } from '../lib/shortcuts'
@@ -245,17 +245,17 @@ export function Agents(): React.JSX.Element {
   const empty = !showNeeds && !showWorking && !showDone && !(queued.length > 0 && state.agentFilter !== 'done')
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '24px 28px', gap: 16, overflow: 'auto' }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: pagePadding(36, 40), gap: 16, overflow: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <div style={{ font: "600 20px var(--font-ui)", letterSpacing: '-0.01em' }}>Agents</div>
-        <div style={{ display: 'flex', gap: 2, background: 'var(--bg-panel)', border: '1px solid var(--bd-2)', borderRadius: 6, padding: 2, font: '12px var(--font-ui)' }}>
+        <div style={PAGE_TITLE}>Agents</div>
+        <div style={{ display: 'flex', gap: 2, background: 'var(--bg-panel)', border: '1px solid var(--bd-2)', borderRadius: 8, padding: 2, font: '12px var(--font-ui)' }}>
           {FILTERS.map((f) => (
             <span
               key={f.id}
               onClick={() => dispatch({ type: 'SET_AGENT_FILTER', filter: f.id })}
               style={{
                 padding: '3px 10px',
-                borderRadius: 4,
+                borderRadius: 6,
                 background: state.agentFilter === f.id ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent',
                 color: state.agentFilter === f.id ? 'var(--t1)' : 'var(--t3)',
                 cursor: 'pointer',
@@ -292,7 +292,7 @@ export function Agents(): React.JSX.Element {
           Every agent you start, across all your projects, shows up here - the ones waiting for you (an approval, a question, a failure) first.
         </EmptyState>
       ) : empty ? (
-        <div style={{ border: '1px solid var(--bd-2)', borderRadius: 6, padding: 16, font: '13px var(--font-ui)', color: 'var(--t3)' }}>
+        <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, padding: 16, font: '13px var(--font-ui)', color: 'var(--t3)' }}>
           {emptyText(state.agentFilter, state.tasks.filter((t) => t.st === 'paused').length, state.projects.length > 0)}
         </div>
       ) : null}

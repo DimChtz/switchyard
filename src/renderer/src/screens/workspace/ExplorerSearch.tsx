@@ -18,7 +18,7 @@ const EMPTY: SearchState = { query: '', regex: false, caseSensitive: false, whol
 const remembered = new Map<string, SearchState>()
 
 const MONO = "var(--font-mono)"
-const BOX: React.CSSProperties = { height: 28, display: 'flex', alignItems: 'center', gap: 2, paddingRight: 3, background: 'var(--bg-input)', borderRadius: 4, boxSizing: 'border-box' }
+const BOX: React.CSSProperties = { height: 28, display: 'flex', alignItems: 'center', gap: 2, paddingRight: 3, background: 'var(--bg-input)', borderRadius: 6, boxSizing: 'border-box' }
 const INPUT: React.CSSProperties = { flex: 1, minWidth: 0, height: '100%', background: 'transparent', border: 'none', outline: 'none', color: 'var(--t1)', font: '12.5px var(--font-ui)', padding: '0 8px' }
 
 /**
@@ -171,7 +171,7 @@ export function ExplorerSearch({
         <HoverSpan
           onClick={() => set({ showReplace: !s.showReplace })}
           title="Toggle replace"
-          style={{ width: 16, height: 28, flex: 'none', borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer' }}
+          style={{ width: 16, height: 28, flex: 'none', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer' }}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" style={{ transform: s.showReplace ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .12s ease' }}>
             <path d="M3.5 1.8 6.7 5 3.5 8.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -232,7 +232,7 @@ export function ExplorerSearch({
               <HoverSpan
                 onClick={() => replaceIn(shown?.files ?? [], true)}
                 title={`Replace all ${keyLabel('⌘↵')}`}
-                style={{ width: 26, height: 26, flex: 'none', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: shown?.total ? 'var(--t2)' : 'var(--t5)', cursor: shown?.total ? 'pointer' : 'default', border: '1px solid var(--bd-3)', boxSizing: 'border-box' }}
+                style={{ width: 26, height: 26, flex: 'none', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: shown?.total ? 'var(--t2)' : 'var(--t5)', cursor: shown?.total ? 'pointer' : 'default', border: '1px solid var(--bd-3)', boxSizing: 'border-box' }}
               >
                 <ReplaceIcon size={14} />
               </HoverSpan>
@@ -245,7 +245,7 @@ export function ExplorerSearch({
                 onClick={() => set({ query: '', replace: '' })}
                 title="Clear search · Esc"
                 hoverStyle={{ color: 'var(--t1)', background: 'var(--bg-hover)' }}
-                style={{ height: 18, padding: '0 5px', borderRadius: 3, display: 'flex', alignItems: 'center', font: '11px var(--font-ui)', color: 'var(--t-dim)', cursor: 'pointer' }}
+                style={{ height: 18, padding: '0 5px', borderRadius: 4, display: 'flex', alignItems: 'center', font: '11px var(--font-ui)', color: 'var(--t-dim)', cursor: 'pointer' }}
               >
                 Clear
               </HoverSpan>
@@ -317,7 +317,7 @@ function ResultGroup({
         onClick={onToggle}
         title={file.path}
         hoverStyle={{ background: 'var(--bg-menu)' }}
-        style={{ display: 'flex', alignItems: 'center', gap: 5, height: 24, padding: '0 6px 0 4px', borderRadius: 4, cursor: 'pointer', userSelect: 'none' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 5, height: 24, padding: '0 6px 0 4px', borderRadius: 6, cursor: 'pointer', userSelect: 'none' }}
       >
         <span style={{ width: 14, flex: 'none', display: 'flex', justifyContent: 'center', color: 'var(--t3)' }}>
           <svg width="10" height="10" viewBox="0 0 10 10" style={{ transform: closed ? 'rotate(0deg)' : 'rotate(90deg)', transition: 'transform .12s ease' }}>
@@ -336,7 +336,7 @@ function ResultGroup({
             }}
             title="Replace in this file"
             hoverStyle={{ background: 'var(--bd-2)', color: 'var(--t1)' }}
-            style={{ width: 20, height: 20, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', flex: 'none' }}
+            style={{ width: 20, height: 20, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', flex: 'none' }}
           >
             <ReplaceIcon size={12} />
           </HoverSpan>
@@ -346,7 +346,7 @@ function ResultGroup({
             minWidth: 18,
             height: 16,
             padding: '0 5px',
-            borderRadius: 8,
+            borderRadius: 10,
             background: 'var(--bd-1)',
             color: 'var(--t2)',
             font: `500 10.5px ${MONO}`,
@@ -378,7 +378,7 @@ function ResultLine({ path, line, replace, onOpenAt }: { path: string; line: Lin
       onClick={() => onOpenAt(path, line.line, start, len)}
       title={`Line ${line.line + 1}`}
       hoverStyle={{ background: 'var(--bg-menu)' }}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 22, padding: '0 6px 0 28px', borderRadius: 4, cursor: 'pointer', font: `12px ${MONO}` }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 22, padding: '0 6px 0 28px', borderRadius: 6, cursor: 'pointer', font: `12px ${MONO}` }}
     >
       <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--t-icon)' }}>
         {pre}
@@ -409,7 +409,7 @@ function Toggle({ on, title, onClick, wide, children }: { on: boolean; title: st
         height: wide ? 18 : 20,
         padding: wide ? '0 5px' : undefined,
         flex: 'none',
-        borderRadius: 3,
+        borderRadius: 4,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -437,7 +437,7 @@ function GlobInput({ value, placeholder, onChange }: { value: string; placeholde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [local])
   return (
-    <div style={{ height: 26, display: 'flex', alignItems: 'center', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 4, boxSizing: 'border-box' }}>
+    <div style={{ height: 26, display: 'flex', alignItems: 'center', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 6, boxSizing: 'border-box' }}>
       <input value={local} onChange={(e) => setLocal(e.target.value)} spellCheck={false} placeholder={placeholder} style={{ ...INPUT, font: `12px ${MONO}` }} />
     </div>
   )

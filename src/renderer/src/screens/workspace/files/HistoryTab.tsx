@@ -49,7 +49,7 @@ export function HistoryTab({ path }: { path: string }): React.JSX.Element {
           onKeyDown={(e) => e.stopPropagation()}
           placeholder="Filter"
           spellCheck={false}
-          style={{ width: 160, height: 24, boxSizing: 'border-box', background: 'var(--bg-panel-3)', border: '1px solid var(--bd-3)', borderRadius: 5, color: 'var(--t1)', font: '12px var(--font-ui)', padding: '0 8px', outline: 'none' }}
+          style={{ width: 160, height: 24, boxSizing: 'border-box', background: 'var(--bg-panel-3)', border: '1px solid var(--bd-3)', borderRadius: 7, color: 'var(--t1)', font: '12px var(--font-ui)', padding: '0 8px', outline: 'none' }}
         />
         <Button size="xs" onClick={() => wsOpen(ch?.task.id ?? '', `file:${path}`)}>
           Open file
@@ -86,7 +86,7 @@ function Row({ c, last, taskKey, onOpenTask, onClick }: { c: FileCommit; last: b
       onClick={onClick}
       {...hoverProps}
       title={`${c.hash}\n${c.author} · ${new Date(c.at).toLocaleString()}\n${c.subject}\n\nClick to see what it changed`}
-      style={{ display: 'grid', gridTemplateColumns: '14px 64px minmax(0,1fr) auto auto 40px', alignItems: 'center', columnGap: 10, height: 30, padding: '0 8px', borderRadius: 5, cursor: 'pointer', background: hover ? 'var(--bg-menu)' : 'transparent', font: '12px var(--font-mono)' }}
+      style={{ display: 'grid', gridTemplateColumns: '14px 64px minmax(0,1fr) auto auto 40px', alignItems: 'center', columnGap: 10, height: 30, padding: '0 8px', borderRadius: 7, cursor: 'pointer', background: hover ? 'var(--bg-menu)' : 'transparent', font: '12px var(--font-mono)' }}
     >
       {/* A line through the dots: the file's timeline. */}
       <span style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -106,7 +106,7 @@ function Row({ c, last, taskKey, onOpenTask, onClick }: { c: FileCommit; last: b
               : undefined
           }
           title={onOpenTask ? `Open ${taskKey}` : 'This task'}
-          style={{ padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--c-blue) 14%, transparent)', color: 'var(--c-blue)', fontSize: 11 }}
+          style={{ padding: '1px 6px', borderRadius: 6, background: 'color-mix(in srgb, var(--c-blue) 14%, transparent)', color: 'var(--c-blue)', fontSize: 11 }}
         >
           {taskKey}
         </span>

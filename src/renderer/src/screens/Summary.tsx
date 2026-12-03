@@ -7,7 +7,7 @@ import { useConflicts } from '../lib/conflicts'
 import { agentName, buildSummary, lines, periodRange, plural, summaryMarkdown, when, type SummaryPeriod } from '../lib/summary'
 import { COLUMN_LABEL } from '@shared/constants'
 import { formatCost } from '@shared/usage'
-import { Button, Menu, type MenuAnchor } from '../components/ui'
+import { Button, Menu, type MenuAnchor, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import type { Task } from '@shared/types'
 
@@ -72,9 +72,9 @@ export function Summary(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-      <div style={{ height: 56, display: 'flex', alignItems: 'center', gap: 14, padding: '0 24px', borderBottom: '1px solid var(--bd-1)', position: 'sticky', top: 0, background: 'var(--bg-app)', zIndex: 1 }}>
-        <span style={{ font: '600 16px var(--font-ui)' }}>Summary</span>
-        <span style={{ font: `12px ${MONO}`, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: pagePadding(28, 14), position: 'sticky', top: 0, background: 'var(--bg-app)', zIndex: 1 }}>
+        <span style={PAGE_TITLE}>Summary</span>
+        <span style={{ ...PAGE_META, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
           {p === 'since' ? `${range.label} → now` : `${range.label} · ${when(range.from, now)} → ${p === 'yesterday' ? 'midnight' : 'now'}`}
         </span>
         <div style={{ flex: 1 }} />
@@ -89,7 +89,7 @@ export function Summary(): React.JSX.Element {
         <Button onClick={copy} title="The summary as Markdown - for a standup, a channel or a note">
           Copy as Markdown
         </Button>
-        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 5, flex: 'none' }}>
+        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 7, flex: 'none' }}>
           {(
             [
               ['since', 'Since last look', seenAt ? `Since you last looked here, ${when(seenAt, now)}` : 'Since you last looked here'],
@@ -102,7 +102,7 @@ export function Summary(): React.JSX.Element {
               key={k}
               onClick={() => setPeriod(k)}
               title={tip}
-              style={{ height: 22, padding: '0 10px', borderRadius: 3, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', cursor: 'pointer', whiteSpace: 'nowrap', color: p === k ? 'var(--t1)' : 'var(--t3)', background: p === k ? 'var(--bd-2)' : 'transparent' }}
+              style={{ height: 22, padding: '0 10px', borderRadius: 4, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', cursor: 'pointer', whiteSpace: 'nowrap', color: p === k ? 'var(--t1)' : 'var(--t3)', background: p === k ? 'var(--bd-2)' : 'transparent' }}
             >
               {l}
             </span>
@@ -110,7 +110,7 @@ export function Summary(): React.JSX.Element {
         </div>
       </div>
 
-      <div style={{ padding: '26px 32px 48px', display: 'flex', flexDirection: 'column', gap: 26, maxWidth: 880 }}>
+      <div style={{ padding: pagePadding(18, 48), display: 'flex', flexDirection: 'column', gap: 26 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ font: '600 21px/1.3 var(--font-ui)', letterSpacing: '-0.01em', color: 'var(--t1)', textWrap: 'pretty' } as React.CSSProperties}>
             {nothing ? 'A quiet stretch - no agent worked in this period.' : `${headline}.`}
@@ -239,13 +239,13 @@ function Row({
     <div
       onClick={onClick}
       {...hoverProps}
-      style={{ display: 'grid', gridTemplateColumns: '10px 64px minmax(0, 1fr)', columnGap: 10, rowGap: 3, padding: '8px 10px', margin: '0 -10px', borderRadius: 6, cursor: onClick ? 'pointer' : 'default', background: hover && onClick ? 'var(--bg-panel)' : 'transparent' }}
+      style={{ display: 'grid', gridTemplateColumns: '10px 64px minmax(0, 1fr)', columnGap: 10, rowGap: 3, padding: '8px 10px', margin: '0 -10px', borderRadius: 8, cursor: onClick ? 'pointer' : 'default', background: hover && onClick ? 'var(--bg-panel)' : 'transparent' }}
     >
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: dot, marginTop: 6 }} />
       <span style={{ font: `12px/19px ${MONO}`, color: 'var(--t3)' }}>{k}</span>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
         <span style={{ font: '500 13.5px/19px var(--font-ui)', color: 'var(--t1)', flex: '0 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
-        {chip ? <span style={{ font: `11px ${MONO}`, color: 'var(--t-icon)', border: '1px solid var(--bd-2)', borderRadius: 3, padding: '0 5px', flex: 'none' }}>{chip}</span> : null}
+        {chip ? <span style={{ font: `11px ${MONO}`, color: 'var(--t-icon)', border: '1px solid var(--bd-2)', borderRadius: 4, padding: '0 5px', flex: 'none' }}>{chip}</span> : null}
         <span style={{ flex: 1 }} />
         {meta ? <span style={{ font: `11.5px ${MONO}`, color: 'var(--t3)', whiteSpace: 'nowrap', flex: 'none' }}>{meta}</span> : null}
       </div>

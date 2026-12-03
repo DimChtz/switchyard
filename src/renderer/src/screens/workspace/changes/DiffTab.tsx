@@ -441,7 +441,7 @@ export function DiffTab({ path, gid }: { path: string; gid: string }): React.JSX
           <CommentBox key={c.id} c={c} agent={agent} outdated={outdated} onDelete={() => ch.removeComment(c.id)} onPatch={(p) => ch.patchComment(c.id, p)} onReply={(t) => ch.replyTo(c, t)} onError={(text, action) => dispatch({ type: 'TOAST', text, action })} indent />
         ))}
         {sel && sel.to === i && file ? (
-          <div style={{ margin: '6px 16px 8px 112px', maxWidth: 640, display: 'flex', flexDirection: 'column', border: '1px solid color-mix(in srgb, var(--c-blue) 50%, transparent)', borderRadius: 6, background: 'var(--bg-panel)', font: '13px var(--font-ui)' }}>
+          <div style={{ margin: '6px 16px 8px 112px', maxWidth: 640, display: 'flex', flexDirection: 'column', border: '1px solid color-mix(in srgb, var(--c-blue) 50%, transparent)', borderRadius: 8, background: 'var(--bg-panel)', font: '13px var(--font-ui)' }}>
             <textarea
               autoFocus
               value={commentText}
@@ -700,7 +700,7 @@ function Chip({ on, disabled, onClick, title, children }: { on: boolean; disable
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.5 : 1,
         padding: '3px 9px',
-        borderRadius: 6,
+        borderRadius: 8,
         font: '11.5px var(--font-ui)',
         border: `1px solid ${on ? 'color-mix(in srgb, var(--c-blue) 50%, transparent)' : 'var(--bd-2)'}`,
         background: on ? 'color-mix(in srgb, var(--c-blue) 14%, transparent)' : hover && !disabled ? 'var(--bg-menu)' : 'transparent',
@@ -746,7 +746,7 @@ function ImageSide({ label, url, tone }: { label: string; url: string | null; to
       <div
         style={{
           border: `1px solid color-mix(in srgb, ${tone} 40%, transparent)`,
-          borderRadius: 6,
+          borderRadius: 8,
           padding: 10,
           display: 'flex',
           justifyContent: 'center',
@@ -808,7 +808,7 @@ function CommentBox({
   if (c.resolved) {
     // Folded away: one line, to reopen.
     return (
-      <div {...hoverProps} style={{ margin: indent ? '2px 16px 2px 112px' : 0, maxWidth: 640, padding: '3px 10px', display: 'flex', gap: 8, alignItems: 'center', font: '11px var(--font-mono)', color: 'var(--t4)', border: '1px solid var(--bd-1)', borderRadius: 5 }}>
+      <div {...hoverProps} style={{ margin: indent ? '2px 16px 2px 112px' : 0, maxWidth: 640, padding: '3px 10px', display: 'flex', gap: 8, alignItems: 'center', font: '11px var(--font-mono)', color: 'var(--t4)', border: '1px solid var(--bd-1)', borderRadius: 7 }}>
         <span style={{ color: 'var(--c-green)' }}>✓ resolved</span>
         {c.thread?.length ? <span>{c.thread.length} repl{c.thread.length === 1 ? 'y' : 'ies'}</span> : null}
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', font: '12px var(--font-ui)' }}>{c.text}</span>
@@ -825,7 +825,7 @@ function CommentBox({
         maxWidth: 640,
         background: 'var(--bg-panel)',
         border: `1px ${c.pending ? 'dashed' : 'solid'} ${c.pending ? 'color-mix(in srgb, var(--c-blue) 50%, transparent)' : 'var(--bd-4)'}`,
-        borderRadius: 6,
+        borderRadius: 8,
         display: 'flex',
         flexDirection: 'column'
       }}
@@ -861,7 +861,7 @@ function CommentBox({
                 if (e.key === 'Escape') setEditing(null)
               }}
               rows={2}
-              style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
+              style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 7, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
             />
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
               <Button size="sm" onClick={() => setEditing(null)}>
@@ -919,7 +919,7 @@ function CommentBox({
             }}
             rows={2}
             placeholder={`Reply - goes to ${agent} now`}
-            style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
+            style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 7, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
           />
           <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
             <Button size="sm" onClick={() => setReply(null)}>

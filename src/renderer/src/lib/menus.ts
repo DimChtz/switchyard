@@ -30,7 +30,7 @@ export function taskMenuItems(
   project: Project | undefined,
   prefs: Prefs,
   dispatch: Dispatch,
-  opts: { rename?: () => void; editDesc?: () => void; inWorkspace?: boolean; projects?: Project[] } = {}
+  opts: { rename?: () => void; editDesc?: () => void; inWorkspace?: boolean; projects?: Project[]; /** Open it beside the open task (only offered when there's one to be beside). */ beside?: () => void } = {}
 ): MenuItem[] {
   // The scratchpad: just the folder it's in.
   if (task.scratch) return [...(opts.inWorkspace ? [] : [{ label: 'Open scratchpad', onClick: () => dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId }) }]), ...folderItems(task.worktreePath ?? project?.repoPath ?? '', dispatch)]
@@ -42,7 +42,8 @@ export function taskMenuItems(
           ? { label: 'Open workspace', onClick: () => dispatch({ type: 'OPEN_TASK', taskId: task.id }) }
           : startable
             ? { label: 'Start with agent…', shortcut: shortcut('start-task'), onClick: () => dispatch({ type: 'OPEN_START_MODAL', taskId: task.id }) }
-            : { label: 'Open', onClick: () => dispatch({ type: 'OPEN_TASK', taskId: task.id }) }
+            : { label: 'Open', onClick: () => dispatch({ type: 'OPEN_TASK', taskId: task.id }) },
+        ...(opts.beside && task.worktreePath ? [{ label: 'Open to the side', shortcut: 'Alt+Click', onClick: opts.beside }] : [])
       ]
   const sleep: MenuItem[] = task.sleeping
     ? [

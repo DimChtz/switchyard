@@ -165,7 +165,7 @@ export function PointAndFix({ task, root, point }: { task: Task; root: string | 
         boxSizing: 'border-box',
         background: 'var(--bg-menu)',
         border: '1px solid var(--bd-4)',
-        borderRadius: 8,
+        borderRadius: 10,
         boxShadow: '0 12px 32px color-mix(in srgb, black 35%, transparent)',
         padding: 12,
         display: 'flex',
@@ -204,8 +204,8 @@ export function PointAndFix({ task, root, point }: { task: Task; root: string | 
         )}
       </div>
       {picked.shot ? (
-        <div style={{ background: 'var(--bg-console)', border: '1px solid var(--bd-2)', borderRadius: 5, padding: 6, display: 'flex', justifyContent: 'center' }}>
-          <img src={picked.shot} alt="The picked element" style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain', borderRadius: 3 }} />
+        <div style={{ background: 'var(--bg-console)', border: '1px solid var(--bd-2)', borderRadius: 7, padding: 6, display: 'flex', justifyContent: 'center' }}>
+          <img src={picked.shot} alt="The picked element" style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain', borderRadius: 4 }} />
         </div>
       ) : null}
       <textarea
@@ -221,7 +221,7 @@ export function PointAndFix({ task, root, point }: { task: Task; root: string | 
         }}
         rows={2}
         placeholder="What should change? e.g. make it match the header, it overflows on narrow screens…"
-        style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '7px 9px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
+        style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 7, padding: '7px 9px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
       />
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <span style={{ font: '11px var(--font-mono)', color: 'var(--t4)', flex: 1 }}>

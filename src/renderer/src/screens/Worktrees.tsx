@@ -94,7 +94,7 @@ function SizeBar({ size }: { size: WorktreeSize }): React.JSX.Element {
   const parts = (['code', 'deps', 'build', 'cache'] as const).map((k) => ({ k, bytes: size[k] })).filter((x) => x.bytes > 0)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', height: 6, borderRadius: 3, overflow: 'hidden', background: 'var(--bd-1)' }}>
+      <div style={{ display: 'flex', height: 6, borderRadius: 4, overflow: 'hidden', background: 'var(--bd-1)' }}>
         {parts.map((x) => (
           <span key={x.k} title={`${x.k === 'code' ? 'Code' : SPACE_LABEL[x.k]} ${formatBytes(x.bytes)}`} style={{ width: `${(100 * x.bytes) / Math.max(1, size.total)}%`, minWidth: 2, background: KIND_COLOR[x.k] }} />
         ))}
@@ -236,7 +236,7 @@ function Row({ wt, size, onChanged }: { wt: WorktreeRow; size?: WorktreeSize; on
         alignItems: 'center',
         minHeight: 48,
         padding: '0 12px',
-        borderRadius: 5,
+        borderRadius: 7,
         background: selected ? 'var(--bg-panel-3)' : hover ? 'var(--bg-panel)' : 'transparent',
         boxShadow: selected ? 'inset 0 0 0 1px var(--bd-4)' : 'inset 0 0 0 1px transparent',
         cursor: 'pointer'
@@ -438,7 +438,7 @@ function DetailPanel({
       </div>
 
       {showBehind && task ? (
-        <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 30%, transparent)', borderRadius: 6, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 30%, transparent)', borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ font: '13px/1.45 var(--font-ui)', color: 'var(--t1)' }}>
             {base} has moved {wt.behind} commits ahead of this branch.
           </div>
@@ -454,7 +454,7 @@ function DetailPanel({
       ) : null}
 
       {conflict ? (
-        <div style={{ border: '1px solid color-mix(in srgb, var(--c-red) 40%, transparent)', borderRadius: 6, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ border: '1px solid color-mix(in srgb, var(--c-red) 40%, transparent)', borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ font: '13px/1.45 var(--font-ui)', color: 'var(--t1)' }}>
             {merge ? `Merging ${base}` : `Rebasing onto ${base}`} conflicts in {conflict.length} file{conflict.length > 1 ? 's' : ''}. Nothing was changed.
           </div>
@@ -590,7 +590,7 @@ function ActionRow({
         height: 30,
         padding: '0 8px',
         margin: '0 -8px',
-        borderRadius: 5,
+        borderRadius: 7,
         font: '13px var(--font-ui)',
         color: disabled ? 'var(--t5)' : danger ? 'var(--c-red)' : 'var(--t1)',
         cursor: disabled ? 'default' : 'pointer',
@@ -756,7 +756,7 @@ export function Worktrees(): React.JSX.Element {
         </div>
 
         {idle.length > 0 || leftovers.length > 0 ? (
-          <div style={{ marginTop: 4, border: '1px solid var(--bd-3)', borderRadius: 6, background: 'var(--bg-panel-3)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ marginTop: 4, border: '1px solid var(--bd-3)', borderRadius: 8, background: 'var(--bg-panel-3)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--bd-1)' }}>
               <span style={{ font: "500 13px var(--font-ui)", color: 'var(--t1)' }}>Reclaim space</span>
               <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)' }}>{formatBytes(idleBytes + leftoverBytes)} can go · nothing you wrote</span>
@@ -810,7 +810,7 @@ export function Worktrees(): React.JSX.Element {
         ) : null}
 
         {stale.length > 0 ? (
-          <div style={{ marginTop: 4, border: '1px solid var(--bd-3)', borderRadius: 6, background: 'var(--bg-panel-3)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ marginTop: 4, border: '1px solid var(--bd-3)', borderRadius: 8, background: 'var(--bg-panel-3)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--bd-1)' }}>
               <span style={{ font: "500 13px var(--font-ui)", color: 'var(--t1)' }}>Clean up</span>
               <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)' }}>

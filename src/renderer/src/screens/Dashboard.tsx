@@ -8,7 +8,7 @@ import { useRealWorktrees } from '../lib/realGit'
 import { askText } from '../lib/agentControl'
 import type { AgentKind, Task } from '@shared/types'
 import { AGENTS } from '@shared/constants'
-import { Button, useContextMenu } from '../components/ui'
+import { Button, useContextMenu, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
 import { projectMenuItems } from '../lib/menus'
 import { shortcut } from '../lib/shortcuts'
 
@@ -24,7 +24,7 @@ function NeedsCard({ task }: { task: Task }): React.JSX.Element {
       style={{
         background: hover ? 'var(--bg-panel-2)' : 'var(--bg-panel)',
         border: `1px solid ${border}`,
-        borderRadius: 6,
+        borderRadius: 8,
         padding: '14px 16px',
         display: 'flex',
         flexDirection: 'column',
@@ -137,7 +137,6 @@ function ProjectRow({ projectId, worktreeCount }: { projectId: string; worktreeC
 
 export function Dashboard(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
-  const [jumpHover, jumpHoverProps] = useHover()
   const { data: allWorktrees } = useRealWorktrees(state.projects, state.tasks, 0)
   const stale = useMemo(() => staleWorktrees(allWorktrees, state.prefs.staleDays), [allWorktrees, state.prefs.staleDays])
   const needs = state.tasks
@@ -148,30 +147,11 @@ export function Dashboard(): React.JSX.Element {
   const totalWorktrees = allWorktrees.length
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '28px 36px', gap: 28, overflow: 'auto' }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: pagePadding(36, 40), gap: 28, overflow: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ font: "600 20px var(--font-ui)", letterSpacing: '-0.01em' }}>Projects</div>
-        <div style={{ font: "12.5px var(--font-mono)", color: 'var(--t3)' }}>
+        <div style={PAGE_TITLE}>Projects</div>
+        <div style={PAGE_META}>
           {plural(state.projects.length, 'repo')} · {plural(totalAgents, 'agent')} · {plural(totalWorktrees, 'worktree')}
-        </div>
-        <div style={{ flex: 1 }} />
-        <div
-          onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })}
-          {...jumpHoverProps}
-          style={{
-            height: 28,
-            padding: '0 12px',
-            border: `1px solid ${jumpHover ? 'var(--bd-5)' : 'var(--bd-3)'}`,
-            borderRadius: 5,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: 12.5,
-            color: jumpHover ? 'var(--t1)' : 'var(--t2)',
-            cursor: 'pointer'
-          }}
-        >
-          Jump to… <span style={{ font: "11px var(--font-mono)", color: 'var(--t4)' }}>{shortcut('find')}</span>
         </div>
       </div>
 
@@ -183,7 +163,7 @@ export function Dashboard(): React.JSX.Element {
           <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)' }}>oldest first</span>
         </div>
         {needs.length === 0 ? (
-          <div style={{ border: '1px solid var(--bd-2)', borderRadius: 6, padding: '14px 16px', font: '13px var(--font-ui)', color: 'var(--t3)' }}>
+          <div style={{ border: '1px solid var(--bd-2)', borderRadius: 8, padding: '14px 16px', font: '13px var(--font-ui)', color: 'var(--t3)' }}>
             Nothing is blocked. Agents are working or finished.
           </div>
         ) : (
@@ -258,7 +238,7 @@ function Welcome(): React.JSX.Element {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12 }}>
         {steps.map(([title, body], i) => (
-          <div key={title} style={{ border: '1px solid var(--bd-2)', borderRadius: 8, background: 'var(--bg-panel-2)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div key={title} style={{ border: '1px solid var(--bd-2)', borderRadius: 10, background: 'var(--bg-panel-2)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ font: '11px var(--font-mono)', color: i === 0 ? 'var(--c-blue)' : 'var(--t4)' }}>{i + 1}</span>
             <span style={{ font: '500 13.5px var(--font-ui)', color: 'var(--t1)' }}>{title}</span>
             <span style={{ font: '12.5px/1.5 var(--font-ui)', color: 'var(--t3)' }}>{body}</span>

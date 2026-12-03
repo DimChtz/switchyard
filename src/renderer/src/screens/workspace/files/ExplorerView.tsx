@@ -770,7 +770,7 @@ function OpenEditorRow({ o, many, active, dirty, taskId }: { o: { path: string; 
       {...hoverProps}
       onClick={() => wsOpen(taskId, `file:${o.path}`, o.gid)}
       title={o.path}
-      style={{ display: 'flex', alignItems: 'center', gap: 6, height: 22, padding: '0 6px 0 18px', borderRadius: 4, cursor: 'pointer', font: '12.5px var(--font-ui)', background: active ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 6, height: 22, padding: '0 6px 0 18px', borderRadius: 6, cursor: 'pointer', font: '12.5px var(--font-ui)', background: active ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <span style={{ width: 16, flex: 'none', textAlign: 'center', font: '700 8px/1 var(--font-mono)', color: icC }}>{ic}</span>
       <span style={{ color: active ? 'var(--t1)' : 'var(--t2)', whiteSpace: 'nowrap' }}>{name}</span>
@@ -860,7 +860,7 @@ function TreeRowView({
         alignItems: 'center',
         height: 24,
         padding: '0 8px 0 4px',
-        borderRadius: 4,
+        borderRadius: 6,
         background: dropTarget
           ? 'color-mix(in srgb, var(--c-blue) 14%, transparent)'
           : active
@@ -1017,7 +1017,7 @@ function InlineEditRow({
         onBlur={() => (value.trim() ? onSubmit() : onCancel())}
         spellCheck={false}
         placeholder={isDir ? 'New folder name' : 'New file name'}
-        style={{ flex: 1, minWidth: 0, height: 22, boxSizing: 'border-box', background: 'var(--bg-input)', border: '1px solid var(--c-blue)', borderRadius: 3, color: 'var(--t1)', font: '12.5px var(--font-ui)', padding: '0 6px', outline: 'none' }}
+        style={{ flex: 1, minWidth: 0, height: 22, boxSizing: 'border-box', background: 'var(--bg-input)', border: '1px solid var(--c-blue)', borderRadius: 4, color: 'var(--t1)', font: '12.5px var(--font-ui)', padding: '0 6px', outline: 'none' }}
       />
     </div>
   )

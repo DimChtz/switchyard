@@ -25,6 +25,8 @@ import {
 import { setDrag, setLayout, startTabDrag, useDrag } from '../../../lib/wsStore'
 
 const BAR = 35
+/** Each group's frame sits this far in from its share of the area (so groups have 2×GAP between them). */
+const GAP = 3
 const pct = (v: number): string => `${(v * 100).toFixed(4)}%`
 
 /** Something a group's + opens (`extra`: only in the menu, not in an empty group's list). */
@@ -142,7 +144,7 @@ export function EditorArea(p: EditorAreaProps): React.JSX.Element {
     }
 
   return (
-    <div ref={ref} style={{ order: 2, flex: 1, minWidth: 0, minHeight: 0, position: 'relative', background: 'var(--bg-console)' }}>
+    <div ref={ref} style={{ order: 2, flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }}>
       {boxes.map((b) => (
         <GroupFrame
           key={b.group.g}
@@ -199,8 +201,9 @@ export function EditorArea(p: EditorAreaProps): React.JSX.Element {
       ))}
       {layers.map(({ key, id, group, box }) => {
         const visible = !!box && group.a === id
-        const bl = box && box.x > 0.0001 ? 1 : 0
-        const bt = box && box.y > 0.0001 ? 1 : 0
+        // Inside its group's rounded frame (GAP in from the edges, then the 1px border).
+        const bl = GAP + 1
+        const bt = GAP + 1
         return (
           <div
             key={key}
@@ -213,8 +216,9 @@ export function EditorArea(p: EditorAreaProps): React.JSX.Element {
                     position: 'absolute',
                     left: `calc(${pct(box.x)} + ${bl}px)`,
                     top: `calc(${pct(box.y)} + ${BAR + bt}px)`,
-                    width: `calc(${pct(box.w)} - ${bl}px)`,
-                    height: `calc(${pct(box.h)} - ${BAR + bt}px)`,
+                    width: `calc(${pct(box.w)} - ${2 * bl}px)`,
+                    height: `calc(${pct(box.h)} - ${BAR + 2 * bt}px)`,
+                    borderRadius: '0 0 7px 7px',
                     display: visible ? 'flex' : 'none',
                     flexDirection: 'column',
                     minWidth: 0,
@@ -321,15 +325,18 @@ function GroupFrame(f: FrameProps): React.JSX.Element {
       onMouseDown={f.onFocus}
       style={{
         position: 'absolute',
-        left: pct(box.x),
-        top: pct(box.y),
-        width: pct(box.w),
-        height: pct(box.h),
+        left: `calc(${pct(box.x)} + ${GAP}px)`,
+        top: `calc(${pct(box.y)} + ${GAP}px)`,
+        width: `calc(${pct(box.w)} - ${2 * GAP}px)`,
+        height: `calc(${pct(box.h)} - ${2 * GAP}px)`,
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
-        borderLeft: box.x > 0.0001 ? '1px solid var(--bd-1)' : 'none',
-        borderTop: box.y > 0.0001 ? '1px solid var(--bd-1)' : 'none',
+        // Each group a rounded box, the focused one's border a touch stronger when there are several.
+        border: `1px solid ${f.focused && f.many ? 'var(--bd-3)' : 'var(--bd-1)'}`,
+        borderRadius: 8,
+        overflow: 'hidden',
+        background: 'var(--bg-console)',
         minWidth: 0,
         minHeight: 0
       }}
@@ -340,7 +347,7 @@ function GroupFrame(f: FrameProps): React.JSX.Element {
         onDoubleClick={(e) => {
           if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.barSpace) f.onMax()
         }}
-        style={{ height: BAR, flex: 'none', display: 'flex', alignItems: 'stretch', background: 'var(--bg-app)', borderBottom: '1px solid var(--bd-1)', position: 'relative' }}
+        style={{ height: BAR, flex: 'none', display: 'flex', alignItems: 'stretch', background: 'var(--bg-console)', borderBottom: '1px solid var(--bd-1)', position: 'relative' }}
       >
         <div
           ref={scroller}
@@ -349,7 +356,7 @@ function GroupFrame(f: FrameProps): React.JSX.Element {
             if (!e.deltaY || e.shiftKey) return
             e.currentTarget.scrollLeft += e.deltaY
           }}
-          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'stretch', overflowX: 'auto', overflowY: 'hidden' }}
+          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px', overflowX: 'auto', overflowY: 'hidden' }}
         >
           {tabs.map(([id, m]) => (
             <EditorTab
@@ -371,7 +378,7 @@ function GroupFrame(f: FrameProps): React.JSX.Element {
           ))}
           <div
             data-bar-space="1"
-            style={{ flex: 1, minWidth: 24, boxShadow: f.hover?.z === 'bar' && f.hover.before === null ? 'inset 2px 0 0 var(--c-blue)' : 'none' }}
+            style={{ flex: 1, minWidth: 24, alignSelf: 'stretch', boxShadow: f.hover?.z === 'bar' && f.hover.before === null ? 'inset 2px 0 0 var(--c-blue)' : 'none' }}
           />
         </div>
         {f.showTools ? (
@@ -465,7 +472,9 @@ function EditorTab({
 }): React.JSX.Element {
   const [hover, hoverProps] = useHover()
   const [xHover, xHoverProps] = useHover()
-  const shadows = [accent ? `inset 0 1px 0 ${accent}` : '', dropBefore ? 'inset 2px 0 0 var(--c-blue)' : ''].filter(Boolean).join(',')
+  // A rounded pill (as Claude's and current editors'): the showing tab filled, its group's focus a faint ring.
+  const shadows = [accent === 'var(--c-blue)' ? 'inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 45%, transparent)' : '', dropBefore ? '-3px 0 0 -1px var(--c-blue)' : ''].filter(Boolean).join(',')
+  const showX = active || hover || !!renaming
   return (
     <div
       data-tab={id}
@@ -491,23 +500,23 @@ function EditorTab({
       {...hoverProps}
       style={{
         flex: 'none',
+        height: 27,
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        padding: '0 6px 0 12px',
-        borderRight: '1px solid var(--bd-1)',
-        background: active ? 'var(--bg-console)' : 'transparent',
-        color: active || hover ? 'var(--t1)' : 'var(--t3)',
+        padding: '0 4px 0 10px',
+        borderRadius: 8,
+        background: active ? 'color-mix(in srgb, var(--ov) 9%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 4.5%, transparent)' : 'transparent',
+        color: active ? 'var(--t1)' : hover ? 'var(--t2)' : 'var(--t3)',
         boxShadow: shadows || 'none',
-        font: '12px var(--font-mono)',
+        font: `${active ? 500 : 400} 12.5px var(--font-ui)`,
         cursor: 'pointer',
-        marginBottom: -1,
-        borderBottom: `1px solid ${active ? 'var(--bg-console)' : 'var(--bd-1)'}`,
         whiteSpace: 'nowrap',
-        userSelect: 'none'
+        userSelect: 'none',
+        transition: 'background .12s, color .12s'
       }}
     >
-      <span style={{ font: '700 9px/1 var(--font-mono)', color: m.icColor, minWidth: 10, textAlign: 'center' }}>{m.ic}</span>
+      <span style={{ font: '700 9px/1 var(--font-mono)', color: m.icColor, minWidth: 10, textAlign: 'center', opacity: active ? 1 : 0.8 }}>{m.ic}</span>
       {renaming ? (
         <input
           autoFocus
@@ -521,7 +530,7 @@ function EditorTab({
             if (e.key === 'Enter') renaming.onDone(true)
             else if (e.key === 'Escape') renaming.onDone(false)
           }}
-          style={{ width: Math.max(48, (renaming.value ?? '').length * 7.5 + 10), background: 'var(--bg-input)', border: '1px solid var(--c-blue)', borderRadius: 3, color: 'var(--t1)', font: 'inherit', padding: '0 4px', outline: 'none' }}
+          style={{ width: Math.max(48, (renaming.value ?? '').length * 7.5 + 10), background: 'var(--bg-input)', border: '1px solid var(--c-blue)', borderRadius: 5, color: 'var(--t1)', font: 'inherit', padding: '0 4px', outline: 'none' }}
         />
       ) : (
         <span style={{ fontStyle: m.italic ? 'italic' : 'normal' }}>{m.label}</span>
@@ -538,16 +547,19 @@ function EditorTab({
         style={{
           width: 18,
           height: 18,
-          borderRadius: 3,
+          borderRadius: 5,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 13,
-          color: xHover ? 'var(--t1)' : active ? 'var(--t2)' : 'var(--t5)',
-          background: xHover ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent'
+          color: xHover ? 'var(--t1)' : 'var(--t3)',
+          background: xHover ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : 'transparent',
+          // Shown on the showing tab and on hover (the space kept, so tabs don't shift).
+          opacity: showX ? 1 : 0
         }}
       >
-        ×
+        <svg width="9" height="9" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+          <path d="M2 2l6 6M8 2l-6 6" />
+        </svg>
       </span>
     </div>
   )
@@ -566,7 +578,7 @@ function ToolIcon({ title, onClick, on, children }: { title: string; onClick: (e
       style={{
         width: 26,
         height: 26,
-        borderRadius: 4,
+        borderRadius: 6,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

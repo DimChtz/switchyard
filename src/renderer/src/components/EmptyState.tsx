@@ -35,7 +35,7 @@ export function EmptyState({
         margin: center ? 'auto' : undefined,
         maxWidth: center ? 520 : undefined,
         border: center ? 'none' : '1px dashed var(--bd-3)',
-        borderRadius: 8,
+        borderRadius: 10,
         ...style
       }}
     >

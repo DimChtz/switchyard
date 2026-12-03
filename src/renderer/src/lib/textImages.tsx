@@ -123,7 +123,7 @@ function Thumb({ path }: { path: string }): React.JSX.Element {
     <span
       onClick={() => viewImage(path)}
       title={`${path}\nClick to see it full size, or annotate it`}
-      style={{ width: 96, height: 64, borderRadius: 4, border: '1px solid var(--bd-3)', background: 'var(--bg-input)', overflow: 'hidden', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '11px var(--font-mono)', color: 'var(--t4)' }}
+      style={{ width: 96, height: 64, borderRadius: 6, border: '1px solid var(--bd-3)', background: 'var(--bg-input)', overflow: 'hidden', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '11px var(--font-mono)', color: 'var(--t4)' }}
     >
       {src ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'image'}
     </span>

@@ -57,7 +57,7 @@ function StackRow({ task, open }: { task: Task; open: (id: string) => void }): R
             setMenu((m) => (m ? null : { el }))
           }}
           title="A task that needs another's changes builds on it: its branch starts from that one's"
-          style={{ height: 22, padding: '0 8px', borderRadius: 4, border: '1px solid var(--bd-3)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: parent ? 'var(--t1)' : 'var(--t3)' }}
+          style={{ height: 22, padding: '0 8px', borderRadius: 6, border: '1px solid var(--bd-3)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: parent ? 'var(--t1)' : 'var(--t3)' }}
           hover={{ borderColor: 'var(--bd-5)', background: 'var(--bg-panel)' }}
         >
           {parent ? `builds on ${parent.key} · ${parent.title}` : `from ${main} - builds on nothing`}
@@ -161,7 +161,7 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
           <HoverBox
             onClick={() => close()}
             title="Close (keeps your changes)"
-            style={{ width: 26, height: 26, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer', font: '15px var(--font-ui)' }}
+            style={{ width: 26, height: 26, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer', font: '15px var(--font-ui)' }}
             hover={{ background: 'var(--bg-hover)', color: 'var(--t1)' }}
           >
             ×
@@ -205,7 +205,7 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
             />
           </div>
           {offered.length ? (
-            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)', font: '12.5px var(--font-ui)', color: 'var(--t2)' }}>
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 8, background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)', font: '12.5px var(--font-ui)', color: 'var(--t2)' }}>
               <span style={{ color: 'var(--c-blue)', font: '600 12px var(--font-mono)' }}>☐</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 {offered.length} checklist item{offered.length === 1 ? '' : 's'} in the description - make {offered.length === 1 ? 'it an acceptance criterion' : 'them acceptance criteria'}, for the agent to verify?

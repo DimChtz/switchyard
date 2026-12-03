@@ -41,10 +41,9 @@ export function ActivityStrip({ side, bars, badges }: { side: Side; bars: SideBa
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        paddingTop: 4,
-        background: 'var(--bg-chrome)',
-        borderRight: side === 'L' ? '1px solid var(--bd-1)' : 'none',
-        borderLeft: side === 'R' ? '1px solid var(--bd-1)' : 'none',
+        gap: 2,
+        paddingTop: 3,
+        borderRadius: 8,
         boxShadow: over ? 'inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'none'
       }}
     >
@@ -71,10 +70,10 @@ export function ActivityStrip({ side, bars, badges }: { side: Side; bars: SideBa
   )
 }
 
-function StripIcon({ id, side, open, badge, dropBefore, onOver, onDrop }: { id: ViewId; side: Side; open: boolean; badge?: number; dropBefore: boolean; onOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void }): React.JSX.Element {
+function StripIcon({ id, open, badge, dropBefore, onOver, onDrop }: { id: ViewId; side: Side; open: boolean; badge?: number; dropBefore: boolean; onOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void }): React.JSX.Element {
   const [hover, hoverProps] = useHover()
   const key = VIEW_KEY[id] ? shortcut(VIEW_KEY[id]!) : ''
-  const shadows = [open ? (side === 'L' ? 'inset 2px 0 0 var(--t1)' : 'inset -2px 0 0 var(--t1)') : '', dropBefore ? 'inset 0 2px 0 var(--c-blue)' : ''].filter(Boolean).join(',')
+  const shadows = dropBefore ? 'inset 0 2px 0 var(--c-blue)' : ''
   return (
     <div
       draggable
@@ -89,7 +88,7 @@ function StripIcon({ id, side, open, badge, dropBefore, onOver, onDrop }: { id: 
       onClick={() => setBars((b) => toggleView(b, id))}
       title={`${VIEW_LABEL[id]}${key ? ` (${key})` : ''} - drag to reorder or move to the other side bar`}
       {...hoverProps}
-      style={{ width: 42, height: 42, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', color: open || hover ? 'var(--t1)' : 'var(--t3)', cursor: 'pointer', boxShadow: shadows || 'none' }}
+      style={{ width: 36, height: 36, flex: 'none', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', color: open || hover ? 'var(--t1)' : 'var(--t3)', background: open ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent', cursor: 'pointer', boxShadow: shadows || 'none' }}
     >
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
         {ICONS[id]}
@@ -179,9 +178,11 @@ export function SidePanel({ side, bars, children }: { side: Side; bars: SideBars
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0,
+        margin: 3,
+        borderRadius: 8,
+        border: '1px solid var(--bd-1)',
         background: 'var(--bg-sunken)',
-        borderRight: side === 'L' ? '1px solid var(--bd-1)' : 'none',
-        borderLeft: side === 'R' ? '1px solid var(--bd-1)' : 'none'
+        overflow: 'hidden'
       }}
     >
       {children(chrome)}
@@ -189,7 +190,7 @@ export function SidePanel({ side, bars, children }: { side: Side; bars: SideBars
         onMouseDown={onResize}
         title="Drag to resize"
         {...hoverProps}
-        style={{ position: 'absolute', top: 0, bottom: 0, left: side === 'L' ? 'calc(100% - 3px)' : -3, width: 6, cursor: 'col-resize', zIndex: 9, background: hover ? 'color-mix(in srgb, var(--c-blue) 35%, transparent)' : 'transparent' }}
+        style={{ position: 'absolute', top: 0, bottom: 0, left: side === 'L' ? 'calc(100% - 4px)' : -2, width: 6, cursor: 'col-resize', zIndex: 9, background: hover ? 'color-mix(in srgb, var(--c-blue) 35%, transparent)' : 'transparent' }}
       />
     </div>
   )

@@ -414,13 +414,13 @@ export function Annotator({ src, onCancel, onSave, onError }: { src: string; onC
     <>
       <Bar>
         <span style={{ font: '600 11px var(--font-mono)', letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--c-blue)' }}>Annotate</span>
-        <span style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 6, border: '1px solid var(--bd-2)' }}>
+        <span style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, border: '1px solid var(--bd-2)' }}>
           {TOOLS.map(([t, label, tip], i) => (
             <span
               key={t}
               onClick={() => setTool(t)}
               title={`${tip} (${i + 1})`}
-              style={{ padding: '3px 10px', borderRadius: 4, cursor: 'pointer', color: tool === t ? 'var(--t1)' : 'var(--t3)', background: tool === t ? 'var(--bg-hover)' : 'transparent' }}
+              style={{ padding: '3px 10px', borderRadius: 6, cursor: 'pointer', color: tool === t ? 'var(--t1)' : 'var(--t3)', background: tool === t ? 'var(--bg-hover)' : 'transparent' }}
             >
               {label}
             </span>
@@ -431,7 +431,7 @@ export function Annotator({ src, onCancel, onSave, onError }: { src: string; onC
             <span
               key={c}
               onClick={() => setColor(c)}
-              style={{ width: 16, height: 16, borderRadius: 8, background: c, cursor: 'pointer', boxShadow: color === c ? '0 0 0 2px var(--bg-panel), 0 0 0 4px var(--c-blue)' : 'inset 0 0 0 1px var(--bd-4)' }}
+              style={{ width: 16, height: 16, borderRadius: 10, background: c, cursor: 'pointer', boxShadow: color === c ? '0 0 0 2px var(--bg-panel), 0 0 0 4px var(--c-blue)' : 'inset 0 0 0 1px var(--bd-4)' }}
             />
           ))}
         </span>

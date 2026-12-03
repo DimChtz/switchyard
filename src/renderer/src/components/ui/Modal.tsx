@@ -41,8 +41,8 @@ export function Modal({
           maxHeight: `calc(100% - ${top + 32}px)`,
           background: 'var(--bg-panel)',
           border: '1px solid var(--bd-4)',
-          borderRadius: 10,
-          boxShadow: '0 24px 64px color-mix(in srgb, var(--sh) 55%, transparent)',
+          borderRadius: 14,
+          boxShadow: '0 28px 72px color-mix(in srgb, var(--sh) 55%, transparent), 0 2px 8px color-mix(in srgb, var(--sh) 20%, transparent)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'

@@ -344,7 +344,7 @@ export function NoteEditor({
             setLinkMenu((m) => (m ? null : { el }))
           }}
           title="Link this note to a task or project"
-          style={{ height: 24, maxWidth: 340, minWidth: 0, padding: '0 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 7, font: `12px ${MONO}`, color: lk.color, border: '1px solid var(--bd-3)', boxSizing: 'border-box', cursor: 'pointer' }}
+          style={{ height: 24, maxWidth: 340, minWidth: 0, padding: '0 8px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 7, font: `12px ${MONO}`, color: lk.color, border: '1px solid var(--bd-3)', boxSizing: 'border-box', cursor: 'pointer' }}
           hover={{ borderColor: 'var(--bd-5)', background: 'var(--bg-panel)' }}
         >
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: lk.color, flex: 'none' }} />
@@ -357,7 +357,7 @@ export function NoteEditor({
           {when === 'now' ? 'Edited just now' : `Edited ${when} ago`} · {words} word{words === 1 ? '' : 's'}
         </span>
         <span style={{ flex: 1 }} />
-        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 5, flex: 'none' }}>
+        <div style={{ display: 'flex', padding: 2, gap: 2, background: 'var(--bg-input)', border: '1px solid var(--bd-2)', borderRadius: 7, flex: 'none' }}>
           {(
             [
               ['live', 'Live', 'Write and see it rendered in one - the line you’re on shows its Markdown'],
@@ -370,7 +370,7 @@ export function NoteEditor({
               key={k}
               onClick={() => onMode(k)}
               title={tip}
-              style={{ height: 20, padding: '0 8px', borderRadius: 3, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', color: mode === k ? T1 : T3, background: mode === k ? 'var(--bd-2)' : 'transparent', cursor: 'pointer', userSelect: 'none' }}
+              style={{ height: 20, padding: '0 8px', borderRadius: 4, display: 'flex', alignItems: 'center', font: '12px var(--font-ui)', color: mode === k ? T1 : T3, background: mode === k ? 'var(--bd-2)' : 'transparent', cursor: 'pointer', userSelect: 'none' }}
               hover={{ color: T1 }}
             >
               {l}
@@ -380,7 +380,7 @@ export function NoteEditor({
         <HoverBox
           onClick={() => save({ pinned: !note.pinned })}
           title={note.pinned ? 'Unpin' : 'Pin to top'}
-          style={{ width: 26, height: 26, flex: 'none', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: note.pinned ? 'var(--c-pin)' : 'var(--t-dim)', cursor: 'pointer' }}
+          style={{ width: 26, height: 26, flex: 'none', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: note.pinned ? 'var(--c-pin)' : 'var(--t-dim)', cursor: 'pointer' }}
           hover={{ background: 'var(--bg-hover)' }}
         >
           <PinIcon size={13} fill={note.pinned ? 'var(--c-pin)' : 'none'} />
@@ -391,7 +391,7 @@ export function NoteEditor({
             setMoreMenu((m) => (m ? null : { el, align: 'end' }))
           }}
           title="More"
-          style={{ width: 26, height: 26, flex: 'none', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer', font: '600 13px var(--font-ui)', letterSpacing: 1 }}
+          style={{ width: 26, height: 26, flex: 'none', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer', font: '600 13px var(--font-ui)', letterSpacing: 1 }}
           hover={{ background: 'var(--bg-hover)', color: T1 }}
         >
           ···
@@ -421,7 +421,7 @@ export function NoteEditor({
               onMouseDown={(e) => e.preventDefault()}
               onClick={fn}
               title={tip}
-              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', font, userSelect: 'none' }}
+              style={{ minWidth: 26, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-icon)', cursor: 'pointer', font, userSelect: 'none' }}
               hover={{ background: 'var(--bg-hover)', color: T1 }}
             >
               {l}
@@ -554,7 +554,7 @@ function Backlinks({ notes, onSelect }: { notes: Note[]; onSelect: (id: string) 
         <HoverBox
           key={b.id}
           onClick={() => onSelect(b.id)}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px', margin: '0 -8px', borderRadius: 4, cursor: 'pointer', font: '13px var(--font-ui)', color: 'var(--c-blue)' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px', margin: '0 -8px', borderRadius: 6, cursor: 'pointer', font: '13px var(--font-ui)', color: 'var(--c-blue)' }}
           hover={{ background: 'var(--bg-panel)' }}
         >
           <span>{noteTitle(b) || 'Untitled'}</span>

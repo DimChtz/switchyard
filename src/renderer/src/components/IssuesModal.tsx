@@ -111,7 +111,7 @@ function Body({ project }: { project: Project }): React.JSX.Element {
                   gap: 10,
                   alignItems: 'center',
                   padding: '8px 10px',
-                  borderRadius: 5,
+                  borderRadius: 7,
                   cursor: done ? 'default' : 'pointer',
                   opacity: done ? 0.5 : 1,
                   background: on ? 'color-mix(in srgb, var(--c-blue) 8%, transparent)' : 'transparent'
@@ -121,7 +121,7 @@ function Body({ project }: { project: Project }): React.JSX.Element {
                   style={{
                     width: 14,
                     height: 14,
-                    borderRadius: 3,
+                    borderRadius: 4,
                     border: `1.5px solid ${on ? 'var(--c-blue)' : 'var(--bd-5)'}`,
                     background: on ? 'var(--c-blue)' : 'transparent',
                     color: 'var(--bg-app)',
@@ -151,7 +151,7 @@ function Body({ project }: { project: Project }): React.JSX.Element {
                         font: `11px ${MONO}`,
                         color: 'var(--t-icon)',
                         border: '1px solid var(--bd-3)',
-                        borderRadius: 3,
+                        borderRadius: 4,
                         padding: '0 5px'
                       }}
                     >

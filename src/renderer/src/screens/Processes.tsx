@@ -4,7 +4,7 @@ import { useHover } from '../lib/useHover'
 import { timeAgo } from '../lib/status'
 import { errText } from '../lib/errors'
 import { plural } from '../lib/summary'
-import { Button, Segmented, confirm } from '../components/ui'
+import { Button, Segmented, confirm, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import { formatMem, headline, sessionKind, shortCmd, type Kind } from '../lib/processView'
 import type { ProcessEntry, ProcessGroup, ProcessSnapshot, Project, Task } from '@shared/types'
@@ -106,11 +106,11 @@ export function Processes(): React.JSX.Element {
   const shownOrphans = filter === 'ports' ? [] : orphans
 
   return (
-    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '28px 32px 40px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: pagePadding(36, 40), display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ font: '600 20px var(--font-ui)', color: 'var(--t1)' }}>Processes</span>
-          <span style={{ font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
+          <span style={PAGE_TITLE}>Processes</span>
+          <span style={PAGE_META}>
             {!snap
               ? 'Reading them…'
               : `${plural(groups.length, 'terminal')} · ${plural(procCount, 'process', 'processes')} · ${formatMem(mem)}${allPorts.length ? ` · listening on ${allPorts.join(', ')}` : ''}`}
@@ -219,7 +219,7 @@ export function Processes(): React.JSX.Element {
 }
 
 function Note({ tone, children }: { tone: string; children: React.ReactNode }): React.JSX.Element {
-  return <div style={{ padding: '8px 12px', borderRadius: 6, font: '12.5px var(--font-ui)', color: 'var(--t1)', background: `color-mix(in srgb, ${tone} 10%, transparent)` }}>{children}</div>
+  return <div style={{ padding: '8px 12px', borderRadius: 8, font: '12.5px var(--font-ui)', color: 'var(--t1)', background: `color-mix(in srgb, ${tone} 10%, transparent)` }}>{children}</div>
 }
 
 function Empty({ text }: { text: string }): React.JSX.Element {
@@ -254,7 +254,7 @@ function PortLink({ port }: { port: number }): React.JSX.Element {
       title={`Open http://localhost:${port} in the browser`}
       style={{
         padding: '1px 7px',
-        borderRadius: 4,
+        borderRadius: 6,
         font: '11px var(--font-mono)',
         whiteSpace: 'nowrap',
         cursor: 'pointer',
@@ -311,13 +311,13 @@ function Row({
           alignItems: 'center',
           columnGap: 10,
           padding: '7px 8px',
-          borderRadius: 6,
+          borderRadius: 8,
           cursor: 'pointer',
           background: hover ? 'var(--bg-menu)' : 'transparent'
         }}
       >
         <span style={{ color: 'var(--t4)', font: '10px var(--font-mono)', transform: expanded ? 'rotate(90deg)' : undefined, transition: 'transform 120ms', textAlign: 'center' }}>▶</span>
-        <span style={{ justifySelf: 'start', padding: '1px 7px', borderRadius: 4, font: '11px var(--font-mono)', whiteSpace: 'nowrap', color: tone, background: `color-mix(in srgb, ${tone} 13%, transparent)` }}>{kind}</span>
+        <span style={{ justifySelf: 'start', padding: '1px 7px', borderRadius: 6, font: '11px var(--font-mono)', whiteSpace: 'nowrap', color: tone, background: `color-mix(in srgb, ${tone} 13%, transparent)` }}>{kind}</span>
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
           {title ? <span style={{ font: '12.5px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span> : null}
           <span title={cmd} style={{ font: '12px var(--font-mono)', color: title ? 'var(--t3)' : 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -362,7 +362,7 @@ function ProcRow({ p, onStop }: { p: ProcessEntry; onStop?: () => void }): React
   return (
     <div
       {...hoverProps}
-      style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', columnGap: 10, padding: '3px 8px 3px 12px', borderRadius: 4, background: hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', columnGap: 10, padding: '3px 8px 3px 12px', borderRadius: 6, background: hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <span title={p.cmd} style={{ paddingLeft: Math.min(p.depth, 8) * 14, font: '11.5px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         <span style={{ color: 'var(--t1)' }}>{p.name}</span> <span style={{ color: 'var(--t5)' }}>{p.pid}</span> {p.cmd && p.cmd !== p.name ? shortCmd(p.cmd) : ''}

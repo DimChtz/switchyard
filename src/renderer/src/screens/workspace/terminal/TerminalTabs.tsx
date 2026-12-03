@@ -217,7 +217,7 @@ function AgentBar({ text, action, hint, danger, onClick, extra }: { text: string
         flex: 'none',
         margin: '0 16px 12px',
         border: `1px solid ${danger ? 'color-mix(in srgb, var(--c-red) 40%, transparent)' : 'var(--bd-3)'}`,
-        borderRadius: 6,
+        borderRadius: 8,
         background: danger ? 'color-mix(in srgb, var(--c-red) 6%, transparent)' : 'var(--bg-panel-3)',
         padding: '8px 12px',
         display: 'flex',

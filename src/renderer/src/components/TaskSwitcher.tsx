@@ -73,7 +73,7 @@ export function TaskSwitcher(): React.JSX.Element | null {
           alignSelf: 'flex-start',
           background: 'var(--bg-panel)',
           border: '1px solid var(--bd-3)',
-          borderRadius: 8,
+          borderRadius: 10,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -102,7 +102,7 @@ export function TaskSwitcher(): React.JSX.Element | null {
                   alignItems: 'center',
                   columnGap: 10,
                   padding: '7px 10px',
-                  borderRadius: 5,
+                  borderRadius: 7,
                   cursor: 'pointer',
                   background: on ? 'color-mix(in srgb, var(--c-blue) 16%, transparent)' : 'transparent'
                 }}

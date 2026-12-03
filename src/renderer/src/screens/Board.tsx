@@ -170,7 +170,7 @@ function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: num
       style={{
         background: bg,
         border: `1px solid ${ring}`,
-        borderRadius: 6,
+        borderRadius: 8,
         padding: '11px 12px',
         display: 'flex',
         flexDirection: 'column',
@@ -234,7 +234,7 @@ function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: num
                 if (e.key === 'Enter') e.currentTarget.blur()
                 if (e.key === 'Escape') setRenaming(null)
               }}
-              style={{ flex: 1, minWidth: 0, font: '500 13px/1.35 var(--font-ui)', color: 'var(--t1)', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 4, padding: '2px 5px', outline: 'none' }}
+              style={{ flex: 1, minWidth: 0, font: '500 13px/1.35 var(--font-ui)', color: 'var(--t1)', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 6, padding: '2px 5px', outline: 'none' }}
             />
           ) : (
             <span style={{ font: "500 13px/1.35 var(--font-ui)", color: 'var(--t1)', flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -256,7 +256,7 @@ function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: num
                 style={{
                   height: 18,
                   padding: '0 6px',
-                  borderRadius: 3,
+                  borderRadius: 4,
                   display: 'flex',
                   alignItems: 'center',
                   font: "10.5px var(--font-mono)",
@@ -289,7 +289,7 @@ function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: num
             overflow: 'hidden',
             margin: '-3px -6px',
             padding: '3px 6px',
-            borderRadius: 4,
+            borderRadius: 6,
             cursor: 'pointer',
             background: descHover && editable ? 'var(--bg-hover)' : 'transparent'
           }}
@@ -353,7 +353,7 @@ function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: num
             font: '12px/1.4 var(--font-ui)',
             color: note.color,
             background: note.bg,
-            borderRadius: 4,
+            borderRadius: 6,
             padding: '6px 8px',
             textWrap: 'pretty'
           }}
@@ -430,7 +430,7 @@ function PluginBadges({ taskId }: { taskId: string }): React.JSX.Element | null 
               color: c,
               border: `1px solid color-mix(in srgb, ${c} 35%, transparent)`,
               background: `color-mix(in srgb, ${c} 9%, transparent)`,
-              borderRadius: 4,
+              borderRadius: 6,
               padding: '0 5px',
               lineHeight: '16px',
               whiteSpace: 'nowrap'
@@ -721,9 +721,10 @@ function ColumnCell({
         gap: 8,
         minWidth: 0,
         minHeight: lanes ? 44 : 0,
-        borderRadius: 8,
-        padding: 4,
-        background: dragOver ? 'color-mix(in srgb, var(--c-blue) 5%, transparent)' : 'transparent',
+        borderRadius: 12,
+        // Each column a soft rounded tray holding its cards (the board's nested boxes).
+        padding: lanes ? 4 : 6,
+        background: dragOver ? 'color-mix(in srgb, var(--c-blue) 6%, transparent)' : lanes ? 'transparent' : 'color-mix(in srgb, var(--ov) 2.5%, transparent)',
         boxShadow: dragOver ? 'inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 40%, transparent)' : 'inset 0 0 0 1px transparent'
       }}
     >
@@ -777,7 +778,7 @@ function LaneHead({ lane, folded, onToggle }: { lane: Lane; folded: boolean; onT
       onClick={onToggle}
       {...hoverProps}
       title={folded ? 'Show this lane' : 'Fold this lane'}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 28, padding: '0 8px', margin: '0 4px', cursor: 'pointer', borderRadius: 5, background: hover ? 'var(--bg-hover)' : 'transparent', userSelect: 'none' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 28, padding: '0 8px', margin: '0 4px', cursor: 'pointer', borderRadius: 7, background: hover ? 'var(--bg-hover)' : 'transparent', userSelect: 'none' }}
     >
       <span style={{ width: 10, color: 'var(--t4)', font: '10px var(--font-mono)', transform: folded ? 'none' : 'rotate(90deg)', transition: 'transform .12s' }}>▶</span>
       <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)' }}>{lane.label}</span>
@@ -849,7 +850,7 @@ function AddTaskInput(): React.JSX.Element {
         boxSizing: 'border-box',
         background: 'var(--bg-panel-3)',
         border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)',
-        borderRadius: 6,
+        borderRadius: 8,
         padding: '0 12px',
         color: 'var(--t1)',
         fontSize: 13,
@@ -870,7 +871,7 @@ function BoardSearch(): React.JSX.Element {
   }, [])
   const q = boardFilterOf(state).query
   return (
-    <div style={{ width: 210, minWidth: 120, height: 28, display: 'flex', alignItems: 'center', gap: 7, padding: '0 6px 0 9px', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 5, boxSizing: 'border-box', flex: '0 1 210px' }}>
+    <div style={{ width: 210, minWidth: 120, height: 28, display: 'flex', alignItems: 'center', gap: 7, padding: '0 6px 0 9px', background: 'var(--bg-input)', border: '1px solid var(--bd-3)', borderRadius: 7, boxSizing: 'border-box', flex: '0 1 210px' }}>
       <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ color: 'var(--t3)', flex: 'none' }}>
         <circle cx="6" cy="6" r="3.8" />
         <path d="m8.8 8.8 3.2 3.2" />
@@ -955,7 +956,7 @@ function FilterButton({ costs, onSaveView }: { costs: Map<string, number>; onSav
         title="Show only some tasks - a view, or filters of your own"
       >
         {view ? view.name : 'Filter'}
-        {n && !view ? <span style={{ font: '600 10.5px/15px var(--font-mono)', padding: '0 5px', borderRadius: 3, color: 'var(--bg-chrome)', background: 'var(--c-blue)', marginLeft: 6 }}>{n}</span> : null}
+        {n && !view ? <span style={{ font: '600 10.5px/15px var(--font-mono)', padding: '0 5px', borderRadius: 4, color: 'var(--bg-chrome)', background: 'var(--c-blue)', marginLeft: 6 }}>{n}</span> : null}
       </Button>
       {menu ? <Menu anchor={menu} width={230} items={items} onClose={() => setMenu(null)} /> : null}
     </>
@@ -1020,7 +1021,7 @@ function ViewName({ onDone }: { onDone: () => void }): React.JSX.Element {
       }}
       onBlur={onDone}
       placeholder="Name the view, then ↵"
-      style={{ width: 210, height: 28, boxSizing: 'border-box', flex: 'none', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 5, padding: '0 9px', color: 'var(--t1)', font: '12.5px var(--font-ui)', outline: 'none' }}
+      style={{ width: 210, height: 28, boxSizing: 'border-box', flex: 'none', background: 'var(--bg-panel-3)', border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)', borderRadius: 7, padding: '0 9px', color: 'var(--t1)', font: '12.5px var(--font-ui)', outline: 'none' }}
     />
   )
 }
@@ -1089,27 +1090,15 @@ export function Board(): React.JSX.Element | null {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ height: 56, flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '0 20px', borderBottom: '1px solid var(--bd-1)' }}>
-        <span style={{ font: '600 16px var(--font-ui)', marginRight: 4, whiteSpace: 'nowrap' }}>{project.name}</span>
-        <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 60, flex: '0 1 auto', marginRight: 4 }}>
-          {project.repo} · {project.defaultBranch ?? 'main'}
-        </span>
-        {naming ? <ViewName onDone={() => setNaming(false)} /> : <BoardSearch />}
-        <FilterButton costs={costs} onSaveView={() => setNaming(true)} />
-        <GroupButton multi={all.some(isMulti)} />
-        {filtering ? (
-          <span style={{ font: '12px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap' }}>
-            {shown.length} of {all.length}{' '}
-            <span onClick={() => dispatch({ type: 'SET_BOARD_FILTER', patch: null })} style={{ color: 'var(--c-blue)', cursor: 'pointer' }}>
-              clear
-            </span>
+      {/* Title row (the project, what's on it, its actions), then the board's toolbar. */}
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '18px 20px 10px', minWidth: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: '0 1 auto' }}>
+          <span style={{ font: '600 20px var(--font-ui)', letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{project.name}</span>
+          <span style={{ font: '12.5px var(--font-ui)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {project.repo} · {project.defaultBranch ?? 'main'} · {live.length} active · {plural(all.length, 'task')}
           </span>
-        ) : null}
+        </div>
         <div style={{ flex: 1 }} />
-        <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '0 1 auto' }}>
-          {live.length} active · {plural(all.length, 'task')}
-        </span>
-        <span style={{ font: "11.5px var(--font-mono)", color: 'var(--t5)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '0 100 auto' }}>{['HJKL move', shortcut('start-task') && `${shortcut('start-task')} start`, '↵ open', 'drag cards'].filter(Boolean).join(' · ')}</span>
         {remote?.github ? <Button onClick={() => dispatch({ type: 'OPEN_ISSUES', projectId: project.id })}>Issues</Button> : null}
         <Button hint={shortcut('project-settings')} onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: `project:${project.id}` })}>
           Settings
@@ -1117,6 +1106,21 @@ export function Board(): React.JSX.Element | null {
         <Button variant="primary" hint={shortcut('new-task')} onClick={() => dispatch({ type: 'BEGIN_ADD_TASK' })}>
           New task
         </Button>
+      </div>
+      <div style={{ height: 40, flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 20px', borderBottom: '1px solid var(--bd-1)', minWidth: 0 }}>
+        {naming ? <ViewName onDone={() => setNaming(false)} /> : <BoardSearch />}
+        <FilterButton costs={costs} onSaveView={() => setNaming(true)} />
+        <GroupButton multi={all.some(isMulti)} />
+        {filtering ? (
+          <span style={{ font: '12px var(--font-ui)', color: 'var(--t3)', whiteSpace: 'nowrap' }}>
+            {shown.length} of {all.length}{' '}
+            <span onClick={() => dispatch({ type: 'SET_BOARD_FILTER', patch: null })} style={{ color: 'var(--c-blue)', cursor: 'pointer' }}>
+              clear
+            </span>
+          </span>
+        ) : null}
+        <div style={{ flex: 1 }} />
+        <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t5)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '0 100 auto' }}>{['HJKL move', shortcut('start-task') && `${shortcut('start-task')} start`, '↵ open', 'drag cards'].filter(Boolean).join(' · ')}</span>
       </div>
       <TrustStrip project={project} />
       <BaseStrip project={project} />

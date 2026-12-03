@@ -129,7 +129,7 @@ function CommandRow({ c, onRun }: { c: SavedCommand; onRun: () => void }): React
       {...hoverProps}
       onClick={onRun}
       title={`Run ${c.cmd} in a new terminal`}
-      style={{ display: 'flex', alignItems: 'center', gap: 9, height: 28, padding: '0 8px', borderRadius: 4, cursor: 'pointer', background: hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 9, height: 28, padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }}
     >
       <span style={{ width: 12, textAlign: 'center', font: '10px var(--font-mono)', color: hover ? 'var(--c-green)' : 'var(--t3)' }}>▶</span>
       <span style={{ font: '12.5px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: '0 1 auto', minWidth: 0 }}>{c.name}</span>
@@ -148,7 +148,7 @@ function Head({ children, action }: { children: React.ReactNode; action?: { titl
           {...hoverProps}
           title={action.title}
           onClick={(e) => action.onClick(e.currentTarget)}
-          style={{ width: 18, height: 18, margin: '-4px -4px -4px 0', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: hover ? 'var(--t1)' : 'var(--t4)', background: hover ? 'var(--bg-hover)' : 'transparent' }}
+          style={{ width: 18, height: 18, margin: '-4px -4px -4px 0', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: hover ? 'var(--t1)' : 'var(--t4)', background: hover ? 'var(--bg-hover)' : 'transparent' }}
         >
           <svg width="10" height="10" viewBox="0 0 10 10">
             <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
@@ -173,7 +173,7 @@ function SessionRow({ id, taskId, label, sub, ic, icColor, dot, active, open }: 
         height: 28,
         flex: 'none',
         padding: '0 8px',
-        borderRadius: 4,
+        borderRadius: 6,
         display: 'flex',
         alignItems: 'center',
         gap: 9,
@@ -199,7 +199,7 @@ function NewTerminal({ onClick, onMenu }: { onClick: () => void; onMenu?: (el: H
       <div
         onClick={onClick}
         {...hoverProps}
-        style={{ flex: 1, height: 28, padding: '0 8px', borderRadius: 4, border: `1px dashed ${hover ? 'var(--bd-5)' : 'var(--bd-3)'}`, display: 'flex', alignItems: 'center', gap: 9, font: '12.5px var(--font-ui)', color: hover ? 'var(--t1)' : 'var(--t-dim)', cursor: 'pointer' }}
+        style={{ flex: 1, height: 28, padding: '0 8px', borderRadius: 6, border: `1px dashed ${hover ? 'var(--bd-5)' : 'var(--bd-3)'}`, display: 'flex', alignItems: 'center', gap: 9, font: '12.5px var(--font-ui)', color: hover ? 'var(--t1)' : 'var(--t-dim)', cursor: 'pointer' }}
       >
         <span style={{ width: 12, textAlign: 'center' }}>+</span>New terminal
       </div>
@@ -208,7 +208,7 @@ function NewTerminal({ onClick, onMenu }: { onClick: () => void; onMenu?: (el: H
           onClick={(e) => onMenu(e.currentTarget)}
           title="New terminal with…"
           {...mHoverProps}
-          style={{ width: 28, height: 28, borderRadius: 4, border: `1px dashed ${mHover ? 'var(--bd-5)' : 'var(--bd-3)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: mHover ? 'var(--t1)' : 'var(--t-dim)', cursor: 'pointer', boxSizing: 'border-box' }}
+          style={{ width: 28, height: 28, borderRadius: 6, border: `1px dashed ${mHover ? 'var(--bd-5)' : 'var(--bd-3)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: mHover ? 'var(--t1)' : 'var(--t-dim)', cursor: 'pointer', boxSizing: 'border-box' }}
         >
           <svg width="10" height="10" viewBox="0 0 10 10">
             <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />

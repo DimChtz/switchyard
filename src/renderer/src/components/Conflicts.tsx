@@ -91,7 +91,7 @@ function ConflictsPanel({ task, list, anchor, onClose }: { task: Task; list: Tas
         zIndex: 60,
         background: 'var(--bg-menu)',
         border: '1px solid var(--bd-4)',
-        borderRadius: 8,
+        borderRadius: 10,
         boxShadow: '0 12px 32px color-mix(in srgb, var(--sh) 45%, transparent)',
         padding: 12,
         display: 'flex',

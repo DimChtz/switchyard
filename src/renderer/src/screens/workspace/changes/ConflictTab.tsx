@@ -215,7 +215,7 @@ function ConflictBlock({
   const mine = mineIsOurs ? part.ours : part.theirs
   const other = mineIsOurs ? part.theirs : part.ours
   return (
-    <div style={{ margin: '10px 16px', border: '1px solid color-mix(in srgb, var(--c-red) 40%, transparent)', borderRadius: 6, overflow: 'hidden', background: 'var(--bg-panel)' }}>
+    <div style={{ margin: '10px 16px', border: '1px solid color-mix(in srgb, var(--c-red) 40%, transparent)', borderRadius: 8, overflow: 'hidden', background: 'var(--bg-panel)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderBottom: '1px solid var(--bd-2)', font: '12px var(--font-ui)', flexWrap: 'wrap' }}>
         <span style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)' }}>
           Conflict {n + 1}/{total}

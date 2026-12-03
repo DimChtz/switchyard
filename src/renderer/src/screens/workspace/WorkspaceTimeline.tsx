@@ -128,7 +128,7 @@ export function WorkspaceTimeline({ task, active }: { task: Task; active: boolea
             </Button>
           </div>
           {tell != null ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', borderRadius: 6, background: 'color-mix(in srgb, var(--c-blue) 5%, transparent)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', borderRadius: 8, background: 'color-mix(in srgb, var(--c-blue) 5%, transparent)' }}>
               <span style={{ font: '11.5px var(--font-mono)', color: 'var(--c-blue)' }}>Tell {agent} - it still thinks its changes are there</span>
               <textarea
                 autoFocus
@@ -143,7 +143,7 @@ export function WorkspaceTimeline({ task, active }: { task: Task; active: boolea
                   if (e.key === 'Escape') setTell(null)
                 }}
                 rows={3}
-                style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
+                style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 7, padding: '6px 8px', font: '12.5px/1.45 var(--font-ui)', outline: 'none' }}
               />
               <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                 <Button size="sm" onClick={() => setTell(null)}>
@@ -205,7 +205,7 @@ export function WorkspaceTimeline({ task, active }: { task: Task; active: boolea
                     style={{
                       height: 22,
                       padding: '0 8px',
-                      borderRadius: 4,
+                      borderRadius: 6,
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
@@ -305,7 +305,7 @@ function TimelineRow({
           minWidth: 0,
           margin: '4px 0',
           padding: '7px 10px',
-          borderRadius: 6,
+          borderRadius: 8,
           display: 'flex',
           flexDirection: 'column',
           gap: 4,

@@ -21,9 +21,13 @@ function AgentChip({ taskId }: { taskId: string }): React.JSX.Element {
         display: 'flex',
         alignItems: 'center',
         gap: 6,
+        height: 24,
+        padding: '0 6px',
         fontFamily: 'var(--font-mono)',
-        fontSize: 12,
+        fontSize: 11.5,
         color: hover ? 'var(--t1)' : 'var(--t2)',
+        background: hover ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'transparent',
+        whiteSpace: 'nowrap',
         cursor: 'pointer'
       }}
     >
@@ -68,50 +72,82 @@ function UpdateChip(): React.JSX.Element | null {
   )
 }
 
+const BRANCH_ICON = (
+  <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+    <circle cx="4" cy="3" r="1.4" />
+    <circle cx="4" cy="11" r="1.4" />
+    <circle cx="10.5" cy="4.6" r="1.4" />
+    <path d="M4 4.4v5.2M10.5 6c0 2.4-2.2 2.9-4.4 3.3-.9.2-1.6.5-2 1" />
+  </svg>
+)
+
+/**
+ * VS Code's status bar: where you are on the left (branch or project, then the agents), the app's own
+ * things on the right (the next-blocked key, an update, dictation, notifications).
+ */
 export function StatusBar(): React.JSX.Element {
   const { state } = useAppStore()
   const live = liveTasks(state)
 
   const queued = state.tasks.filter((t) => t.queued).length
-  let ctx = `${live.filter((t) => t.st === 'working').length} working · ${
-    live.filter(needsYou).length
-  } need you${queued ? ` · ${queued} queued` : ''}`
-
+  const working = live.filter((t) => t.st === 'working').length
+  const needs = live.filter(needsYou).length
+  let where: string | null = null
   if (state.view === 'workspace' && state.taskId) {
     const task = state.tasks.find((t) => t.id === state.taskId)
-    if (task?.branch) ctx = task.branch
+    if (task?.branch) where = task.branch
   } else if (state.view === 'board' && state.projectId) {
     const project = state.projects.find((p) => p.id === state.projectId)
-    if (project) ctx = `${project.name} · ${project.defaultBranch ?? 'main'}`
+    if (project) where = `${project.name} · ${project.defaultBranch ?? 'main'}`
   }
 
   return (
     <div
       style={{
-        height: 26,
+        height: 24,
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
-        gap: 12,
-        padding: '0 14px',
+        gap: 2,
+        padding: '0 8px',
         background: 'var(--bg-chrome)',
-        borderTop: '1px solid var(--bd-1)',
-        fontSize: 12
+        fontSize: 12,
+        color: 'var(--t2)',
+        minWidth: 0
       }}
     >
-      {/* The running agents (a label only when there are some to label). */}
-      {live.length ? <span style={{ color: 'var(--t4)' }}>agents</span> : null}
-      <div style={{ display: 'flex', gap: 12 }}>
+      {where ? (
+        <StatusItem title={where}>
+          {BRANCH_ICON}
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 280 }}>{where}</span>
+        </StatusItem>
+      ) : null}
+      <StatusItem title="Agents working, and waiting on you">
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: working ? 'var(--c-green)' : 'var(--t5)' }} />
+        {working} working
+        <span style={{ color: needs ? 'var(--c-amber)' : 'var(--t4)' }}>· {needs} need you</span>
+        {queued ? <span style={{ color: 'var(--t4)' }}>· {queued} queued</span> : null}
+      </StatusItem>
+      {/* The running agents. */}
+      <div style={{ display: 'flex', gap: 2, minWidth: 0, overflow: 'hidden' }}>
         {live.slice(0, 6).map((t) => (
           <AgentChip key={t.id} taskId={t.id} />
         ))}
       </div>
       <div style={{ flex: 1 }} />
-      <span style={{ color: 'var(--t2)' }}>{ctx}</span>
-      {shortcut('next-blocked') ? <span style={{ color: 'var(--t5)' }}>{shortcut('next-blocked')} next blocked</span> : null}
+      {shortcut('next-blocked') ? <StatusItem title="Jump to the next agent waiting on you">{shortcut('next-blocked')} next blocked</StatusItem> : null}
       <UpdateChip />
       <VoiceButton />
       <NoticeBell />
     </div>
+  )
+}
+
+/** A status bar item: icon and text, padded like VS Code's. */
+function StatusItem({ title, children }: { title?: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <span title={title} style={{ height: 24, display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', whiteSpace: 'nowrap', color: 'var(--t3)' }}>
+      {children}
+    </span>
   )
 }

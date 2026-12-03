@@ -111,7 +111,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ch.sync ? <SyncBox activeConflict={activeConflict} /> : null}
         {!ch.sync && ch.behind > 0 && !commitScope ? (
-          <div style={{ margin: '0 10px 8px', padding: '6px 8px 6px 10px', display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--bd-2)', borderRadius: 6, font: '12px var(--font-ui)', color: 'var(--t3)' }}>
+          <div style={{ margin: '0 10px 8px', padding: '6px 8px 6px 10px', display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--bd-2)', borderRadius: 8, font: '12px var(--font-ui)', color: 'var(--t3)' }}>
             <span style={{ flex: 1, minWidth: 0 }} title={`${ch.base} has ${plural(ch.behind, 'commit')} this branch doesn't`}>
               <span style={{ color: 'var(--c-blue)' }}>↓</span> {ch.base} has {plural(ch.behind, 'new commit')}
             </span>
@@ -123,7 +123,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
         <div style={{ padding: '0 14px 8px' }}>
           {ch.shownStash ? (
             <div
-              style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 4px 0 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 8%, transparent)', font: '12px var(--font-mono)' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 4px 0 10px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 8%, transparent)', font: '12px var(--font-mono)' }}
             >
               <span style={{ color: 'var(--c-amber)' }}>⧉</span>
               <span title={ch.shownStash.message} style={{ flex: 1, minWidth: 0, color: 'var(--t2)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -141,7 +141,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
             </div>
           ) : commitScope ? (
             <div
-              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 4px 0 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--c-blue) 45%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)', font: '12px var(--font-mono)' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 4px 0 10px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--c-blue) 45%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)', font: '12px var(--font-mono)' }}
             >
               <span style={{ color: 'var(--c-blue)' }}>{commitScope.slice(0, 7)}</span>
               <span style={{ flex: 1, minWidth: 0, color: 'var(--t2)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -187,7 +187,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
           <div style={{ width: files?.length ? `${(viewedCount / files.length) * 100}%` : 0, height: '100%', background: 'var(--c-green)', borderRadius: 2, transition: 'width .2s' }} />
         </div>
         {pending.length > 0 ? (
-          <div style={{ margin: '0 10px 10px', border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 5%, transparent)', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ margin: '0 10px 10px', border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 5%, transparent)', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
               <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)', flex: 1 }}>Review</span>
               <span style={{ font: '11.5px var(--font-mono)', color: 'var(--c-blue)' }}>
@@ -204,7 +204,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
               }}
               placeholder="Overall note (optional)"
               rows={2}
-              style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '6px 8px', font: '12px/1.45 var(--font-ui)', outline: 'none' }}
+              style={{ resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 7, padding: '6px 8px', font: '12px/1.45 var(--font-ui)', outline: 'none' }}
             />
             <div style={{ display: 'flex', gap: 6 }}>
               <Button variant="primary" onClick={ch.sendReview} title={`Send the comments and note to ${ch.agent} as one message (${keyLabel('⌘↵')} in the note)`} style={{ flex: 1, minWidth: 0 }}>
@@ -217,7 +217,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
           </div>
         ) : null}
         {uncommitted.length > 0 && !commitScope && !ch.sync ? (
-          <div style={{ margin: '0 10px 10px', border: '1px solid color-mix(in srgb, var(--c-amber) 35%, transparent)', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ margin: '0 10px 10px', border: '1px solid color-mix(in srgb, var(--c-amber) 35%, transparent)', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 8, font: '12px var(--font-mono)', color: 'var(--c-amber)' }}>
               <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{plural(uncommitted.length, 'uncommitted file')}</span>
               {picked.length < uncommitted.length || someLines ? <span style={{ color: 'var(--t3)' }}>{picked.length} picked{someLines ? ' (some lines)' : ''}</span> : null}
@@ -411,7 +411,7 @@ function SyncBox({ activeConflict }: { activeConflict?: string | null }): React.
   const what = s.op === 'rebase' ? `Rebasing onto ${s.onto || ch.base}` : s.op === 'merge' ? `Merging ${s.onto || ch.base}` : 'Cherry-picking'
   const left = s.files.length
   return (
-    <div style={{ margin: '0 10px 10px', border: `1px solid color-mix(in srgb, var(--c-${left ? 'red' : 'green'}) 45%, transparent)`, background: `color-mix(in srgb, var(--c-${left ? 'red' : 'green'}) 5%, transparent)`, borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ margin: '0 10px 10px', border: `1px solid color-mix(in srgb, var(--c-${left ? 'red' : 'green'}) 45%, transparent)`, background: `color-mix(in srgb, var(--c-${left ? 'red' : 'green'}) 5%, transparent)`, borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)', flex: 1, minWidth: 0 }}>{what}</span>
         {s.step ? <span style={{ font: '11.5px var(--font-mono)', color: 'var(--t3)' }}>commit {s.step[0]}/{s.step[1]}</span> : null}
@@ -451,7 +451,7 @@ function ConflictRow({ path, kind, active, onClick }: { path: string; kind: stri
       onClick={onClick}
       {...hoverProps}
       title={`${path} · ${kind}`}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 24, padding: '0 6px', borderRadius: 4, cursor: 'pointer', font: '12px var(--font-mono)', background: active ? 'color-mix(in srgb, var(--c-red) 12%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', font: '12px var(--font-mono)', background: active ? 'color-mix(in srgb, var(--c-red) 12%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <span style={{ color: 'var(--c-red)', width: 10 }}>!</span>
       <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--t1)' }}>{path.split('/').pop()}</span>
@@ -467,7 +467,7 @@ function DirRow({ dir, count, folded, onClick }: { dir: string; count: number; f
       onClick={onClick}
       {...hoverProps}
       title={folded ? 'Show its files' : 'Hide its files'}
-      style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px', borderRadius: 4, cursor: 'pointer', font: '12px var(--font-mono)', color: 'var(--t3)', background: hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px', borderRadius: 6, cursor: 'pointer', font: '12px var(--font-mono)', color: 'var(--t3)', background: hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <svg width="10" height="10" viewBox="0 0 10 10" style={{ flex: 'none', transform: folded ? 'rotate(-90deg)' : 'none', transition: 'transform .12s', color: 'var(--t4)' }}>
         <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -515,7 +515,7 @@ function StashRow({
       {...hoverProps}
       onClick={onOpen}
       title={`${s.message}${s.branch ? ` (on ${s.branch})` : ''}\n${s.files.join('\n')}\n\nClick to see what's in it`}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 6px', borderRadius: 4, font: '12px var(--font-mono)', whiteSpace: 'nowrap', cursor: 'pointer', background: active ? 'color-mix(in srgb, var(--c-amber) 12%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 6px', borderRadius: 6, font: '12px var(--font-mono)', whiteSpace: 'nowrap', cursor: 'pointer', background: active ? 'color-mix(in srgb, var(--c-amber) 12%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <span style={{ color: 'var(--c-amber)' }}>⧉</span>
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--t2)', fontFamily: 'var(--font-ui)' }}>
@@ -549,7 +549,7 @@ function CommitRow({ active, title, onClick, mark, text, when }: { active: boole
         gap: 10,
         whiteSpace: 'nowrap',
         padding: '3px 6px',
-        borderRadius: 4,
+        borderRadius: 6,
         cursor: 'pointer',
         background: active ? 'color-mix(in srgb, var(--c-blue) 12%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent'
       }}
@@ -606,7 +606,7 @@ function FileRow({
         gap: 8,
         height: 26,
         padding: '0 8px 0 4px',
-        borderRadius: 4,
+        borderRadius: 6,
         cursor: 'pointer',
         font: '12px var(--font-mono)',
         background: active ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : hover ? 'var(--bg-menu)' : 'transparent'

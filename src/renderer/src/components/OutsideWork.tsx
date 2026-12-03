@@ -144,7 +144,7 @@ function ItemRow({ item, project, open, onOpen, onDone, onHide }: { item: Outsid
           item.lastCommitAt ? `last commit ${timeAgo(item.lastCommitAt)} ago${item.subject ? ` “${item.subject}”` : ''}` : null
         ]
   return (
-    <div {...hoverProps} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 12px', margin: '0 -12px', borderRadius: 6, background: open ? 'var(--bg-panel-2)' : hover ? 'var(--bg-panel-2)' : 'transparent' }}>
+    <div {...hoverProps} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 12px', margin: '0 -12px', borderRadius: 8, background: open ? 'var(--bg-panel-2)' : hover ? 'var(--bg-panel-2)' : 'transparent' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>

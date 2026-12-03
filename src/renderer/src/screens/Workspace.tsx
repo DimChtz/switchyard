@@ -19,19 +19,111 @@ import { baseOf } from '../lib/stack'
 import { liveParent } from '@shared/stack'
 import { errText } from '../lib/errors'
 import { columnName } from '../lib/boardPrefs'
-import { LayoutButtons } from './workspace/layout/LayoutButtons'
 import { useHeadBranch } from '../lib/headBranch'
+import { closeSplit, setSplitRatio, setTaskSplit, useTaskSplit, workspacePanes } from '../lib/taskSplit'
+import { dragWith } from './workspace/layout/EditorArea'
 import { showInWorkspace, wsOpen } from '../lib/wsStore'
 
+/**
+ * The open task's workspace - or two tasks side by side (alt-click a task, or "Open to the side"), each
+ * with its own header and layout, the divider between them dragged to resize. A click in one focuses it.
+ */
 export function Workspace(): React.JSX.Element | null {
-  const { state } = useAppStore()
-  const task = state.tasks.find((t) => t.id === state.taskId)
-  if (!task) return null
-  const project = state.projects.find((p) => p.id === task.projectId)!
-  return <WorkspaceBody key={task.id} task={task} project={project} />
+  const { state, dispatch } = useAppStore()
+  const stored = useTaskSplit()
+  const { ids, split } = workspacePanes(stored, state.taskId, state.tasks)
+  const row = useRef<HTMLDivElement>(null)
+  // What's shown is what's remembered (an opened task took the place of the one focused last).
+  useEffect(() => {
+    if (split) setTaskSplit(() => split)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [split?.ids[0], split?.ids[1], split?.last])
+  const panes = ids
+    .map((id) => state.tasks.find((t) => t.id === id))
+    .filter((t): t is Task => !!t)
+    .map((task) => ({ task, project: state.projects.find((p) => p.id === task.projectId) }))
+    .filter((p): p is { task: Task; project: Project } => !!p.project)
+  if (!panes.length) return null
+  const two = panes.length === 2 && !!split
+  const onResize = (e: React.MouseEvent): void => {
+    e.preventDefault()
+    const r = row.current?.getBoundingClientRect()
+    if (!r) return
+    dragWith('col-resize', (ev) => setSplitRatio((ev.clientX - r.left) / r.width))
+  }
+  // (Keyed by task, side by side in one list: a pane keeps its terminals when the other opens or closes.)
+  const children: React.ReactNode[] = []
+  panes.forEach(({ task, project }, i) => {
+    if (i === 1) children.push(<PaneDivider key="divider" onDown={onResize} onReset={() => setSplitRatio(0.5)} />)
+    const focused = task.id === state.taskId
+    children.push(
+      <div
+        key={task.id}
+        onMouseDownCapture={() => (!focused ? dispatch({ type: 'OPEN_TASK', taskId: task.id }) : undefined)}
+        style={{
+          flex: two ? `${i === 0 ? split!.ratio : 1 - split!.ratio} 1 0` : '1 1 0',
+          minWidth: two ? 380 : 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          // Two tasks: each its own rounded box (as two tabs), the focused one ringed as a focused tab is.
+          ...(two
+            ? {
+                borderRadius: 10,
+                overflow: 'hidden',
+                background: 'var(--bg-app)',
+                border: '1px solid var(--bd-2)',
+                boxShadow: focused ? '0 0 0 1px color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'none',
+                borderColor: focused ? 'color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'var(--bd-2)',
+                transition: 'border-color .12s, box-shadow .12s'
+              }
+            : {})
+        }}
+      >
+        <WorkspaceBody
+          key={task.id}
+          task={task}
+          project={project}
+          pane={
+            two
+              ? {
+                  focused,
+                  onClose: () => {
+                    const other = panes[1 - i].task.id
+                    closeSplit()
+                    if (focused) dispatch({ type: 'OPEN_TASK', taskId: other })
+                  }
+                }
+              : undefined
+          }
+        />
+      </div>
+    )
+  })
+  return (
+    <div ref={row} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
+      {children}
+    </div>
+  )
 }
 
-function WorkspaceBody({ task, project }: { task: Task; project: Project }): React.JSX.Element {
+/** Between two tasks: drag to resize, double-click to even out. */
+function PaneDivider({ onDown, onReset }: { onDown: (e: React.MouseEvent) => void; onReset: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div onMouseDown={onDown} onDoubleClick={onReset} title="Drag to resize · double-click to even out" {...hoverProps} style={{ width: 8, flex: 'none', cursor: 'col-resize', display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
+      <div style={{ width: 3, borderRadius: 2, background: hover ? 'color-mix(in srgb, var(--c-blue) 60%, transparent)' : 'transparent', transition: 'background .12s' }} />
+    </div>
+  )
+}
+
+/** Shown beside another task: whether it's the focused one, and closing it (the other stays). */
+interface PaneInfo {
+  focused: boolean
+  onClose: () => void
+}
+
+function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; pane?: PaneInfo }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const [busy, setBusy] = useState<string | null>(null)
   const [remote, setRemote] = useState<RemoteInfo | null>(null)
@@ -173,10 +265,13 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
     if (task.col === 'backlog' || task.col === 'ready') dispatch({ type: 'PRIMARY_ACTION', taskId: task.id })
   }, [task, project, dispatch, hasWorktree, run, state])
 
+  const paneFocused = pane?.focused
   // ⇧⌘R Move to Review, ⇧⌘M Merge & finish - as the button hints say.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || state.start || state.palette || state.filePreview) return
+      // (Beside another task: only the focused one's keys.)
+      if (paneFocused === false) return
       const k = e.key.toLowerCase()
       // (Not once its PR is merged: the button finishes the task then, and these keys don't say that.)
       if (task.pr?.state !== 'MERGED' && ((k === 'r' && task.col === 'progress') || (k === 'm' && task.col === 'review'))) {
@@ -186,7 +281,7 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [primary, task.col, task.pr?.state, state.start, state.palette, state.filePreview])
+  }, [primary, task.col, task.pr?.state, state.start, state.palette, state.filePreview, paneFocused])
 
   const merged = task.pr?.state === 'MERGED'
   const primaryLabel = task.scratch
@@ -249,7 +344,18 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {/* Zen mode keeps only the editor groups. */}
-      <div style={{ height: 48, flex: 'none', display: state.zen ? 'none' : 'flex', alignItems: 'center', gap: 10, padding: '0 20px', borderBottom: '1px solid var(--bd-1)', minWidth: 0 }}>
+      <div
+        style={{
+          height: 40,
+          flex: 'none',
+          display: state.zen ? 'none' : 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '0 10px 0 16px',
+          borderBottom: '1px solid var(--bd-1)',
+          minWidth: 0
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '0 1 auto', whiteSpace: 'nowrap', overflow: 'hidden' }}>
           {repoProjects.map((p, i) => (
             <React.Fragment key={p.id}>
@@ -297,7 +403,7 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
                 <span
                   key={p.id}
                   title={p.id === project.id ? `${p.name} · home repo` : `${p.name} · attached - same branch, ./${repoDir(p)} in the task folder`}
-                  style={{ height: 20, padding: '0 7px', borderRadius: 4, display: 'flex', alignItems: 'center', font: '11.5px var(--font-mono)', color: 'var(--t2)', background: 'var(--bg-panel)', border: '1px solid var(--bd-3)', boxSizing: 'border-box', whiteSpace: 'nowrap' }}
+                  style={{ height: 20, padding: '0 7px', borderRadius: 6, display: 'flex', alignItems: 'center', font: '11.5px var(--font-mono)', color: 'var(--t2)', background: 'var(--bg-panel)', border: '1px solid var(--bd-3)', boxSizing: 'border-box', whiteSpace: 'nowrap' }}
                 >
                   {p.name}
                 </span>
@@ -326,11 +432,8 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
         </div>
         <div style={{ flex: 1, minWidth: 8 }} />
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, font: '11.5px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', minWidth: 0, flex: '0 100 auto', overflow: 'hidden' }}>
-          {task.branch ? (
-            <span title={task.branch} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              ⎇ {task.branch}
-            </span>
-          ) : task.inPlace ? (
+          {/* (The branch is on the status bar's left, as VS Code's.) */}
+          {!task.branch && task.inPlace ? (
             <span title={`In ${task.worktreePath ?? project.repoPath} - on whatever is checked out there; no branch or worktree of its own`} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               ⌂ project folder{headBranch ? ` · ${headBranch}` : ''}
             </span>
@@ -340,7 +443,6 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
             {task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'}
           </span>
         </span>
-        <LayoutButtons task={task} />
         {task.st === 'working' ? (
           <Button onClick={() => dispatch({ type: 'PAUSE_TASK', taskId: task.id })}>Pause agent</Button>
         ) : task.st === 'paused' ? (
@@ -370,9 +472,16 @@ function WorkspaceBody({ task, project }: { task: Task; project: Project }): Rea
           </Button>
         ) : null}
         {primaryLabel ? (
-          <Button variant="primary" hint={primaryKey} disabled={!!busy} onClick={primary}>
+          <Button variant={pane && !pane.focused ? 'secondary' : 'primary'} hint={pane && !pane.focused ? undefined : primaryKey} disabled={!!busy} onClick={primary}>
             {primaryLabel}
           </Button>
+        ) : null}
+        {pane ? (
+          <IconButton title="Close this side (the other task stays)" onClick={pane.onClose}>
+            <svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+              <path d="M2 2l6 6M8 2l-6 6" />
+            </svg>
+          </IconButton>
         ) : null}
       </div>
 
@@ -413,7 +522,7 @@ function DashedChip({ title, onClick, children }: { title: string; onClick: (e: 
       style={{
         height: 20,
         padding: '0 7px',
-        borderRadius: 4,
+        borderRadius: 6,
         display: 'flex',
         alignItems: 'center',
         font: '11.5px var(--font-ui)',
@@ -450,7 +559,7 @@ function Crumb({ label, title, items }: { label: string; title: string; items: (
           cursor: 'pointer',
           padding: '2px 5px',
           margin: '0 -5px',
-          borderRadius: 4,
+          borderRadius: 6,
           background: hover || anchor ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
         }}
       >
@@ -480,7 +589,7 @@ function RenameInput({ value, onChange, onDone }: { value: string; onChange: (v:
         color: 'var(--t1)',
         background: 'var(--bg-panel-3)',
         border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)',
-        borderRadius: 4,
+        borderRadius: 6,
         padding: '3px 6px',
         outline: 'none',
         minWidth: 240

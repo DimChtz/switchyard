@@ -176,7 +176,7 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
           style={{
             margin: '10px 20px 0',
             border: '1px solid var(--bd-2)',
-            borderRadius: 6,
+            borderRadius: 8,
             background: 'var(--bg-input)',
             padding: '8px 12px',
             display: 'grid',
@@ -331,7 +331,7 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
             rows={Math.min(6, Math.max(2, start.message.split('\n').length))}
             style={{
               border: '1px solid var(--bd-2)',
-              borderRadius: 6,
+              borderRadius: 8,
               padding: '10px 12px',
               font: '13px/1.5 var(--font-ui)',
               color: 'var(--t1)',
@@ -385,7 +385,7 @@ function RepoPicker({ task, project, agentName }: { task: Task; project: Project
   const pill: React.CSSProperties = {
     height: 22,
     padding: '0 4px 0 8px',
-    borderRadius: 4,
+    borderRadius: 6,
     display: 'flex',
     alignItems: 'center',
     gap: 3,
@@ -415,7 +415,7 @@ function RepoPicker({ task, project, agentName }: { task: Task; project: Project
               const el = e.currentTarget
               setMenu((m) => (m ? null : { el }))
             }}
-            style={{ height: 22, padding: '0 8px', borderRadius: 4, border: '1px dashed var(--bd-4)', boxSizing: 'border-box', color: 'var(--t2)', font: '12px var(--font-ui)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            style={{ height: 22, padding: '0 8px', borderRadius: 6, border: '1px dashed var(--bd-4)', boxSizing: 'border-box', color: 'var(--t2)', font: '12px var(--font-ui)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
             hover={{ color: 'var(--t1)', borderColor: 'var(--bd-6)' }}
           >
             + Add repo
@@ -441,7 +441,7 @@ function RepoPicker({ task, project, agentName }: { task: Task; project: Project
 
 function HoverX({ onClick }: { onClick: () => void }): React.JSX.Element {
   return (
-    <HoverSpan onClick={onClick} title="Remove" style={{ color: 'var(--t3)', padding: '0 4px', borderRadius: 3, cursor: 'pointer', fontFamily: 'var(--font-ui)' }} hover={{ color: 'var(--t1)', background: 'color-mix(in srgb, var(--ov) 8%, transparent)' }}>
+    <HoverSpan onClick={onClick} title="Remove" style={{ color: 'var(--t3)', padding: '0 4px', borderRadius: 4, cursor: 'pointer', fontFamily: 'var(--font-ui)' }} hover={{ color: 'var(--t1)', background: 'color-mix(in srgb, var(--ov) 8%, transparent)' }}>
       ×
     </HoverSpan>
   )
@@ -503,13 +503,13 @@ function AgentPicker({ agents, value, onChange }: { agents: AgentChoice[]; value
           gap: 12,
           alignItems: 'center',
           padding: '9px 10px',
-          borderRadius: 6,
+          borderRadius: 8,
           background: hover || menu ? 'var(--bd-row)' : 'color-mix(in srgb, var(--c-blue) 8%, transparent)',
           boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 45%, transparent)',
           cursor: 'pointer'
         }}
       >
-        <span style={{ font: `500 11.5px ${MONO}`, color: 'var(--c-blue)', textAlign: 'center', border: '1px solid var(--bd-4)', borderRadius: 4, lineHeight: '18px' }}>{i + 1}</span>
+        <span style={{ font: `500 11.5px ${MONO}`, color: 'var(--c-blue)', textAlign: 'center', border: '1px solid var(--bd-4)', borderRadius: 6, lineHeight: '18px' }}>{i + 1}</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
           <span style={{ font: '500 13.5px var(--font-ui)', color: 'var(--t1)' }}>{a?.name ?? value}</span>
           <span style={{ font: '12px var(--font-ui)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a?.note}</span>
@@ -752,7 +752,7 @@ function Images(): React.JSX.Element {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', font: '12px var(--font-ui)', color: 'var(--t3)' }}>
       {start.images.map((p) => (
-        <span key={p} title={p} style={{ display: 'flex', alignItems: 'center', gap: 4, height: 22, padding: '0 4px 0 8px', borderRadius: 4, border: '1px solid var(--bd-3)', background: 'var(--bd-row)', color: 'var(--t2)', font: `11.5px ${MONO}` }}>
+        <span key={p} title={p} style={{ display: 'flex', alignItems: 'center', gap: 4, height: 22, padding: '0 4px 0 8px', borderRadius: 6, border: '1px solid var(--bd-3)', background: 'var(--bd-row)', color: 'var(--t2)', font: `11.5px ${MONO}` }}>
           {fileName(p)}
           <HoverX onClick={() => set(start.images.filter((x) => x !== p))} />
         </span>

@@ -269,7 +269,7 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
           alignSelf: 'flex-start',
           background: 'var(--bg-panel)',
           border: '1px solid var(--bd-3)',
-          borderRadius: 8,
+          borderRadius: 10,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -326,7 +326,7 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
                 setScopeMenu({ x: r.left, y: r.bottom + 4 })
               }}
               title="Which checkout to search - Tab switches"
-              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '0 1 auto', padding: '3px 8px', borderRadius: 5, border: '1px solid var(--bd-3)', color: 'var(--t2)', cursor: 'pointer' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '0 1 auto', padding: '3px 8px', borderRadius: 7, border: '1px solid var(--bd-3)', color: 'var(--t2)', cursor: 'pointer' }}
             >
               <span style={{ color: 'var(--t1)' }}>{label.project}</span>
               <span>›</span>
@@ -368,7 +368,7 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
                   gap: 10,
                   height: 36,
                   padding: '0 10px',
-                  borderRadius: 5,
+                  borderRadius: 7,
                   background: i === index ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent',
                   cursor: 'pointer',
                   fontSize: 13

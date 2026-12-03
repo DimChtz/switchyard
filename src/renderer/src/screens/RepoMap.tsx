@@ -247,7 +247,7 @@ function MapBody({ project, onProject }: { project: Project; onProject: (id: str
         ) : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 280px' }}>
-        <div ref={box} style={{ position: 'relative', minWidth: 0, minHeight: 0, overflow: 'hidden', margin: 12, borderRadius: 6 }}>
+        <div ref={box} style={{ position: 'relative', minWidth: 0, minHeight: 0, overflow: 'hidden', margin: 12, borderRadius: 8 }}>
           {error ? (
             <div style={{ padding: 20, font: '13px var(--font-ui)', color: 'var(--c-red)' }}>{error}</div>
           ) : !tree ? (
@@ -341,7 +341,7 @@ function AgentDot({
         {working ? <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: color, animation: 'sy-map-pulse 1.6s ease-out infinite' }} /> : null}
         <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: color, border: `2px solid ${task.st === 'waiting' || task.st === 'failed' ? statusColor(task.st) : 'var(--bg-app)'}`, boxSizing: 'border-box' }} />
       </span>
-      <span style={{ font: `500 11px ${MONO}`, color: 'var(--t1)', background: 'var(--bg-menu)', border: `1px solid ${clash ? 'var(--c-red)' : 'var(--bd-4)'}`, borderRadius: 4, padding: '1px 6px', whiteSpace: 'nowrap', boxShadow: '0 2px 8px color-mix(in srgb, var(--sh) 40%, transparent)' }}>
+      <span style={{ font: `500 11px ${MONO}`, color: 'var(--t1)', background: 'var(--bg-menu)', border: `1px solid ${clash ? 'var(--c-red)' : 'var(--bd-4)'}`, borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap', boxShadow: '0 2px 8px color-mix(in srgb, var(--sh) 40%, transparent)' }}>
         {task.key}
         <span style={{ color: 'var(--t3)' }}> · {what}</span>
       </span>
@@ -370,7 +370,7 @@ function Tip({
   const count = (n: typeof p.node): number => (n.children ? n.children.reduce((s, c) => s + count(c), 0) : 1)
   const left = x + 16 + 300 > width ? x - 316 : x + 16
   return (
-    <div style={{ position: 'absolute', left, top: y + 14, width: 300, zIndex: 3, pointerEvents: 'none', background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 6, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 5, boxShadow: '0 8px 24px color-mix(in srgb, var(--sh) 50%, transparent)' }}>
+    <div style={{ position: 'absolute', left, top: y + 14, width: 300, zIndex: 3, pointerEvents: 'none', background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 5, boxShadow: '0 8px 24px color-mix(in srgb, var(--sh) 50%, transparent)' }}>
       <div style={{ font: `12px ${MONO}`, color: 'var(--t1)', overflowWrap: 'anywhere' }}>{p.node.path || '/'}{isFile ? '' : '/'}</div>
       <div style={{ font: '11.5px var(--font-ui)', color: 'var(--t3)' }}>
         {isFile ? (p.node.isNew ? 'New file - not on the default branch yet' : `about ${kb(Math.max(0, p.node.size - 800))}`) : `${count(p.node)} files`}
@@ -450,7 +450,7 @@ function LegendRow({ a, task, color, active, dim, onEnter, onLeave, onZoom, onOp
       onClick={onZoom}
       onDoubleClick={onOpen}
       title="Hover to light up its files · click to zoom to them · double-click to open it"
-      style={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr)', columnGap: 9, rowGap: 2, padding: '7px 6px', borderRadius: 5, cursor: 'pointer', background: active ? 'var(--bg-panel)' : 'transparent', opacity: dim ? 0.5 : 1 }}
+      style={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr)', columnGap: 9, rowGap: 2, padding: '7px 6px', borderRadius: 7, cursor: 'pointer', background: active ? 'var(--bg-panel)' : 'transparent', opacity: dim ? 0.5 : 1 }}
     >
       <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, marginTop: 3 }} />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, minWidth: 0 }}>

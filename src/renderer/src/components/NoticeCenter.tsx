@@ -73,7 +73,7 @@ export function NoticeBell(): React.JSX.Element {
           <path d="M5.8 12.4a1.3 1.3 0 0 0 2.4 0" />
         </svg>
         {unread ? (
-          <span style={{ font: '600 10.5px/15px var(--font-mono)', padding: '0 5px', borderRadius: 3, color: 'var(--bg-chrome)', background: needsYou ? 'var(--c-amber)' : 'var(--c-blue)' }}>{unread}</span>
+          <span style={{ font: '600 10.5px/15px var(--font-mono)', padding: '0 5px', borderRadius: 4, color: 'var(--bg-chrome)', background: needsYou ? 'var(--c-amber)' : 'var(--c-blue)' }}>{unread}</span>
         ) : null}
       </span>
       {open ? <NoticePanel onClose={close} errorsOnly={errorsOnly} setErrorsOnly={setErrorsOnly} /> : null}
@@ -158,14 +158,14 @@ function NoticePanel({ onClose, errorsOnly, setErrorsOnly }: { onClose: () => vo
         flexDirection: 'column',
         background: 'var(--bg-menu)',
         border: '1px solid var(--bd-4)',
-        borderRadius: 8,
+        borderRadius: 10,
         boxShadow: '0 12px 32px color-mix(in srgb, var(--sh) 45%, transparent)'
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderBottom: '1px solid var(--bd-2)' }}>
         <span style={{ font: '600 13px var(--font-ui)', color: 'var(--t1)', flex: 1 }}>Notifications</span>
         {errorCount || errorsOnly ? (
-          <span style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 5, border: '1px solid var(--bd-2)' }}>
+          <span style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 7, border: '1px solid var(--bd-2)' }}>
             {(
               [
                 [false, 'All'],
@@ -175,7 +175,7 @@ function NoticePanel({ onClose, errorsOnly, setErrorsOnly }: { onClose: () => vo
               <span
                 key={label}
                 onClick={() => setErrorsOnly(on)}
-                style={{ padding: '1px 8px', borderRadius: 3, font: '11.5px var(--font-ui)', cursor: 'pointer', color: errorsOnly === on ? 'var(--t1)' : 'var(--t3)', background: errorsOnly === on ? 'var(--bg-hover)' : 'transparent' }}
+                style={{ padding: '1px 8px', borderRadius: 4, font: '11.5px var(--font-ui)', cursor: 'pointer', color: errorsOnly === on ? 'var(--t1)' : 'var(--t3)', background: errorsOnly === on ? 'var(--bg-hover)' : 'transparent' }}
               >
                 {label}
               </span>

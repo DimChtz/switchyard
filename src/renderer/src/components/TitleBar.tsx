@@ -4,7 +4,10 @@ import { isMac, keyLabel } from '../lib/commands'
 import { Menu, type MenuItem } from './ui'
 import type { MenuEntry, MenuModel } from '@shared/types'
 import { canGo } from '../store/history'
-import { inParens } from '../lib/shortcuts'
+import { inParens, shortcut } from '../lib/shortcuts'
+import { useHover } from '../lib/useHover'
+import { useSidebarMini } from '../lib/sidebarMini'
+import { LayoutButtons } from '../screens/workspace/layout/LayoutButtons'
 
 const VIEW_TITLE: Record<string, string> = {
   dashboard: 'Projects',
@@ -24,14 +27,15 @@ const VIEW_TITLE: Record<string, string> = {
 }
 
 export function TitleBar({ menus, run }: { menus: MenuModel[]; run: (id: string) => void }): React.JSX.Element {
-  const { state } = useAppStore()
+  const { state, dispatch } = useAppStore()
+  const sidebarMini = useSidebarMini()
+  const task = state.view === 'workspace' ? state.tasks.find((t) => t.id === state.taskId) : undefined
   const [open, setOpen] = useState<number | null>(null)
   // Moved to with ← / →: the first item is highlighted, as in a native menu bar.
   const [viaKeyboard, setViaKeyboard] = useState(false)
 
   let title = VIEW_TITLE[state.view] ?? ''
   if (state.view === 'workspace' && state.taskId) {
-    const task = state.tasks.find((t) => t.id === state.taskId)
     if (task) title = task.title
   }
   if (state.view === 'board' && state.projectId) {
@@ -55,7 +59,6 @@ export function TitleBar({ menus, run }: { menus: MenuModel[]; run: (id: string)
             alignItems: 'center',
             columnGap: 12,
             background: 'var(--bg-chrome)',
-            borderBottom: '1px solid var(--bd-1)',
             position: 'relative',
             zIndex: 46,
             // Native window controls live on top of the page here: macOS's
@@ -100,22 +103,86 @@ export function TitleBar({ menus, run }: { menus: MenuModel[]; run: (id: string)
             ))}
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 2, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
             <NavButton dir={-1} enabled={canGo(state, -1)} title={`Go back${inParens('go-back')}`} onClick={() => run('go-back')} />
             <NavButton dir={1} enabled={canGo(state, 1)} title={`Go forward${inParens('go-forward')}`} onClick={() => run('go-forward')} />
           </div>
-          <span style={{ fontSize: 12, color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 420, userSelect: 'none' }}>
-            Switchyard — {title}
-          </span>
-          {/* As wide as the buttons, so the title stays in the middle. */}
+          <CommandCenter title={title} onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })} />
+          {/* As wide as the buttons, so the box stays in the middle. */}
           <span style={{ width: 46, flex: 'none' }} />
         </div>
-        <span />
+        <div style={{ justifySelf: 'end', display: 'flex', alignItems: 'center', gap: 1, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          {task && state.view === 'workspace' && !state.zen ? <LayoutButtons task={task} /> : null}
+          <BarIcon title={`Toggle sidebar${inParens('toggle-sidebar')}`} onClick={() => run('toggle-sidebar')}>
+            <rect x="1.5" y="2" width="11" height="10" rx="1.5" />
+            <path d="M5 2v10" />
+            <rect x="2" y="2.5" width="2.6" height="9" fill="currentColor" stroke="none" opacity={sidebarMini || state.zen ? 0 : 1} />
+          </BarIcon>
+        </div>
       </div>
       {/* Clicking anywhere else closes an open menu. */}
       {open !== null ? <div onMouseDown={() => setOpen(null)} style={{ position: 'absolute', inset: 0, zIndex: 45 }} /> : null}
     </>
+  )
+}
+
+/** VS Code's command center: where you are, and a click (or ⌘K) to search or run anything. */
+function CommandCenter({ title, onClick }: { title: string; onClick: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  const key = shortcut('find')
+  return (
+    <div
+      onClick={onClick}
+      title={`Search tasks, files and commands${key ? ` (${key})` : ''}`}
+      {...hoverProps}
+      style={
+        {
+          width: 'clamp(240px, 38vw, 560px)',
+          height: 24,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          padding: '0 10px',
+          boxSizing: 'border-box',
+          borderRadius: 6,
+          border: `1px solid ${hover ? 'var(--bd-5)' : 'var(--bd-3)'}`,
+          background: hover ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'color-mix(in srgb, var(--ov) 4%, transparent)',
+          color: hover ? 'var(--t1)' : 'var(--t2)',
+          font: '12px var(--font-ui)',
+          cursor: 'pointer',
+          userSelect: 'none',
+          minWidth: 0,
+          WebkitAppRegion: 'no-drag'
+        } as React.CSSProperties
+      }
+    >
+      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ flex: 'none', opacity: 0.8 }}>
+        <circle cx="6" cy="6" r="4" />
+        <path d="M9 9l3.5 3.5" />
+      </svg>
+      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{title}</span>
+      {key ? <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', flex: 'none' }}>{key}</span> : null}
+    </div>
+  )
+}
+
+/** A layout toggle at the title bar's right (as VS Code's). */
+export function BarIcon({ title, onClick, dim, children }: { title: string; onClick: () => void; dim?: boolean; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      {...hoverProps}
+      style={{ width: 26, height: 24, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none', color: hover ? 'var(--t1)' : dim ? 'var(--t-dim)' : 'var(--t2)', background: hover ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent' }}
+    >
+      <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </span>
   )
 }
 

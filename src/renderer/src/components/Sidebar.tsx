@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { AgentStatus, Project, Task } from '@shared/types'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
-import { needsYou, statusColor } from '../lib/status'
+import { needsYou, statusColor, statusLabel } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
 import { IconButton, useContextMenu } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
@@ -12,6 +12,8 @@ import { prefsFor } from '../lib/projectPrefs'
 import { useInboxItems } from '../lib/inbox'
 import { summaryUnseen, useActivity } from '../lib/activity'
 import { toggleSidebar, useSidebarMini } from '../lib/sidebarMini'
+import { useRealDiffStats } from '../lib/realGit'
+import { openToSide } from '../lib/taskSplit'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
   projects: (
@@ -91,70 +93,11 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
   )
 }
 
-function NavIcon({ name }: { name: keyof typeof NAV_ICONS }): React.JSX.Element {
+function NavIcon({ name, size = 14 }: { name: keyof typeof NAV_ICONS; size?: number }): React.JSX.Element {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}>
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={size > 14 ? 1.05 : 1.2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}>
       {NAV_ICONS[name]}
     </svg>
-  )
-}
-
-function NavRow({
-  icon,
-  label,
-  shortcut,
-  active,
-  badge,
-  dot,
-  onClick
-}: {
-  icon: keyof typeof NAV_ICONS
-  label: string
-  shortcut: string
-  active: boolean
-  badge?: number
-  /** Something new to look at. */
-  dot?: string
-  onClick: () => void
-}): React.JSX.Element {
-  const [hover, hoverProps] = useHover()
-  return (
-    <div
-      onClick={onClick}
-      {...hoverProps}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 9,
-        height: 28,
-        padding: '0 10px',
-        borderRadius: 5,
-        background: active ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
-        color: active ? 'var(--t1)' : 'var(--t2)',
-        fontSize: 13,
-        cursor: 'pointer'
-      }}
-    >
-      <span style={{ display: 'flex', color: active ? 'var(--t1)' : 'var(--t3)' }}>
-        <NavIcon name={icon} />
-      </span>
-      <span style={{ flex: 1 }}>{label}</span>
-      {dot ? <span title={dot} style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-blue)' }} /> : null}
-      {badge ? (
-        <span
-          style={{
-            font: "600 10.5px/16px var(--font-mono)",
-            color: 'var(--bg-chrome)',
-            background: 'var(--c-amber)',
-            borderRadius: 3,
-            padding: '0 5px'
-          }}
-        >
-          {badge}
-        </span>
-      ) : null}
-      <span style={{ font: "11px var(--font-mono)", color: 'var(--t5)' }}>{shortcut}</span>
-    </div>
   )
 }
 
@@ -190,7 +133,7 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
           gap: 9,
           height: 28,
           padding: '0 10px',
-          borderRadius: 5,
+          borderRadius: 7,
           background: active ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
           color: active ? 'var(--t1)' : 'var(--t2)',
           fontSize: 13,
@@ -250,7 +193,7 @@ function ScratchRow({ project }: { project: Project }): React.JSX.Element {
         gap: 8,
         height: 26,
         padding: '0 8px',
-        borderRadius: 5,
+        borderRadius: 7,
         background: active ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
         color: active ? 'var(--t1)' : 'var(--t3)',
         fontSize: 12.5,
@@ -265,47 +208,86 @@ function ScratchRow({ project }: { project: Project }): React.JSX.Element {
   )
 }
 
-/** A task in the sidebar - under its project, or in Pinned (with its project, and its key in place of the agent). */
+/**
+ * A task in the sidebar - under its project, or in Pinned (with its key in place of the agent). Two
+ * lines, as Claude's recents: the title, then what's going on - its agent's state, its pull request,
+ * its changes.
+ */
 function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const [hover, hoverProps] = useHover()
   const task = state.tasks.find((t) => t.id === taskId)!
+  const stats = useRealDiffStats([task], state.projects)[task.id]
   const active = state.view === 'workspace' && state.taskId === taskId
-  const ctx = useContextMenu(() => taskMenuItems(task, state.projects.find((p) => p.id === task.projectId), prefsFor(state, task.projectId), dispatch, { projects: state.projects }))
+  const beside = state.view === 'workspace' && state.taskId && state.taskId !== taskId ? () => void openToSide(state, taskId, dispatch) : undefined
+  const ctx = useContextMenu(() => taskMenuItems(task, state.projects.find((p) => p.id === task.projectId), prefsFor(state, task.projectId), dispatch, { projects: state.projects, beside }))
+  const label = task.st === 'done' ? 'done' : task.agentKind ? statusLabel(task) || 'stopped' : ''
+  const waiting = needsYou(task)
+  const meta: React.ReactNode[] = []
+  if (task.agentKind) meta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
+  if (task.pr) meta.push(<span key="p" style={{ color: prColor(task.pr.state) }}>PR{task.pr.number ? ` #${task.pr.number}` : ''}</span>)
+  if (stats && (stats.added || stats.deleted)) {
+    meta.push(
+      <span key="d" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
+        <span style={{ color: 'var(--c-green)' }}>+{stats.added}</span> <span style={{ color: 'var(--c-red)' }}>−{stats.deleted}</span>
+      </span>
+    )
+  }
   return (
     <div
-      onClick={() => (task.scratch ? dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId }) : dispatch({ type: 'OPEN_TASK', taskId }))}
+      onClick={(e) => {
+        // Alt-click: next to the task that's open (as VS Code's "open to the side").
+        if (e.altKey && !task.scratch && openToSide(state, taskId, dispatch)) return
+        if (task.scratch) dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId })
+        else dispatch({ type: 'OPEN_TASK', taskId })
+      }}
       onContextMenu={ctx.onContextMenu}
+      title={`${task.key} · ${task.title}${task.branch ? `
+${task.branch}` : ''}
+Alt-click to open it beside the open task`}
       {...hoverProps}
       style={{
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         gap: 8,
-        height: 26,
-        padding: '0 8px',
-        borderRadius: 5,
-        background: active ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
+        padding: '5px 8px',
+        borderRadius: 7,
+        background: active ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
         color: active ? 'var(--t1)' : 'var(--t2)',
-        fontSize: 12.5,
         cursor: 'pointer'
       }}
     >
-      <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusColor(task.st), flex: 'none' }} />
-      <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {task.title}
+      <span style={{ width: 6, height: 6, marginTop: 6, borderRadius: '50%', background: statusColor(task.st), flex: 'none', boxShadow: waiting ? '0 0 0 3px color-mix(in srgb, var(--c-amber) 22%, transparent)' : 'none' }} />
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, flex: 1 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title}</span>
+          {pinned ? (
+            <span title={state.projects.find((p) => p.id === task.projectId)?.name ?? ''} style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
+              {task.key}
+            </span>
+          ) : task.st === 'done' ? (
+            <span style={{ font: '10.5px var(--font-mono)', color: statusColor(task.st), flex: 'none' }}>✓</span>
+          ) : null}
+        </span>
+        {meta.length ? (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, font: '11px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
+            {meta.map((m, i) => (
+              <React.Fragment key={i}>
+                {i ? <span style={{ color: 'var(--t5)' }}>·</span> : null}
+                {m}
+              </React.Fragment>
+            ))}
+          </span>
+        ) : null}
       </span>
-      {pinned ? (
-        <span title={`${task.key} · ${state.projects.find((p) => p.id === task.projectId)?.name ?? ''}`} style={{ font: "10.5px var(--font-mono)", color: task.agentKind && task.st ? statusColor(task.st) : 'var(--t4)', whiteSpace: 'nowrap' }}>
-          {task.key}
-        </span>
-      ) : (
-        <span style={{ font: "10.5px var(--font-mono)", color: statusColor(task.st) }}>
-          {task.st === 'done' ? '✓' : agentShort(task.agentKind)}
-        </span>
-      )}
       {ctx.menu}
     </div>
   )
+}
+
+function prColor(state: string | null | undefined): string {
+  // (As the workspace header's.)
+  return state === 'MERGED' ? 'var(--c-green)' : state === 'CLOSED' ? 'var(--c-red)' : 'var(--c-blue)'
 }
 
 type NavItem = { icon: keyof typeof NAV_ICONS; label: string; key: string; active: boolean; badge?: number; dot?: string; onClick: () => void }
@@ -356,95 +338,133 @@ function useUser(): { user: string | null; codeHome: string } {
 }
 
 const SIDEBAR_ICON = (
-  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2">
+  <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.1">
     <rect x="1.5" y="2" width="11" height="10" rx="1.5" />
     <path d="M5 2v10" />
   </svg>
 )
 
+const GEAR_ICON = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+)
+
+/**
+ * The left edge: VS Code's activity bar (the views, settings at the bottom) and, beside it, the task
+ * sidebar - new task, pinned tasks, the projects with their agents' tasks (as Claude's recents).
+ * ⌘B hides the task sidebar, leaving the bar (with the projects on it).
+ */
 export function Sidebar(): React.JSX.Element {
   const mini = useSidebarMini()
-  return mini ? <MiniSidebar /> : <FullSidebar />
+  return (
+    <>
+      <ActivityBar showProjects={mini} />
+      {mini ? null : <TaskSidebar />}
+    </>
+  )
 }
 
-function FullSidebar(): React.JSX.Element {
-  const { dispatch } = useAppStore()
-  const [searchHover, searchHoverProps] = useHover()
+function TaskSidebar(): React.JSX.Element {
+  const { state, dispatch } = useAppStore()
   const [footHover, footHoverProps] = useHover()
   const { user, codeHome } = useUser()
-  const nav = useNav()
+  const project = state.projects.find((p) => p.id === state.projectId) ?? state.projects[0]
+  // As File → New task: on the current project's board (or the first project's).
+  const newTask = (): void => {
+    if (!project) return dispatch({ type: 'OPEN_ADD_PROJECT' })
+    if (state.view !== 'board' || state.projectId !== project.id) dispatch({ type: 'NAV', view: 'board', projectId: project.id })
+    dispatch({ type: 'BEGIN_ADD_TASK' })
+  }
 
   return (
     <div
       style={{
-        width: 232,
+        width: 248,
         flex: 'none',
         background: 'var(--bg-chrome)',
-        borderRight: '1px solid var(--bd-1)',
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0,
         color: 'var(--t2)'
       }}
     >
-      <div style={{ padding: '10px 10px 6px', display: 'flex', gap: 6, alignItems: 'center' }}>
-        <div
-          onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })}
-          {...searchHoverProps}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            height: 30,
-            padding: '0 10px',
-            border: `1px solid ${searchHover ? 'var(--bd-5)' : 'var(--bd-2)'}`,
-            borderRadius: 6,
-            background: 'var(--bg-panel-3)',
-            color: 'var(--t3)',
-            fontSize: 12.5,
-            cursor: 'pointer'
-          }}
-        >
-          <span style={{ flex: 1 }}>Search or run…</span>
-          <span style={{ font: "11px var(--font-mono)" }}>{shortcut('find')}</span>
-        </div>
-        <RailButton w={30} title={`Collapse sidebar${inParens('toggle-sidebar')}`} onClick={toggleSidebar}>
+      <div style={{ height: 35, flex: 'none', display: 'flex', alignItems: 'center', padding: '0 6px 0 16px' }}>
+        <span style={{ flex: 1, font: '600 11px var(--font-ui)', letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--t3)' }}>Tasks</span>
+        <RailButton w={26} h={26} title={`Hide sidebar${inParens('toggle-sidebar')}`} onClick={toggleSidebar}>
           {SIDEBAR_ICON}
         </RailButton>
       </div>
-      <div style={{ padding: '4px 8px 10px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {nav.map((n) => (
-          <NavRow key={n.icon} icon={n.icon} label={n.label} shortcut={n.key} active={n.active} badge={n.badge} dot={n.dot} onClick={n.onClick} />
-        ))}
+      <div style={{ padding: '2px 10px 10px', flex: 'none' }}>
+        <NewTaskButton onClick={newTask} disabled={!project} label={project ? `New task in ${project.name}` : 'Add a project'} />
       </div>
-      <PinnedList />
-      <ProjectsHeading padding="8px 18px 6px" />
-      <div style={{ padding: '0 8px', display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <ProjectList />
+      <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '0 8px 10px', display: 'flex', flexDirection: 'column' }}>
+        <PinnedList />
+        <ProjectsHeading padding="10px 10px 4px" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <ProjectList />
+        </div>
       </div>
       <div
         style={{
-          borderTop: '1px solid var(--bd-1)',
-          padding: '10px 18px',
+          margin: '0 8px 8px',
+          borderRadius: 8,
+          padding: '0 8px',
+          height: 44,
+          flex: 'none',
           display: 'flex',
           alignItems: 'center',
           gap: 10,
           fontSize: 12.5,
           cursor: 'pointer',
-          background: footHover ? 'color-mix(in srgb, var(--ov) 3%, transparent)' : 'transparent'
+          background: footHover ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
         }}
         onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: 'general' })}
         {...footHoverProps}
-        title="Preferences"
+        title={`Preferences${inParens('preferences')} - projects are cloned into ${codeHome}`}
       >
         <Avatar user={user} />
-        <span style={{ flex: 1, color: 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {(user?.split(' ')[0] ?? 'you').toLowerCase()} · {codeHome}
+        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, lineHeight: 1.25 }}>
+          <span style={{ color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ?? 'You'}</span>
+          <span style={{ font: '11px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{codeHome}</span>
         </span>
-        <span style={{ font: "11px var(--font-mono)", color: 'var(--t5)' }}>{shortcut('preferences')}</span>
       </div>
+    </div>
+  )
+}
+
+/** The sidebar's first action, as Claude's "New chat". */
+function NewTaskButton({ onClick, disabled, label }: { onClick: () => void; disabled: boolean; label: string }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  const key = shortcut('new-task')
+  return (
+    <div
+      onClick={onClick}
+      title={label}
+      {...hoverProps}
+      style={{
+        height: 32,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 9,
+        padding: '0 10px',
+        borderRadius: 8,
+        border: '1px solid var(--bd-2)',
+        background: hover ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'color-mix(in srgb, var(--ov) 3%, transparent)',
+        color: 'var(--t1)',
+        font: '500 13px var(--font-ui)',
+        cursor: 'pointer',
+        opacity: disabled ? 0.85 : 1
+      }}
+    >
+      <span style={{ width: 18, height: 18, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--t1)', color: 'var(--bg-chrome)', flex: 'none' }}>
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M5 1.5v7M1.5 5h7" />
+        </svg>
+      </span>
+      <span style={{ flex: 1 }}>{disabled ? 'Add a project' : 'New task'}</span>
+      {key && !disabled ? <span style={{ font: '11px var(--font-mono)', color: 'var(--t4)' }}>{key}</span> : null}
     </div>
   )
 }
@@ -456,8 +476,8 @@ function PinnedList(): React.JSX.Element | null {
   if (!pinned.length) return null
   return (
     <>
-      <div style={{ padding: '8px 18px 6px', font: "500 11px var(--font-mono)", letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--t4)' }}>Pinned</div>
-      <div style={{ padding: '0 8px 6px', display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 190, overflow: 'auto', flex: 'none' }}>
+      <SectionLabel padding="10px 10px 4px">Pinned</SectionLabel>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 'none' }}>
         {pinned.map((t) => (
           <TaskRow key={t.id} taskId={t.id} pinned />
         ))}
@@ -466,23 +486,21 @@ function PinnedList(): React.JSX.Element | null {
   )
 }
 
+function SectionLabel({ padding, children, action }: { padding: string; children: React.ReactNode; action?: React.ReactNode }): React.JSX.Element {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', padding, minHeight: 22, font: '500 12px var(--font-ui)', color: 'var(--t4)', flex: 'none' }}>
+      <span style={{ flex: 1 }}>{children}</span>
+      {action}
+    </div>
+  )
+}
+
 function ProjectsHeading({ padding }: { padding: string }): React.JSX.Element {
   const { dispatch } = useAppStore()
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding,
-        font: "500 11px var(--font-mono)",
-        letterSpacing: '0.06em',
-        textTransform: 'uppercase',
-        color: 'var(--t4)'
-      }}
-    >
-      <span style={{ flex: 1 }}>Projects</span>
-      <AddProjectButton onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })} />
-    </div>
+    <SectionLabel padding={padding} action={<AddProjectButton onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })} />}>
+      Projects
+    </SectionLabel>
   )
 }
 
@@ -502,15 +520,15 @@ function ProjectList(): React.JSX.Element {
   )
 }
 
-function Avatar({ user }: { user: string | null }): React.JSX.Element {
+function Avatar({ user, size = 26 }: { user: string | null; size?: number }): React.JSX.Element {
   return (
-    <span style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', background: 'var(--bd-2)', color: 'var(--t2)', font: "600 10.5px/22px var(--font-ui)", textAlign: 'center' }}>
+    <span style={{ width: size, height: size, flex: 'none', borderRadius: '50%', background: 'var(--bd-3)', color: 'var(--t1)', font: `600 ${size > 24 ? 11 : 10}px/${size}px var(--font-ui)`, textAlign: 'center' }}>
       {initials(user)}
     </span>
   )
 }
 
-/** A square icon button on the rail (and the collapse button beside the search box). */
+/** A square icon button (the collapse button, the projects on the bar). */
 function RailButton({
   w = 34,
   h = 30,
@@ -554,12 +572,73 @@ function RailButton({
   )
 }
 
-/** The collapsed sidebar: a rail of icons; hovering the projects shows them (and their agents' tasks) beside it. */
-function MiniSidebar(): React.JSX.Element {
+/** One of the activity bar's views: a 48px square, the open one marked on its left edge (as VS Code's). */
+function ActivityItem({ n }: { n: NavItem }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div
+      onClick={n.onClick}
+      title={`${n.label}${n.key ? ` (${n.key})` : ''}`}
+      aria-label={n.label}
+      {...hoverProps}
+      style={{
+        width: 48,
+        height: 42,
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        cursor: 'pointer',
+        color: n.active || hover ? 'var(--t1)' : 'var(--t3)'
+      }}
+    >
+      {/* The open view: a rounded highlight (hover: a fainter one). */}
+      <span
+        style={{
+          position: 'absolute',
+          inset: '3px 6px',
+          borderRadius: 9,
+          background: n.active ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent'
+        }}
+      />
+      <span style={{ position: 'relative', display: 'flex' }}>
+        <NavIcon name={n.icon} size={20} />
+      </span>
+      {n.badge ? (
+        <span
+          style={{
+            position: 'absolute',
+            bottom: 5,
+            right: 6,
+            minWidth: 15,
+            height: 15,
+            boxSizing: 'border-box',
+            padding: '0 4px',
+            borderRadius: 8,
+            background: 'var(--c-amber)',
+            color: 'var(--bg-chrome)',
+            font: '600 9.5px/15px var(--font-mono)',
+            textAlign: 'center'
+          }}
+        >
+          {n.badge > 99 ? '99+' : n.badge}
+        </span>
+      ) : n.dot ? (
+        <span title={n.dot} style={{ position: 'absolute', bottom: 10, right: 11, width: 7, height: 7, borderRadius: '50%', background: 'var(--c-blue)', boxShadow: '0 0 0 2px var(--bg-chrome)' }} />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * VS Code's activity bar: the app's views, settings at the bottom. With the task sidebar hidden it
+ * also holds the projects (hovering them shows them, and their agents' tasks, beside it).
+ */
+function ActivityBar({ showProjects }: { showProjects: boolean }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
-  const { user } = useUser()
   const nav = useNav()
-  const [footHover, footHoverProps] = useHover()
+  const [gearHover, gearHoverProps] = useHover()
   const [pop, setPop] = useState<{ left: number; top: number } | null>(null)
   const projectsRef = useRef<HTMLDivElement>(null)
   const closeTimer = useRef<number | undefined>(undefined)
@@ -578,78 +657,35 @@ function MiniSidebar(): React.JSX.Element {
   return (
     <div
       style={{
-        width: 52,
+        width: 48,
         flex: 'none',
         background: 'var(--bg-chrome)',
-        borderRight: '1px solid var(--bd-1)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         minHeight: 0,
         color: 'var(--t2)',
-        padding: '10px 0 0',
-        gap: 2,
         position: 'relative',
         zIndex: 12
       }}
     >
-      <RailButton title={`Expand sidebar${inParens('toggle-sidebar')}`} onClick={toggleSidebar}>
-        {SIDEBAR_ICON}
-      </RailButton>
-      <RailButton title={`Search or run${inParens('find')}`} onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })} style={{ marginBottom: 6 }}>
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
-          <circle cx="6" cy="6" r="4" />
-          <path d="M9 9l3.5 3.5" />
-        </svg>
-      </RailButton>
-      {nav.map((n) => (
-        <RailButton key={n.icon} h={32} title={`${n.label}${n.key ? ` (${n.key})` : ''}`} active={n.active} onClick={n.onClick}>
-          <NavIcon name={n.icon} />
-          {n.badge ? (
-            <span
-              style={{
-                position: 'absolute',
-                top: 2,
-                right: 1,
-                minWidth: 14,
-                height: 14,
-                boxSizing: 'border-box',
-                padding: '0 3px',
-                borderRadius: 7,
-                background: 'var(--c-amber)',
-                color: 'var(--bg-chrome)',
-                font: "600 9.5px/14px var(--font-mono)",
-                textAlign: 'center',
-                boxShadow: '0 0 0 2px var(--bg-chrome)'
-              }}
-            >
-              {n.badge > 99 ? '99+' : n.badge}
-            </span>
-          ) : n.dot ? (
-            <span title={n.dot} style={{ position: 'absolute', top: 5, right: 6, width: 6, height: 6, borderRadius: '50%', background: 'var(--c-blue)', boxShadow: '0 0 0 2px var(--bg-chrome)' }} />
-          ) : null}
-        </RailButton>
-      ))}
-      <div style={{ width: 24, height: 1, flex: 'none', background: 'var(--bd-1)', margin: '8px 0' }} />
-      {/* The rest of the rail (scrolls when there are many) - only the icons themselves open the list. */}
-      <div style={{ flex: 1, minHeight: 0, width: '100%', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none' }}>
-        <div ref={projectsRef} onMouseEnter={state.projects.length ? popIn : undefined} onMouseLeave={popOut} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: '100%' }}>
-          {state.projects.map((p) => (
-            <MiniProject key={p.id} projectId={p.id} />
-          ))}
-          {state.projects.length === 0 ? (
-            <RailButton title="New project" onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })} style={{ fontSize: 15 }}>
-              +
-            </RailButton>
-          ) : null}
-        </div>
+      <div style={{ flex: 1, minHeight: 0, width: '100%', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {nav.map((n) => (
+          <ActivityItem key={n.icon} n={n} />
+        ))}
+        {showProjects ? (
+          <>
+            {state.projects.length ? <div style={{ width: 24, height: 1, flex: 'none', background: 'var(--bd-2)', margin: '8px 0' }} /> : null}
+            <div ref={projectsRef} onMouseEnter={state.projects.length ? popIn : undefined} onMouseLeave={popOut} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: '100%' }}>
+              {state.projects.map((p) => (
+                <MiniProject key={p.id} projectId={p.id} />
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
-      {pop && state.projects.length > 0 ? (
-        <div
-          onMouseEnter={popIn}
-          onMouseLeave={popOut}
-          style={{ position: 'fixed', left: pop.left, top: pop.top, paddingLeft: 6, zIndex: 900 }}
-        >
+      {pop && showProjects && state.projects.length > 0 ? (
+        <div onMouseEnter={popIn} onMouseLeave={popOut} style={{ position: 'fixed', left: pop.left, top: pop.top, paddingLeft: 6, zIndex: 900 }}>
           <div
             style={{
               width: 260,
@@ -671,24 +707,35 @@ function MiniSidebar(): React.JSX.Element {
           </div>
         </div>
       ) : null}
-      <span
+      {showProjects ? (
+        <div
+          onClick={toggleSidebar}
+          title={`Show sidebar${inParens('toggle-sidebar')}`}
+          style={{ width: 48, height: 40, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--t3)' }}
+        >
+          {SIDEBAR_ICON}
+        </div>
+      ) : null}
+      <div
         onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: 'general' })}
-        title={`Preferences${inParens('preferences')}`}
-        {...footHoverProps}
+        title={`Settings${inParens('preferences')}`}
+        aria-label="Settings"
+        {...gearHoverProps}
         style={{
-          width: 52,
+          width: 48,
           height: 46,
           flex: 'none',
-          borderTop: '1px solid var(--bd-1)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          background: footHover ? 'color-mix(in srgb, var(--ov) 3%, transparent)' : 'transparent'
+          color: state.view === 'settings' || gearHover ? 'var(--t1)' : 'var(--t3)',
+          position: 'relative'
         }}
       >
-        <Avatar user={user} />
-      </span>
+        <span style={{ position: 'absolute', inset: '4px 6px', borderRadius: 9, background: state.view === 'settings' ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : gearHover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }} />
+        <span style={{ position: 'relative', display: 'flex' }}>{GEAR_ICON}</span>
+      </div>
     </div>
   )
 }

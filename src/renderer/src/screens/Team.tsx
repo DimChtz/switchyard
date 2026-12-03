@@ -113,7 +113,7 @@ export function Team(): React.JSX.Element {
                 disabled={!active.length}
                 rows={2}
                 placeholder={active.length ? 'A message for that agent - it gets it when its turn ends' : 'No agent to message'}
-                style={{ flex: 1, resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 6, padding: '8px 10px', font: '13px/1.45 var(--font-ui)', outline: 'none' }}
+                style={{ flex: 1, resize: 'vertical', background: 'var(--bg-panel-3)', color: 'var(--t1)', border: '1px solid var(--bd-3)', borderRadius: 8, padding: '8px 10px', font: '13px/1.45 var(--font-ui)', outline: 'none' }}
               />
               <Button variant="primary" hint={keyLabel('⌘↵')} disabled={!text.trim() || !target} onClick={send}>
                 Send
@@ -132,7 +132,7 @@ function AgentRow({ task, label, sub, count, active, onClick }: { task?: Task; l
     <div
       onClick={onClick}
       {...hoverProps}
-      style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '7px 8px', borderRadius: 6, cursor: 'pointer', background: active ? 'var(--bg-panel-3)' : hover ? 'var(--bg-hover)' : 'transparent' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '7px 8px', borderRadius: 8, cursor: 'pointer', background: active ? 'var(--bg-panel-3)' : hover ? 'var(--bg-hover)' : 'transparent' }}
     >
       {task ? <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: statusColor(task.st) }} /> : null}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -176,7 +176,7 @@ function Message({ m, name, tasks, onOpen }: { m: TeamMessage; name: (id: string
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
           padding: '8px 12px',
-          borderRadius: 8,
+          borderRadius: 10,
           background: m.from === 'user' ? 'color-mix(in srgb, var(--c-blue) 9%, transparent)' : m.from === 'switchyard' ? 'color-mix(in srgb, var(--c-amber) 8%, transparent)' : 'var(--bg-panel)',
           border: '1px solid var(--bd-2)'
         }}

@@ -283,14 +283,14 @@ function InputPhase({
               boxSizing: 'border-box',
               background: 'var(--bg-input)',
               border: `1px solid ${error ? 'color-mix(in srgb, var(--c-red) 60%, transparent)' : 'color-mix(in srgb, var(--c-blue) 60%, transparent)'}`,
-              borderRadius: 6,
+              borderRadius: 8,
               padding: '0 12px',
               color: T1,
               font: `13px ${MONO}`,
               outline: 'none'
             }}
           />
-          <Button hint="⌘O" onClick={onBrowse} style={{ height: 36, borderRadius: 6, color: T1 }}>
+          <Button hint="⌘O" onClick={onBrowse} style={{ height: 36, borderRadius: 8, color: T1 }}>
             Browse…
           </Button>
         </div>
@@ -300,7 +300,7 @@ function InputPhase({
         <div style={{ padding: '10px 12px 6px', display: 'flex', flexDirection: 'column', gap: 1 }}>
           <div style={{ font: `500 11px ${MONO}`, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t4)', padding: '0 8px 6px' }}>Recent folders</div>
           {recent.map((r) => (
-            <HoverRow key={r} onClick={() => onScan(r)} style={{ display: 'flex', alignItems: 'center', gap: 12, height: 32, padding: '0 8px', borderRadius: 6 }}>
+            <HoverRow key={r} onClick={() => onScan(r)} style={{ display: 'flex', alignItems: 'center', gap: 12, height: 32, padding: '0 8px', borderRadius: 8 }}>
               <span style={{ font: '500 13px var(--font-ui)', color: T1, width: 130, flex: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{baseName(r)}</span>
               <span style={{ flex: 1, minWidth: 0, font: `12px ${MONO}`, color: T3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tildify(r)}</span>
               <span style={{ font: `11px ${MONO}`, color: 'var(--t4)' }}>scan →</span>
@@ -435,13 +435,13 @@ function BrowsePhase({
             <span
               onClick={() => canUp && setDir(parent)}
               title="Up"
-              style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, color: canUp ? T2 : 'var(--bd-5)', cursor: 'pointer', marginRight: 4, flex: 'none' }}
+              style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6, color: canUp ? T2 : 'var(--bd-5)', cursor: 'pointer', marginRight: 4, flex: 'none' }}
             >
               ↑
             </span>
             {crumbs.map((c, i) => (
               <span key={c.path} style={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap' }}>
-                <span onClick={() => setDir(c.path)} style={{ padding: '2px 5px', borderRadius: 3, color: i === crumbs.length - 1 ? T1 : T2, cursor: 'pointer' }}>
+                <span onClick={() => setDir(c.path)} style={{ padding: '2px 5px', borderRadius: 4, color: i === crumbs.length - 1 ? T1 : T2, cursor: 'pointer' }}>
                   {c.label}
                 </span>
                 {i < crumbs.length - 1 ? <span style={{ color: 'var(--t5)' }}>{SEP === '\\' ? '\\' : '/'}</span> : null}
@@ -493,7 +493,7 @@ function PlaceRow({ label, on, onClick }: { label: string; on: boolean; onClick:
       style={{
         height: 26,
         padding: '0 8px',
-        borderRadius: 5,
+        borderRadius: 7,
         display: 'flex',
         alignItems: 'center',
         gap: 8,
@@ -524,7 +524,7 @@ function EntryRow({ entry: e, added, selected, onClick, onDouble }: { entry: Bro
       style={{
         height: 30,
         padding: '0 10px',
-        borderRadius: 5,
+        borderRadius: 7,
         display: 'flex',
         alignItems: 'center',
         gap: 10,
@@ -620,7 +620,7 @@ function FormPhase({ det, form, onChange, onBack, onAdd }: { det: Form; form: Fo
       width: '100%',
       background: 'var(--bg-input)',
       border: '1px solid var(--bd-3)',
-      borderRadius: 5,
+      borderRadius: 7,
       color: T1,
       outline: 'none'
     }

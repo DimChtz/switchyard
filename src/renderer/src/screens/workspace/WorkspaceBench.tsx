@@ -83,7 +83,8 @@ function Bench({ task, project }: { task: Task; project: Project }): React.JSX.E
   const [firstDiff, setFirstDiff] = useState(false)
   useEffect(() => {
     const i = state.wsIntent
-    if (!i || i.n <= appliedIntent) return
+    // (Two tasks side by side: the request is the focused one's.)
+    if (!i || i.n <= appliedIntent || state.taskId !== task.id) return
     appliedIntent = i.n
     showInWorkspace(task.id, i.tab)
     if (i.tab === 'changes') setFirstDiff(true)
@@ -246,7 +247,7 @@ function Bench({ task, project }: { task: Task; project: Project }): React.JSX.E
   const badges: Partial<Record<ViewId, number>> = { changes: changes?.files?.length ?? 0 }
   const zen = state.zen
   return (
-    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
+    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', padding: 3, background: 'var(--bg-app)' }}>
       {zen ? null : (
         <>
           <ActivityStrip side="L" bars={bars} badges={badges} />

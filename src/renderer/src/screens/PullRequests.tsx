@@ -5,7 +5,7 @@ import { timeAgo } from '../lib/status'
 import { errText } from '../lib/errors'
 import { plural } from '../lib/summary'
 import { prefsFor } from '../lib/projectPrefs'
-import { Button, Segmented, confirm } from '../components/ui'
+import { Button, Segmented, confirm, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import type { OpenPr, Project, Task } from '@shared/types'
 
@@ -81,11 +81,11 @@ export function PullRequests(): React.JSX.Element {
   const onGithub = data.filter((d) => d.prs)
 
   return (
-    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '28px 32px 40px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: pagePadding(36, 40), display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ font: '600 20px var(--font-ui)', color: 'var(--t1)' }}>Pull requests</span>
-          <span style={{ font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
+          <span style={PAGE_TITLE}>Pull requests</span>
+          <span style={PAGE_META}>
             {loading && !at ? 'Reading them from GitHub…' : `${plural(total, 'open pull request')}${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''} · across ${plural(onGithub.length, 'project')} on GitHub${at ? ` · ${timeAgo(at)} ago` : ''}`}
           </span>
         </div>
@@ -146,7 +146,7 @@ export function PullRequests(): React.JSX.Element {
 
 function Badge({ tone, title, children }: { tone: string; title?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <span title={title} style={{ padding: '1px 7px', borderRadius: 4, font: '11px var(--font-mono)', whiteSpace: 'nowrap', color: tone, background: `color-mix(in srgb, ${tone} 13%, transparent)` }}>
+    <span title={title} style={{ padding: '1px 7px', borderRadius: 6, font: '11px var(--font-mono)', whiteSpace: 'nowrap', color: tone, background: `color-mix(in srgb, ${tone} 13%, transparent)` }}>
       {children}
     </span>
   )
@@ -180,7 +180,7 @@ function PrRow({ pr, task, onOpenTask, onMerge }: { pr: OpenPr; task: Task | und
   return (
     <div
       {...hoverProps}
-      style={{ display: 'grid', gridTemplateColumns: '52px minmax(0,1fr) auto', alignItems: 'center', columnGap: 12, padding: '7px 8px', borderRadius: 6, background: hover ? 'var(--bg-menu)' : 'transparent' }}
+      style={{ display: 'grid', gridTemplateColumns: '52px minmax(0,1fr) auto', alignItems: 'center', columnGap: 12, padding: '7px 8px', borderRadius: 8, background: hover ? 'var(--bg-menu)' : 'transparent' }}
     >
       <span style={{ font: '12.5px var(--font-mono)', color: 'var(--c-blue)' }}>#{pr.number}</span>
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -193,7 +193,7 @@ function PrRow({ pr, task, onOpenTask, onMerge }: { pr: OpenPr; task: Task | und
             <span
               onClick={onOpenTask}
               title={`Open ${task.key} · ${task.title}`}
-              style={{ padding: '1px 6px', borderRadius: 4, font: '11px var(--font-mono)', color: 'var(--c-blue)', background: 'color-mix(in srgb, var(--c-blue) 14%, transparent)', cursor: 'pointer', whiteSpace: 'nowrap' }}
+              style={{ padding: '1px 6px', borderRadius: 6, font: '11px var(--font-mono)', color: 'var(--c-blue)', background: 'color-mix(in srgb, var(--c-blue) 14%, transparent)', cursor: 'pointer', whiteSpace: 'nowrap' }}
             >
               {task.key}
             </span>

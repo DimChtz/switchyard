@@ -65,7 +65,7 @@ export function Button({
       style={{
         height: h,
         padding: variant === 'ghost' ? '0 6px' : small ? '0 10px' : variant === 'primary' && size === 'lg' ? '0 14px' : '0 12px',
-        borderRadius: size === 'xs' ? 4 : 5,
+        borderRadius: size === 'xs' ? 6 : 7,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -120,7 +120,7 @@ export function IconButton({
       style={{
         width: size,
         height: size,
-        borderRadius: size === 18 ? 3 : size === 26 ? 5 : 4,
+        borderRadius: size === 18 ? 5 : size === 26 ? 7 : 6,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',

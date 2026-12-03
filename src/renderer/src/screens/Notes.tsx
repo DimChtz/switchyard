@@ -104,7 +104,7 @@ function TransferButton(): React.JSX.Element {
           setMenu((m) => (m ? null : { el, align: 'end' }))
         }}
         title="Import Markdown notes, or export yours as Markdown files"
-        style={{ height: 28, padding: '0 10px', flex: 'none', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 5, display: 'flex', alignItems: 'center', gap: 7, font: '500 12.5px var(--font-ui)', color: 'var(--t2)', cursor: 'pointer', whiteSpace: 'nowrap' }}
+        style={{ height: 28, padding: '0 10px', flex: 'none', boxSizing: 'border-box', border: '1px solid var(--bd-3)', borderRadius: 7, display: 'flex', alignItems: 'center', gap: 7, font: '500 12.5px var(--font-ui)', color: 'var(--t2)', cursor: 'pointer', whiteSpace: 'nowrap' }}
         hover={{ color: 'var(--t1)', border: '1px solid var(--bd-5)', background: 'var(--bg-panel)' }}
       >
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
