@@ -43,10 +43,11 @@ let appliedIntent = 0
  * sides, editor groups between them. Its files and changes are shared by
  * the side bars and the tabs that show them.
  */
-export function WorkspaceBench({ task, project }: { task: Task; project: Project }): React.JSX.Element {
+/** `panels` false: only the icon strips (beside another task that's focused - its side panels are showing). */
+export function WorkspaceBench({ task, project, panels = true }: { task: Task; project: Project; panels?: boolean }): React.JSX.Element {
   const { state } = useAppStore()
   const root = project.repoPath && task.worktreePath ? taskRoot(task) : null
-  const bench = <Bench task={task} project={project} />
+  const bench = <Bench task={task} project={project} panels={panels} />
   if (!root) return bench
   // A task in several repositories: its folder, with each repository's base branch for the changes.
   const bases = task.taskDir ? Object.fromEntries(checkoutsOf(task, state.projects).map((c) => [c.dir, baseOf(task, c.project)])) : undefined
@@ -59,7 +60,7 @@ export function WorkspaceBench({ task, project }: { task: Task; project: Project
   )
 }
 
-function Bench({ task, project }: { task: Task; project: Project }): React.JSX.Element {
+function Bench({ task, project, panels }: { task: Task; project: Project; panels: boolean }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const layout = useLayout(task.id)
   const bars = useBars()
@@ -250,10 +251,12 @@ function Bench({ task, project }: { task: Task; project: Project }): React.JSX.E
     <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', padding: 3, background: 'var(--bg-app)' }}>
       {zen ? null : (
         <>
-          <ActivityStrip side="L" bars={bars} badges={badges} />
-          <SidePanel side="L" bars={bars}>
-            {(chrome) => view(bars.open.L!, chrome)}
-          </SidePanel>
+          <ActivityStrip side="L" bars={bars} badges={badges} panels={panels} />
+          {panels ? (
+            <SidePanel side="L" bars={bars}>
+              {(chrome) => view(bars.open.L!, chrome)}
+            </SidePanel>
+          ) : null}
         </>
       )}
       <EditorArea
@@ -279,10 +282,12 @@ function Bench({ task, project }: { task: Task; project: Project }): React.JSX.E
       />
       {zen ? null : (
         <>
-          <SidePanel side="R" bars={bars}>
-            {(chrome) => view(bars.open.R!, chrome)}
-          </SidePanel>
-          <ActivityStrip side="R" bars={bars} badges={badges} />
+          {panels ? (
+            <SidePanel side="R" bars={bars}>
+              {(chrome) => view(bars.open.R!, chrome)}
+            </SidePanel>
+          ) : null}
+          <ActivityStrip side="R" bars={bars} badges={badges} panels={panels} />
         </>
       )}
     </div>

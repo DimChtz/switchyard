@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { NewNoteButton, NotesList, NoteTab, notesCommand } from '../components/notes/NotesPane'
 import { HoverBox } from '../components/notes/NoteEditor'
-import { Menu, type MenuAnchor, type MenuItem } from '../components/ui'
+import { Menu, type MenuAnchor, type MenuItem, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
 import { exportNotes, importNotes, noteMenuItems, noteTitle } from '../lib/notes'
 import { shortcut } from '../lib/shortcuts'
 import { EditorArea, type TabMeta } from './workspace/layout/EditorArea'
@@ -53,9 +53,9 @@ export function Notes(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ height: 56, flex: 'none', display: 'flex', alignItems: 'center', gap: 14, padding: '0 20px', borderBottom: '1px solid var(--bd-1)' }}>
-        <span style={{ font: '600 16px var(--font-ui)' }}>Notes</span>
-        <span style={{ font: "12px var(--font-mono)", color: 'var(--t3)' }}>
+      <div style={PAGE_HEAD}>
+        <span style={PAGE_TITLE}>Notes</span>
+        <span style={PAGE_META}>
           {state.notes.length} note{state.notes.length === 1 ? '' : 's'} · {linked} linked to tasks
         </span>
         <div style={{ flex: 1 }} />
@@ -63,8 +63,11 @@ export function Notes(): React.JSX.Element {
         <TransferButton />
         <NewNoteButton onClick={() => notesCommand('new')} hint={shortcut('notes-new')} />
       </div>
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
-        <NotesList width={288} activeId={showing} onOpen={(id) => open(id)} />
+      {/* The list and the open notes: nested rounded boxes (the notes' editor groups are boxes of their own). */}
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', padding: '0 3px 3px', gap: 3 }}>
+        <div style={{ ...PANE_BOX, width: 288, flex: 'none', display: 'flex', margin: 3 }}>
+          <NotesList activeId={showing} onOpen={(id) => open(id)} />
+        </div>
         <EditorArea
           taskId={NOTES_LAYOUT}
           layout={layout}

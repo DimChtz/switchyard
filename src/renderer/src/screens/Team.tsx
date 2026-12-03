@@ -7,7 +7,7 @@ import { statusColor, statusLabel, timeAgo } from '../lib/status'
 import { errText } from '../lib/errors'
 import { keyLabel } from '../lib/keys'
 import { useTeam } from '../lib/team'
-import { Button, Select } from '../components/ui'
+import { Button, Select, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import type { Task, TeamMessage } from '@shared/types'
 
@@ -51,14 +51,14 @@ export function Team(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ height: 56, flex: 'none', display: 'flex', alignItems: 'center', gap: 14, padding: '0 24px', borderBottom: '1px solid var(--bd-1)' }}>
-        <span style={{ font: '600 16px var(--font-ui)' }}>Team</span>
-        <span style={{ font: '12px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <div style={PAGE_HEAD}>
+        <span style={PAGE_TITLE}>Team</span>
+        <span style={{ ...PAGE_META, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           agents on parallel tasks, coordinating · messages reach an agent when its turn ends
         </span>
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '280px 1fr' }}>
-        <div style={{ borderRight: '1px solid var(--bd-1)', overflow: 'auto', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '280px 1fr', gap: 6, padding: '0 6px 6px' }}>
+        <div style={{ ...PANE_BOX, overflow: 'auto', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
           <AgentRow label="Everything" sub={plural(messages.length, 'message')} active={who === null} onClick={() => setWho(null)} />
           <div style={{ font: '500 11px var(--font-mono)', letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t4)', padding: '14px 8px 6px' }}>Agents at work</div>
           {active.length ? (
@@ -80,7 +80,7 @@ export function Team(): React.JSX.Element {
             <div style={{ padding: '4px 8px', font: '12px/1.5 var(--font-ui)', color: 'var(--t4)' }}>No agent is working on a task.</div>
           )}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ ...PANE_BOX, background: 'var(--bg-app)', display: 'flex', flexDirection: 'column' }}>
           <div ref={feed} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {!shown.length ? (
               <EmptyState title="No messages yet" center>

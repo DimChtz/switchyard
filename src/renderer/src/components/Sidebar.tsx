@@ -13,7 +13,7 @@ import { useInboxItems } from '../lib/inbox'
 import { summaryUnseen, useActivity } from '../lib/activity'
 import { toggleSidebar, useSidebarMini } from '../lib/sidebarMini'
 import { useRealDiffStats } from '../lib/realGit'
-import { openToSide } from '../lib/taskSplit'
+import { openToSide, TASK_DRAG_TYPE } from '../lib/taskSplit'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
   projects: (
@@ -242,9 +242,15 @@ function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): Reac
         else dispatch({ type: 'OPEN_TASK', taskId })
       }}
       onContextMenu={ctx.onContextMenu}
+      // Dragged onto the workspace: it opens beside the open task.
+      draggable={!task.scratch}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'copy'
+        e.dataTransfer.setData(TASK_DRAG_TYPE, taskId)
+      }}
       title={`${task.key} · ${task.title}${task.branch ? `
 ${task.branch}` : ''}
-Alt-click to open it beside the open task`}
+Alt-click (or drag it onto the workspace) to open it beside the open task`}
       {...hoverProps}
       style={{
         display: 'flex',

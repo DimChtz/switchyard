@@ -40,7 +40,8 @@ function count(n: number): string {
 export function TaskView({ task, project, chrome }: { task: Task; project: Project; chrome: PanelChrome }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const parent = parentOf(task, state.tasks)
-  const realStats = useRealDiffStats([task], [project])[task.id]
+  // (All the projects: a task in several repositories counts them all - the same entry the sidebar and board read.)
+  const realStats = useRealDiffStats([task], state.projects)[task.id]
   const shells = useShells(task.id)
   const [wt, setWt] = useState<WorktreeStatus | null>(null)
 

@@ -21,7 +21,7 @@ import { priceOf, type ModelPrice } from '@shared/usage'
 import { useUsage } from '../lib/usage'
 import { preloadVoice, useVoice, voiceModelReady } from '../lib/voice/voice'
 import { onReveal, revealSetting, setSettingsIndex, takeReveal, type Reveal, type SettingEntry } from '../lib/settingsIndex'
-import { Button, FooterNote, IconButton, Menu, Modal, Segmented, SectionLabel, Select as MenuSelect, TextArea as UITextArea, TextInput, Toggle as UIToggle, confirm, type MenuAnchor } from '../components/ui'
+import { Button, FooterNote, IconButton, Menu, Modal, Segmented, SectionLabel, Select as MenuSelect, TextArea as UITextArea, TextInput, Toggle as UIToggle, confirm, type MenuAnchor, PANE_BOX } from '../components/ui'
 import { askInstall, usePlugins } from '../lib/plugins'
 import type { PluginInfo, PluginSource } from '@shared/plugins'
 import { PORTS_PER_SLOT, hasOwnPort, withOwnPort } from '@shared/worktreeEnv'
@@ -97,8 +97,9 @@ export function Settings(): React.JSX.Element {
   }, [])
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '220px minmax(0,1fr)' }}>
-      <div style={{ borderRight: '1px solid var(--bd-1)', padding: '18px 10px 22px', display: 'flex', flexDirection: 'column', gap: 1, overflow: 'auto' }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '232px minmax(0,1fr)' }}>
+      {/* The sections: a nested rounded box (as VS Code's settings editor's index). */}
+      <div style={{ ...PANE_BOX, margin: 6, padding: '12px 8px 18px', display: 'flex', flexDirection: 'column', gap: 1, overflow: 'auto' }}>
         <div style={{ padding: '0 2px 10px' }}>
           <TextInput
             size="sm"

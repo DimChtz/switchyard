@@ -253,10 +253,11 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
       style={{
         position: 'absolute',
         inset: 0,
-        background: 'color-mix(in srgb, var(--sh) 50%, transparent)',
+        background: 'color-mix(in srgb, var(--sh) 35%, transparent)',
         display: 'flex',
         justifyContent: 'center',
-        paddingTop: 96,
+        // Just under the title bar's command center (as VS Code's quick pick).
+        paddingTop: 40,
         zIndex: 100
       }}
     >
@@ -267,13 +268,13 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
           maxHeight: 420,
           // As tall as its results (the backdrop's flex would stretch it).
           alignSelf: 'flex-start',
-          background: 'var(--bg-panel)',
-          border: '1px solid var(--bd-3)',
-          borderRadius: 10,
+          background: 'var(--bg-menu)',
+          border: '1px solid var(--bd-4)',
+          borderRadius: 12,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          boxShadow: '0 20px 60px color-mix(in srgb, var(--sh) 50%, transparent)'
+          boxShadow: '0 22px 60px color-mix(in srgb, var(--sh) 50%, transparent), 0 2px 6px color-mix(in srgb, var(--sh) 20%, transparent)'
         }}
       >
         <input

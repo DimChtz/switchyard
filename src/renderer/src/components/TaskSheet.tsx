@@ -134,7 +134,7 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
   return createPortal(
     <div
       onMouseDown={() => close()}
-      style={{ position: 'fixed', top: 36, bottom: 26, left: 0, right: 0, background: 'var(--backdrop)', display: 'flex', justifyContent: 'flex-end', zIndex: 90 }}
+      style={{ position: 'fixed', top: 36, bottom: 24, left: 0, right: 0, background: 'var(--backdrop)', backdropFilter: 'blur(2px)', display: 'flex', justifyContent: 'flex-end', padding: 8, zIndex: 90 }}
     >
       <div
         role="dialog"
@@ -144,14 +144,17 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
           width: 760,
           maxWidth: 'calc(100vw - 120px)',
           height: '100%',
+          // A floating sheet (a rounded box over the page, as Claude's side panels).
           background: 'var(--bg-console)',
-          borderLeft: '1px solid var(--bd-4)',
-          boxShadow: '-24px 0 64px color-mix(in srgb, var(--sh) 45%, transparent)',
+          border: '1px solid var(--bd-4)',
+          borderRadius: 14,
+          overflow: 'hidden',
+          boxShadow: '0 24px 64px color-mix(in srgb, var(--sh) 50%, transparent)',
           display: 'flex',
           flexDirection: 'column'
         }}
       >
-        <div style={{ height: 42, flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 0 28px', borderBottom: '1px solid var(--bd-1)', font: `12px var(--font-mono)`, color: 'var(--t3)' }}>
+        <div style={{ height: 42, flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 0 28px', borderBottom: '1px solid var(--bd-1)', font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
             {task.key} · {project?.name ?? task.projectId} · {COLUMN_LABEL[task.col]}
             {task.issue ? ` · #${task.issue.number}` : ''}

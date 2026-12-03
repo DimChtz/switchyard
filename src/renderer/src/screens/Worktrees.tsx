@@ -9,7 +9,7 @@ import { useRealWorktrees } from '../lib/realGit'
 import { errText } from '../lib/errors'
 import { keyLabel, revealLabel } from '../lib/keys'
 import { addShell, wsOpen } from '../lib/wsStore'
-import { Button, Menu, confirm, type MenuItem } from '../components/ui'
+import { Button, Menu, confirm, type MenuItem, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import type { Action } from '../store/types'
 import type { Project, Task } from '@shared/types'
@@ -413,7 +413,7 @@ function DetailPanel({
   }
 
   return (
-    <div style={{ borderLeft: '1px solid var(--bd-1)', padding: '22px 20px', display: 'flex', flexDirection: 'column', gap: 20, overflow: 'auto', background: 'var(--bg-panel-2)' }}>
+    <div style={{ ...PANE_BOX, margin: 6, padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 20, overflow: 'auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ font: "12px var(--font-mono)", color: 'var(--t3)' }}>{task ? task.key : project.name}</div>
         <div style={{ font: "500 14px var(--font-mono)", color: 'var(--t1)', overflowWrap: 'anywhere' }}>{wt.branch}</div>
@@ -683,10 +683,10 @@ export function Worktrees(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: worktrees.some((w) => w.id === state.wtSelected) ? 'minmax(0,1fr) 312px' : 'minmax(0,1fr)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', padding: '24px 28px', gap: 16, minWidth: 0, overflow: 'auto' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', padding: '36px 40px', gap: 16, minWidth: 0, overflow: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ font: "600 20px var(--font-ui)", letterSpacing: '-0.01em' }}>Worktrees</div>
-          <div style={{ font: "12.5px var(--font-mono)", color: 'var(--t3)' }}>
+          <div style={PAGE_TITLE}>Worktrees</div>
+          <div style={PAGE_META}>
             {worktrees.length} on disk{totalBytes ? ` · ${formatBytes(totalBytes)}${measuring ? '+' : ''}` : ''} · {state.prefs.worktreeRoot || '.worktrees/ in each repo'}
             {free.length ? ` · ${free.map((f) => `${formatBytes(f.free)} free${free.length > 1 ? ` (${f.path})` : ''}`).join(', ')}` : ''}
             {loading ? ' · refreshing…' : measuring ? ' · measuring…' : ''}

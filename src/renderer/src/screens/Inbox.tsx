@@ -11,7 +11,7 @@ import { markRead } from '../lib/notices'
 import { followUpMessage, where } from '../lib/review'
 import { conflictMessage } from '../lib/conflicts'
 import { isMulti, repoDir } from '../lib/multiRepo'
-import { Button } from '../components/ui'
+import { Button, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
 import type { Task } from '@shared/types'
 import { baseOf } from '../lib/stack'
@@ -181,9 +181,9 @@ export function Inbox(): React.JSX.Element {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ height: 56, flex: 'none', display: 'flex', alignItems: 'center', gap: 14, padding: '0 24px', borderBottom: '1px solid var(--bd-1)' }}>
-        <span style={{ font: '600 16px var(--font-ui)' }}>Inbox</span>
-        <span style={{ font: '12px var(--font-mono)', color: 'var(--t3)' }}>
+      <div style={PAGE_HEAD}>
+        <span style={PAGE_TITLE}>Inbox</span>
+        <span style={PAGE_META}>
           {items.length ? `${items.length} waiting on you` : 'nothing waiting on you'}
           {skipped.size ? ' · ' : ''}
           {skipped.size ? (
@@ -193,7 +193,7 @@ export function Inbox(): React.JSX.Element {
           ) : null}
         </span>
         <div style={{ flex: 1 }} />
-        <span style={{ font: '11.5px var(--font-mono)', color: 'var(--t5)' }}>j/k move · keys on each action · r reply</span>
+        <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t5)' }}>j/k move · keys on each action · r reply</span>
       </div>
       {!items.length ? (
         <div style={{ flex: 1, display: 'flex' }}>
@@ -202,14 +202,14 @@ export function Inbox(): React.JSX.Element {
           </EmptyState>
         </div>
       ) : (
-        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '380px 1fr' }}>
-          <div style={{ borderRight: '1px solid var(--bd-1)', overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '380px 1fr', gap: 6, padding: '0 6px 6px' }}>
+          <div style={{ ...PANE_BOX, overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
             {items.map((it, i) => (
               <ItemRow key={it.id} item={it} task={state.tasks.find((t) => t.id === it.taskId)} active={it.id === item?.id} onClick={() => setIndex(i)} />
             ))}
           </div>
           {item ? (
-            <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ ...PANE_BOX, background: 'var(--bg-app)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ padding: '18px 24px 14px', display: 'flex', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--bd-1)' }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', font: '12px var(--font-mono)', color: 'var(--t4)' }}>
                   <span style={{ color: KIND[item.kind].color }}>{KIND[item.kind].label}</span>

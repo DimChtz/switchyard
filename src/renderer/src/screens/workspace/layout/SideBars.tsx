@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useHover } from '../../../lib/useHover'
-import { moveView, toggleView, type Side, type SideBars, type ViewId } from '../../../lib/wsLayout'
+import { moveView, sideOf, toggleView, type Side, type SideBars, type ViewId } from '../../../lib/wsLayout'
 import { getBars, setBars, setDrag, useDrag } from '../../../lib/wsStore'
 import { shortcut } from '../../../lib/shortcuts'
 import { dragWith } from './EditorArea'
@@ -10,7 +10,7 @@ export const VIEW_LABEL: Record<ViewId, string> = { task: 'Task', explorer: 'Exp
 const VIEW_KEY: Partial<Record<ViewId, string>> = { explorer: 'ws-files', search: 'search-files', changes: 'ws-changes', notes: 'ws-notes' }
 
 /** The icons down one side (VS Code's activity bar): click to show a view, drag to reorder or to the other side. */
-export function ActivityStrip({ side, bars, badges }: { side: Side; bars: SideBars; badges: Partial<Record<ViewId, number>> }): React.JSX.Element | null {
+export function ActivityStrip({ side, bars, badges, panels = true }: { side: Side; bars: SideBars; badges: Partial<Record<ViewId, number>>; /** False: this task's side panels are hidden (beside the focused task) - a click shows the view, here. */ panels?: boolean }): React.JSX.Element | null {
   const drag = useDrag()
   const [over, setOver] = useState<{ before: ViewId | null } | null>(null)
   const viewDrag = drag?.type === 'view' ? drag : null
@@ -54,7 +54,8 @@ export function ActivityStrip({ side, bars, badges }: { side: Side; bars: SideBa
             key={id}
             id={id}
             side={side}
-            open={bars.open[side] === id}
+            open={panels && bars.open[side] === id}
+            show={!panels}
             badge={badges[id]}
             dropBefore={over?.before === id}
             onOver={(e) => {
@@ -70,7 +71,7 @@ export function ActivityStrip({ side, bars, badges }: { side: Side; bars: SideBa
   )
 }
 
-function StripIcon({ id, open, badge, dropBefore, onOver, onDrop }: { id: ViewId; side: Side; open: boolean; badge?: number; dropBefore: boolean; onOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void }): React.JSX.Element {
+function StripIcon({ id, open, show, badge, dropBefore, onOver, onDrop }: { id: ViewId; side: Side; open: boolean; show: boolean; badge?: number; dropBefore: boolean; onOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void }): React.JSX.Element {
   const [hover, hoverProps] = useHover()
   const key = VIEW_KEY[id] ? shortcut(VIEW_KEY[id]!) : ''
   const shadows = dropBefore ? 'inset 0 2px 0 var(--c-blue)' : ''
@@ -85,7 +86,7 @@ function StripIcon({ id, open, badge, dropBefore, onOver, onDrop }: { id: ViewId
       onDragEnd={() => setDrag(null)}
       onDragOver={onOver}
       onDrop={onDrop}
-      onClick={() => setBars((b) => toggleView(b, id))}
+      onClick={() => setBars((b) => (show ? { ...b, open: { ...b.open, [sideOf(b, id)]: id } } : toggleView(b, id)))}
       title={`${VIEW_LABEL[id]}${key ? ` (${key})` : ''} - drag to reorder or move to the other side bar`}
       {...hoverProps}
       style={{ width: 36, height: 36, flex: 'none', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', color: open || hover ? 'var(--t1)' : 'var(--t3)', background: open ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent', cursor: 'pointer', boxShadow: shadows || 'none' }}

@@ -20,7 +20,7 @@ import { liveParent } from '@shared/stack'
 import { errText } from '../lib/errors'
 import { columnName } from '../lib/boardPrefs'
 import { useHeadBranch } from '../lib/headBranch'
-import { closeSplit, setSplitRatio, setTaskSplit, useTaskSplit, workspacePanes } from '../lib/taskSplit'
+import { closeSplit, openToSide, setSplitRatio, setTaskSplit, TASK_DRAG_TYPE, useTaskSplit, workspacePanes } from '../lib/taskSplit'
 import { dragWith } from './workspace/layout/EditorArea'
 import { showInWorkspace, wsOpen } from '../lib/wsStore'
 
@@ -33,6 +33,17 @@ export function Workspace(): React.JSX.Element | null {
   const stored = useTaskSplit()
   const { ids, split } = workspacePanes(stored, state.taskId, state.tasks)
   const row = useRef<HTMLDivElement>(null)
+  // A task dragged from the sidebar: the half it would open in.
+  const [dropSide, setDropSide] = useState<0 | 1 | null>(null)
+  useEffect(() => {
+    const end = (): void => setDropSide(null)
+    window.addEventListener('dragend', end)
+    window.addEventListener('drop', end)
+    return () => {
+      window.removeEventListener('dragend', end)
+      window.removeEventListener('drop', end)
+    }
+  }, [])
   // What's shown is what's remembered (an opened task took the place of the one focused last).
   useEffect(() => {
     if (split) setTaskSplit(() => split)
@@ -101,8 +112,56 @@ export function Workspace(): React.JSX.Element | null {
     )
   })
   return (
-    <div ref={row} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
+    <div
+      ref={row}
+      // (Captured: the terminals and editors under it would take the drop otherwise.)
+      onDragOverCapture={(e) => {
+        if (!e.dataTransfer.types.includes(TASK_DRAG_TYPE)) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = 'copy'
+        const r = e.currentTarget.getBoundingClientRect()
+        const side: 0 | 1 = e.clientX < r.left + r.width / 2 ? 0 : 1
+        if (side !== dropSide) setDropSide(side)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropSide(null)
+      }}
+      onDropCapture={(e) => {
+        const id = e.dataTransfer.getData(TASK_DRAG_TYPE)
+        if (!id) return
+        e.preventDefault()
+        e.stopPropagation()
+        const side = dropSide ?? 1
+        setDropSide(null)
+        if (!ids.includes(id)) openToSide(state, id, dispatch, side)
+        else if (id !== state.taskId) dispatch({ type: 'OPEN_TASK', taskId: id })
+      }}
+      style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}
+    >
       {children}
+      {dropSide !== null ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: 6,
+            bottom: 6,
+            left: dropSide === 0 ? 6 : '50%',
+            right: dropSide === 1 ? 6 : '50%',
+            zIndex: 30,
+            pointerEvents: 'none',
+            borderRadius: 10,
+            background: 'color-mix(in srgb, var(--c-blue) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--c-blue) 55%, transparent)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'left .1s ease, right .1s ease'
+          }}
+        >
+          <span style={{ background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 8, padding: '5px 11px', font: '12.5px var(--font-ui)', color: 'var(--t1)' }}>Open {dropSide === 0 ? 'on the left' : 'on the right'}</span>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -487,7 +546,7 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
 
       {state.zen ? null : <TaskAlerts task={task} />}
 
-      <WorkspaceBench task={task} project={project} />
+      <WorkspaceBench task={task} project={project} panels={!pane || pane.focused} />
       {menu ? <Menu anchor={menu} items={menuItems} onClose={() => setMenu(null)} /> : null}
       {repoMenu ? (
         <Menu

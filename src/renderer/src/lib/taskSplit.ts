@@ -71,22 +71,26 @@ export function workspacePanes(s: TaskSplit | null, taskId: string | null, tasks
   return { ids, split: { ...s, ids, last: ids[0] === taskId ? 0 : 1 } }
 }
 
-/** Opens a task beside the open one (alt-click, "Open to the side"); false when there's no task open to be beside. */
-export function openToSide(state: AppState, taskId: string, dispatch: (a: Action) => void): boolean {
+/**
+ * Opens a task beside the open one (alt-click, "Open to the side", dropped on the workspace's edge) -
+ * on the given side (default: the one that isn't the open task's). False when there's no task open to be beside.
+ */
+export function openToSide(state: AppState, taskId: string, dispatch: (a: Action) => void, side?: 0 | 1): boolean {
   const cur = state.view === 'workspace' ? state.taskId : null
   if (!cur || cur === taskId) return false
   setTaskSplit((s) => {
-    // Already a pair with the open task: the other side gets it.
-    if (s && s.ids.includes(cur)) {
-      const ids: [string, string] = [...s.ids] as [string, string]
-      ids[s.ids[0] === cur ? 1 : 0] = taskId
-      return { ...s, ids, last: s.ids[0] === cur ? 1 : 0 }
-    }
-    return { ids: [cur, taskId], ratio: s?.ratio ?? 0.5, last: 1 }
+    // The open task keeps its side in a pair it's in (or the other side from where this one goes).
+    const curSide: 0 | 1 = s && s.ids.includes(cur) ? (s.ids[0] === cur ? 0 : 1) : side === 0 ? 1 : 0
+    const to: 0 | 1 = side ?? (curSide === 0 ? 1 : 0)
+    const ids: [string, string] = to === 0 ? [taskId, cur] : [cur, taskId]
+    return { ids, ratio: s?.ratio ?? 0.5, last: to }
   })
   dispatch({ type: 'OPEN_TASK', taskId })
   return true
 }
+
+/** What a task row carries when dragged (dropped on the workspace, it opens beside the open task). */
+export const TASK_DRAG_TYPE = 'application/x-switchyard-task'
 
 /** Back to one task: the one kept (the other side's closed). */
 export function closeSplit(): void {

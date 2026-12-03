@@ -29,7 +29,7 @@ export function Modal({
   return createPortal(
     <div
       onMouseDown={onClose}
-      style={{ position: 'fixed', top: 36, bottom: 26, left: 0, right: 0, background: 'var(--backdrop)', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: top, zIndex: 100 }}
+      style={{ position: 'fixed', top: 36, bottom: 24, left: 0, right: 0, background: 'var(--backdrop)', backdropFilter: 'blur(2px)', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: top, zIndex: 100 }}
     >
       <div
         role="dialog"
@@ -71,14 +71,14 @@ export function ModalHeader({
   children?: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div style={{ padding: '18px 20px 14px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: '1px solid var(--bd-2)', flex: 'none' }}>
+    <div style={{ padding: '20px 22px 14px', display: 'flex', flexDirection: 'column', gap: 5, borderBottom: '1px solid var(--bd-1)', flex: 'none' }}>
       {kicker || hint ? (
-        <div style={{ display: 'flex', gap: 12, font: "12px var(--font-mono)", color: 'var(--t3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
           <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kicker}</span>
-          {hint ? <span>{hint}</span> : null}
+          {hint ? <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', border: '1px solid var(--bd-3)', borderRadius: 5, padding: '1px 6px' }}>{hint}</span> : null}
         </div>
       ) : null}
-      {title ? <div style={{ font: '600 18px var(--font-ui)', letterSpacing: '-0.01em', color: 'var(--t1)' }}>{title}</div> : null}
+      {title ? <div style={{ font: '600 19px var(--font-ui)', letterSpacing: '-0.015em', color: 'var(--t1)' }}>{title}</div> : null}
       {children ? <div style={{ marginTop: 6 }}>{children}</div> : null}
     </div>
   )
@@ -90,7 +90,7 @@ export function ModalHeader({
  */
 export function ModalFooter({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }): React.JSX.Element {
   return (
-    <div style={{ padding: '12px 20px', borderTop: '1px solid var(--bd-2)', background: 'var(--bg-panel-3)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flex: 'none', ...style }}>
+    <div style={{ padding: '12px 16px 12px 22px', borderTop: '1px solid var(--bd-1)', background: 'color-mix(in srgb, var(--ov) 2.5%, var(--bg-panel))', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flex: 'none', ...style }}>
       {children}
     </div>
   )
