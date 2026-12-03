@@ -114,8 +114,20 @@ export function codeLanguage(info: string): Language | null {
   return null
 }
 
+const langCache = new Map<string, Extension[]>()
+
+/**
+ * A file's language, by its extension - the same instances each time (a new StreamLanguage is a new
+ * language to CodeMirror, so reconfiguring with one throws the parse away and the text shows plain).
+ */
 export function languageFor(name: string): Extension[] {
   const ext = extOf(name)
+  let lang = langCache.get(ext)
+  if (!lang) langCache.set(ext, (lang = makeLanguage(ext)))
+  return lang
+}
+
+function makeLanguage(ext: string): Extension[] {
   switch (ext) {
     case 'ts':
       return [javascript({ typescript: true })]

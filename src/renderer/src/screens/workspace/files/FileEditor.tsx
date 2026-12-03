@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { EditorView } from '@codemirror/view'
 import { codeTheme } from '../../../lib/codeTheme'
@@ -79,12 +79,12 @@ export function FileEditor({ path, visible }: { path: string; visible: boolean }
       blame && blameOn
         ? blameGutter(
             blame,
-            (subject) => taskOfCommit(subject, state.tasks)?.key ?? null,
-            (sha) => changes?.showCommit(sha, path, blame.commits[sha]?.subject)
+            (subject) => blameActions.current.taskOf(subject),
+            (sha) => blameActions.current.open(sha)
           )
         : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blame, blameOn, state.tasks]
+    // (Through the ref: the tasks change all the time, and a new gutter would reconfigure the editor.)
+    [blame, blameOn]
   )
   const waited = useRef(0)
   // Change markers: the file as the last commit has it, compared with the editor's text as it changes.
@@ -123,6 +123,20 @@ export function FileEditor({ path, visible }: { path: string; visible: boolean }
   // (What editorExtensions reads: the same settings, the same extensions - CodeMirror isn't reconfigured.)
   const extKey = [prefs.editorFont, prefs.editorFontSize, prefs.editorLigatures, prefs.editorLineHeight, prefs.editorTabSize, prefs.editorUseTabs, prefs.editorWhitespace, prefs.editorWordWrap].join('|')
   const extensions = useMemo(() => editorExtensions(prefs), [extKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Everything CodeMirror reconfigures on when it changes (by identity): made once per real change, or a
+  // re-render (a toast, an agent's output) would reconfigure it and drop the syntax highlighting till re-parsed.
+  const allExtensions = useMemo(
+    () => [...languageFor(path), changeGutter, ...extensions, ...(blameExt ? [blameExt] : []), ...(inlineExt ? [inlineExt] : [])],
+    [path, extensions, blameExt, inlineExt]
+  )
+  const setupKey = [prefs.editorLineNumbers, prefs.editorActiveLine, prefs.editorBracketMatching, prefs.editorTabSize].join('|')
+  const basicSetup = useMemo(() => editorBasicSetup(prefs), [setupKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const onEdit = useRef<(value: string) => void>(() => {})
+  onEdit.current = (value) => {
+    f.setEdit(path, value)
+    f.scheduleAutoSave(path)
+  }
+  const onChange = useCallback((value: string) => onEdit.current(value), [])
   const ec = f.editorConfig(path)
   const entry = f.entries?.find((e) => e.path === path) ?? null
   const dirty = f.isDirty(path)
@@ -362,11 +376,8 @@ export function FileEditor({ path, visible }: { path: string; visible: boolean }
             // The editor scrolls itself (both bars always in view), not the box around it.
             style={{ height: '100%' }}
             theme={codeTheme}
-            extensions={[...languageFor(path), changeGutter, ...extensions, ...(blameExt ? [blameExt] : []), ...(inlineExt ? [inlineExt] : [])]}
-            onChange={(value) => {
-              f.setEdit(path, value)
-              f.scheduleAutoSave(path)
-            }}
+            extensions={allExtensions}
+            onChange={onChange}
             onBlur={() => {
               if (prefs.editorAutoSave === 'blur' && f.isDirty(path)) f.save(path, true)
             }}
@@ -375,7 +386,7 @@ export function FileEditor({ path, visible }: { path: string; visible: boolean }
               if (headRef.current !== null) view.dispatch({ effects: setChangeBase.of(headRef.current) })
               if (blame && inlineExt && !f.isDirty(path)) view.dispatch({ effects: setInlineBlame.of(blame) })
             }}
-            basicSetup={editorBasicSetup(prefs)}
+            basicSetup={basicSetup}
           />
         )}
       </div>
