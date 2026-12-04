@@ -1,4 +1,5 @@
 import { needsYou } from './status'
+import type { ContextAlert } from './agentInsight'
 import type { ConflictReport, Notice, ReviewComment, Task, TeamMessage } from '@shared/types'
 import { AGENTS } from '@shared/constants'
 
@@ -8,9 +9,9 @@ import { AGENTS } from '@shared/constants'
  * review answers, held Team messages, finished turns.
  */
 
-export type InboxKind = 'approval' | 'question' | 'failed' | 'limit' | 'conflict' | 'tests' | 'criteria' | 'review' | 'team' | 'waiting'
+export type InboxKind = 'approval' | 'question' | 'failed' | 'limit' | 'context' | 'conflict' | 'tests' | 'criteria' | 'review' | 'team' | 'waiting'
 
-const ORDER: InboxKind[] = ['approval', 'question', 'failed', 'limit', 'conflict', 'tests', 'criteria', 'review', 'team', 'waiting']
+const ORDER: InboxKind[] = ['approval', 'question', 'failed', 'limit', 'context', 'conflict', 'tests', 'criteria', 'review', 'team', 'waiting']
 
 export interface InboxItem {
   /** Stable while it's the same thing waiting (skipping remembers it). */
@@ -23,6 +24,8 @@ export interface InboxItem {
   comment?: ReviewComment
   notice?: Notice
   message?: TeamMessage
+  /** A context nearly full: how full (0-1). */
+  share?: number
   /** For a clash: the other task (null: the base branch) and the files. */
   other?: string | null
   files?: string[]
@@ -31,10 +34,25 @@ export interface InboxItem {
 
 const agentName = (t: Task): string => AGENTS.find((a) => a.kind === t.agentKind)?.name ?? 'The agent'
 
-export function buildInbox(src: { tasks: Task[]; comments: ReviewComment[]; notices: Notice[]; team: TeamMessage[]; conflicts: ConflictReport }): InboxItem[] {
+export function buildInbox(src: { tasks: Task[]; comments: ReviewComment[]; notices: Notice[]; team: TeamMessage[]; conflicts: ConflictReport; contexts?: ContextAlert[] }): InboxItem[] {
   const out: InboxItem[] = []
   const live = src.tasks.filter((t) => t.col !== 'done')
   const byId = new Map(src.tasks.map((t) => [t.id, t]))
+  // An agent's context nearly full - while it runs (it compacts soon, and forgets detail).
+  for (const c of src.contexts ?? []) {
+    const t = byId.get(c.taskId)
+    if (!t || t.col === 'done' || (t.st !== 'working' && t.st !== 'waiting')) continue
+    const pct = Math.round(c.share * 100)
+    out.push({
+      id: `context:${t.id}:${c.session}`,
+      kind: 'context',
+      taskId: t.id,
+      title: `${agentName(t)}'s context is ${pct}% full`,
+      detail: `${Math.round(c.used / 1000)}k of ${Math.round(c.window / 1000)}k tokens - it will compact soon and lose detail. Compact it now, or have it write a handoff and continue in a fresh session.`,
+      at: t.lastActivityAt ?? 0,
+      share: c.share
+    })
+  }
   for (const t of live) {
     const at = t.lastActivityAt ?? 0
     if (t.sleeping) out.push({ id: `limit:${t.id}:${t.sleeping.since}`, kind: 'limit', taskId: t.id, title: `${agentName(t)} hit a usage limit`, detail: t.sleeping.reason, at: t.sleeping.since })

@@ -43,6 +43,11 @@ export function setTaskSplit(fn: (s: TaskSplit | null) => TaskSplit | null): voi
   save(fn(split))
 }
 
+/** The pair as remembered now (outside React). */
+export function getTaskSplit(): TaskSplit | null {
+  return split
+}
+
 export function useTaskSplit(): TaskSplit | null {
   return useSyncExternalStore(
     (cb) => {

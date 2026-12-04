@@ -132,7 +132,7 @@ export function askText(task: Task): string {
  *    (Claude's --continue), optionally with a follow-up message; otherwise
  *    a new session with the first message again.
  */
-export async function startAgent(task: Task, project: Project, prefs: Prefs, mode: 'fresh' | 'resume', followUp?: string): Promise<void> {
+export async function startAgent(task: Task, project: Project, prefs: Prefs, mode: 'fresh' | 'resume', followUp?: string, opts: { forkSession?: boolean } = {}): Promise<void> {
   const def = AGENTS.find((a) => a.kind === task.agentKind)
   if (!def) throw new Error('This task has no agent.')
   if (!project.repoPath || !task.worktreePath) throw new Error('This task has no worktree.')
@@ -164,7 +164,9 @@ export async function startAgent(task: Task, project: Project, prefs: Prefs, mod
   const resumeArgs = task.session?.id && def.kind === 'claude' ? ['--resume', task.session.id] : task.session?.id && def.kind === 'codex' ? ['resume', task.session.id] : task.inPlace ? undefined : def.resumeArgs
 
   let args: string[]
-  if (mode === 'resume' && resumeArgs) args = [...resumeArgs, ...prompt(followUp)]
+  // A forked task: Claude Code continues the conversation as a new one (the original's stays as it was).
+  const fork = opts.forkSession && def.kind === 'claude' && task.session?.id ? ['--fork-session'] : []
+  if (mode === 'resume' && resumeArgs) args = [...resumeArgs, ...fork, ...prompt(followUp)]
   else if (followUp && mode === 'resume') args = prompt(followUp)
   else args = prompt(task.firstMessage)
   args = [...args, ...options]

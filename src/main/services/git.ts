@@ -233,6 +233,40 @@ export async function addWorktree(
   }
 }
 
+/**
+ * A copy of a worktree on a new branch (forking a task): the branch starts at its HEAD, and what isn't
+ * committed there yet - changes, new files - is copied over, so the fork starts exactly where the other
+ * one is (the changes uncommitted in it too). Returns the new worktree and its branch (the one asked
+ * for, or with -2, -3… when that's taken).
+ */
+export async function forkWorktree(repoPath: string, fromPath: string, wanted: string): Promise<{ path: string; branch: string }> {
+  const src = gitAt(fromPath)
+  const head = (await src.revparse(['HEAD'])).trim()
+  // A branch of its own (forking a fork with the same title would otherwise check out that one's).
+  const taken = new Set((await gitAt(repoPath).branchLocal()).all)
+  let branch = wanted
+  for (let n = 2; taken.has(branch); n++) branch = `${wanted}-${n}`
+  const path = suggestWorktreePath(repoPath, branch)
+  await addWorktree(repoPath, path, branch, head)
+  const diff = await src.raw(['diff', 'HEAD', '--binary'])
+  if (diff.trim()) {
+    const patch = join(tmpdir(), `switchyard-fork-${process.pid}-${Date.now()}.patch`)
+    await fs.writeFile(patch, diff, 'utf-8')
+    try {
+      await gitAt(path).raw(['apply', '--whitespace=nowarn', patch])
+    } finally {
+      await fs.rm(patch, { force: true }).catch(() => {})
+    }
+  }
+  const untracked = (await src.raw(['ls-files', '--others', '--exclude-standard', '-z'])).split(' ').filter(Boolean)
+  for (const f of untracked) {
+    const to = join(path, f)
+    await fs.mkdir(dirname(to), { recursive: true })
+    await fs.copyFile(join(fromPath, f), to).catch((err) => log.warn('git', `Fork: could not copy ${f}`, err))
+  }
+  return { path, branch }
+}
+
 export async function removeWorktree(repoPath: string, worktreePath: string, force = false): Promise<void> {
   const git = gitAt(repoPath)
   const args = ['worktree', 'remove', worktreePath]

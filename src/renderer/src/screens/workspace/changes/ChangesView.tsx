@@ -7,7 +7,7 @@ import { keyLabel, revealLabel } from '../../../lib/keys'
 import { nativePath } from '../../../lib/paths'
 import { commitMessageFor } from '../../../lib/taskActions'
 import { Button, Menu, Segmented, TextInput, type MenuItem } from '../../../components/ui'
-import { useAppStore } from '../../../store/AppStore'
+import { useDispatch } from '../../../store/AppStore'
 import { startTabDrag, setDrag, wsOpen } from '../../../lib/wsStore'
 import type { FileDiff, StashEntry } from '@shared/types'
 import { imageInput } from '../../../lib/textImages'
@@ -18,7 +18,7 @@ const SECTION: React.CSSProperties = { font: '500 11px var(--font-mono)', letter
 
 /** The Changes side bar view: what the branch changed, file by file (each opens as a diff tab), the review, and its commits. */
 export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chrome: PanelChrome; activeDiff: string | null; activeConflict?: string | null; root: string }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const ch = useChanges()
   const { task, files } = ch
   const [menu, setMenu] = useState<{ x: number; y: number; file: FileDiff } | null>(null)

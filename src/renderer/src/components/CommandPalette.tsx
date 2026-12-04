@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, Suspense, lazy } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { pluginCommands, runPluginCommand } from '../lib/plugins'
 import { statusColor } from '../lib/status'
@@ -14,7 +14,9 @@ import { defaultScope, recentFiles, rememberFile, sameScope, scopeLabel, scopeRo
 import { Menu } from './ui'
 import { recentCommands, recentFirst, rememberCommand } from '../lib/commandHistory'
 import { matchSettings, onSettingsIndex, revealSetting, settingsIndex, type Reveal } from '../lib/settingsIndex'
-import { SettingsIndexer } from '../screens/Settings'
+
+// (Settings loads when it's first opened - or here, the first time the palette indexes its settings.)
+const SettingsIndexer = lazy(() => import('../screens/Settings').then((m) => ({ default: m.SettingsIndexer })))
 import type { MenuModel } from '@shared/types'
 
 /** The settings were read off their pages (once a session). */
@@ -393,7 +395,11 @@ export function CommandPalette({ menus, run }: { menus: MenuModel[]; run: (id: s
           </div>
         ) : null}
       </div>
-      {indexing ? <SettingsIndexer onDone={indexDone} /> : null}
+      {indexing ? (
+        <Suspense fallback={null}>
+          <SettingsIndexer onDone={indexDone} />
+        </Suspense>
+      ) : null}
       {scopeMenu && scope ? (
         <Menu
           anchor={scopeMenu}

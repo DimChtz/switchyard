@@ -27,4 +27,16 @@ describe('inbox', () => {
     expect(items.find((i) => i.kind === 'limit')?.detail).toBe('usage limit reached')
     expect(buildInbox({ tasks, comments, notices, team, conflicts }).map((i) => i.id)).toEqual(items.map((i) => i.id))
   })
+
+  it("warns about an agent whose context is nearly full - while it runs", () => {
+    const tasks = [task('T-1', { st: 'working' }), task('T-2', { st: 'paused' }), task('T-3', { st: 'waiting', askKind: 'permission', ask: 'ok?' })]
+    const contexts = [
+      { taskId: 'T-1', share: 0.9, used: 180_000, window: 200_000, session: 's1' },
+      { taskId: 'T-2', share: 0.95, used: 190_000, window: 200_000, session: 's2' }
+    ]
+    const items = buildInbox({ tasks, comments: [], notices: [], team: [], conflicts: { at: 0, mergeCheck: true, pairs: [] }, contexts })
+    expect(items.map((i) => `${i.kind}:${i.taskId}`)).toEqual(['approval:T-3', 'context:T-1'])
+    expect(items[1].title).toBe("Claude Code's context is 90% full")
+    expect(items[1].id).toBe('context:T-1:s1')
+  })
 })

@@ -1,7 +1,11 @@
+import { ForkTaskHost } from './components/ForkTaskModal'
+import { openWeb, setWebHost } from './lib/webTabs'
+import { useContextWatch } from './lib/agentInsight'
 import { useTaskSplit, workspacePanes } from './lib/taskSplit'
-import React, { useEffect } from 'react'
+import { PerfArea, PerfOverlay } from './lib/perf'
+import React, { useEffect, Suspense, lazy } from 'react'
 import { cardVisible, inBoardOrder, pinnedFirst } from './lib/boardFilter'
-import { AppStoreProvider, useAppStore } from './store/AppStore'
+import { AppStoreProvider, useAppStore, useGetState } from './store/AppStore'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
@@ -18,23 +22,12 @@ import { ArchiveModal } from './components/Archive'
 import { PluginInstallDialog } from './components/PluginInstall'
 import { ConfirmHost, TextContextMenu, TooltipHost } from './components/ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { Settings } from './screens/Settings'
 import { useCommands } from './lib/commands'
 import { bindings, shortcut } from './lib/shortcuts'
 import { eventChord, matchBinding } from '@shared/keybindings'
-import { Dashboard } from './screens/Dashboard'
-import { Board } from './screens/Board'
-import { Agents } from './screens/Agents'
-import { Worktrees } from './screens/Worktrees'
-import { Workspace } from './screens/Workspace'
-import { Notes } from './screens/Notes'
-import { Usage } from './screens/Usage'
-import { Team } from './screens/Team'
-import { Inbox } from './screens/Inbox'
-import { Summary } from './screens/Summary'
-import { RepoMap } from './screens/RepoMap'
-import { PullRequests } from './screens/PullRequests'
-import { Processes } from './screens/Processes'
+import { Dashboard as DashboardScreen } from './screens/Dashboard'
+import { Board as BoardScreen } from './screens/Board'
+import { Workspace as WorkspaceScreen } from './screens/Workspace'
 import { TaskSwitcher } from './components/TaskSwitcher'
 import { KeyboardHelp, toggleKeyboardHelp } from './components/KeyboardHelp'
 import { VoiceIndicator } from './components/VoiceInput'
@@ -72,9 +65,39 @@ function isTyping(): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || (el as HTMLElement).isContentEditable
 }
 
+// The screens, memoized: they re-render for what they read of the store, not with the shell around them.
+// The ones used now and then load the first time they're opened (Projects, the board and the workspace come with the app).
+const Dashboard = React.memo(DashboardScreen)
+const Board = React.memo(BoardScreen)
+const Agents = React.memo(lazy(() => import('./screens/Agents').then((m) => ({ default: m.Agents }))))
+const Worktrees = React.memo(lazy(() => import('./screens/Worktrees').then((m) => ({ default: m.Worktrees }))))
+const Workspace = React.memo(WorkspaceScreen)
+const Settings = React.memo(lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings }))))
+const Notes = React.memo(lazy(() => import('./screens/Notes').then((m) => ({ default: m.Notes }))))
+const Usage = React.memo(lazy(() => import('./screens/Usage').then((m) => ({ default: m.Usage }))))
+const Team = React.memo(lazy(() => import('./screens/Team').then((m) => ({ default: m.Team }))))
+const Inbox = React.memo(lazy(() => import('./screens/Inbox').then((m) => ({ default: m.Inbox }))))
+const Summary = React.memo(lazy(() => import('./screens/Summary').then((m) => ({ default: m.Summary }))))
+const RepoMap = React.memo(lazy(() => import('./screens/RepoMap').then((m) => ({ default: m.RepoMap }))))
+const PullRequests = React.memo(lazy(() => import('./screens/PullRequests').then((m) => ({ default: m.PullRequests }))))
+const Processes = React.memo(lazy(() => import('./screens/Processes').then((m) => ({ default: m.Processes }))))
+
 function Shell(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const taskSplit = useTaskSplit()
+  const getState = useGetState()
+
+  // Web links open in a browser tab of the task that's open (Ctrl+click in a terminal, artifacts, pull
+  // requests) - and so do the links a browser tab's page opens in a new window.
+  useEffect(() => {
+    setWebHost(() => {
+      const s = getState()
+      return s.view === 'workspace' ? s.taskId : null
+    })
+    return window.api.sys.onWebOpenTab((url) => openWeb(url))
+  }, [getState])
+  // Contexts filling up: read in the background for every agent that runs (the Inbox's warnings).
+  useContextWatch()
 
   // Agent spending past an alert or a project's budget (Settings → Agents → Spending).
   useSpendAlerts(state.prefs, (a) => {
@@ -272,9 +295,15 @@ function Shell(): React.JSX.Element {
         position: 'relative'
       }}
     >
-      <TitleBar menus={menus} run={run} />
+      <PerfArea id="TitleBar">
+        <TitleBar menus={menus} run={run} />
+      </PerfArea>
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {state.zen ? null : <Sidebar />}
+        {state.zen ? null : (
+          <PerfArea id="Sidebar">
+            <Sidebar />
+          </PerfArea>
+        )}
         {/* The main panel: a rounded box on the window's chrome (as VS Code's and Claude's). */}
         <div
           style={{
@@ -290,6 +319,8 @@ function Shell(): React.JSX.Element {
               : { borderRadius: 10, border: '1px solid var(--bd-2)', background: 'var(--bg-app)', overflow: 'hidden', boxShadow: '0 1px 3px color-mix(in srgb, var(--sh) 18%, transparent)' })
           }}
         >
+          <PerfArea id={`View: ${state.view}`}>
+          <Suspense fallback={null}>
           <ErrorBoundary what={VIEW_NAME[state.view] ?? 'this view'} resetKey={`${state.view}:${state.taskId ?? ''}:${state.projectId ?? ''}`}>
           {state.view === 'dashboard' ? <Dashboard /> : null}
           {state.view === 'board' ? <Board /> : null}
@@ -306,9 +337,18 @@ function Shell(): React.JSX.Element {
           {state.view === 'prs' ? <PullRequests /> : null}
           {state.view === 'processes' ? <Processes /> : null}
           </ErrorBoundary>
+          </Suspense>
+          </PerfArea>
         </div>
       </div>
-      {state.zen ? <ZenExit onExit={() => dispatch({ type: 'SET_ZEN', on: false })} /> : <StatusBar />}
+      {state.zen ? (
+        <ZenExit onExit={() => dispatch({ type: 'SET_ZEN', on: false })} />
+      ) : (
+        <PerfArea id="StatusBar">
+          <StatusBar />
+        </PerfArea>
+      )}
+      <PerfOverlay />
       <CommandPalette menus={menus} run={run} />
       <TaskSwitcher />
       <KeyboardHelp />
@@ -322,6 +362,7 @@ function Shell(): React.JSX.Element {
       <ArchiveModal />
       <PluginInstallDialog />
       <ConfirmHost />
+      <ForkTaskHost />
       <TextContextMenu />
       <Toast />
       <ImageViewer />

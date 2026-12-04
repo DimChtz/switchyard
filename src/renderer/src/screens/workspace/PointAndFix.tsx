@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { useDispatch } from '../../store/AppStore'
 import { agentShort } from '../../lib/derive'
 import { errText } from '../../lib/errors'
 import { keyLabel } from '../../lib/keys'
@@ -53,7 +53,7 @@ async function captureShot(wv: Electron.WebviewTag, el: PickedElement): Promise<
 
 /** Picking in the Preview's page: start, cancel, and what was picked. */
 export function usePointAndFix(webview: React.MutableRefObject<Electron.WebviewTag | null>, root: string | null): PointState {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const pickingRef = useRef(false)
@@ -124,7 +124,7 @@ export function usePointAndFix(webview: React.MutableRefObject<Electron.WebviewT
 
 /** The card over the page once something is picked: what it is, where it's written, and what should change. */
 export function PointAndFix({ task, root, point }: { task: Task; root: string | null; point: PointState }): React.JSX.Element | null {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [ask, setAsk] = useState('')
   const [sending, setSending] = useState(false)
   const picked = point.picked

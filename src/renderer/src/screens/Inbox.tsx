@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { imageInput, withImagesNote } from '../lib/textImages'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useGetState } from '../store/AppStore'
+import { compactNow, handOff } from '../lib/agentSessions'
 import { useHover } from '../lib/useHover'
 import { agentShort } from '../lib/derive'
 import { clock, timeAgo, wakeAt } from '../lib/status'
@@ -21,6 +22,7 @@ const KIND: Record<InboxKind, { label: string; color: string }> = {
   question: { label: 'Question', color: 'var(--c-amber)' },
   failed: { label: 'Failed', color: 'var(--c-red)' },
   limit: { label: 'Usage limit', color: 'var(--c-blue)' },
+  context: { label: 'Context', color: 'var(--c-amber)' },
   conflict: { label: 'Conflict', color: 'var(--c-red)' },
   tests: { label: 'Tests', color: 'var(--c-red)' },
   criteria: { label: 'Acceptance', color: 'var(--c-red)' },
@@ -43,6 +45,7 @@ interface Action {
  */
 export function Inbox(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
+  const getState = useGetState()
   const all = useInboxItems()
   // Skipped for now: back when it changes (its id does).
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
@@ -110,6 +113,13 @@ export function Inbox(): React.JSX.Element {
         return [
           { key: 'w', label: 'Wake now', primary: true, run: () => task && dispatch({ type: 'WAKE_TASK', taskId: task.id }) },
           { key: 'x', label: 'Don’t wake it', run: () => task && dispatch({ type: 'CANCEL_SLEEP', taskId: task.id }) },
+          openAction,
+          skipAction
+        ]
+      case 'context':
+        return [
+          { key: 'h', label: 'Fresh session from a handoff', primary: true, run: () => task && (handOff(task.id, getState, dispatch), skip()) },
+          { key: 'c', label: 'Compact now', run: () => task && (compactNow(task, dispatch), skip()) },
           openAction,
           skipAction
         ]

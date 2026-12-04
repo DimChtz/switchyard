@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../../../store/AppStore'
 import { allDirPaths, applyPatch } from '../../../lib/fileTree'
 import { prepareForSave } from '../../../lib/editorPrefs'
 import { rememberFile } from '../../../lib/quickOpen'
@@ -102,7 +102,9 @@ export function useFiles(): FilesApi {
 
 /** The workspace's files: one task folder, its listing, and its open documents. */
 export function FilesProvider({ task, root: rootPath, baseBranch, bases, children }: { task: Task; root: string; baseBranch: string; bases?: Record<string, string>; children: React.ReactNode }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
   const prefs = prefsFor(state, task.projectId)
   const [entries, setEntries] = useState<FileEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)

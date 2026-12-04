@@ -1,5 +1,7 @@
+import { every } from '../lib/ticker'
+import { useRenderCount } from '../lib/perf'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useDispatch, shallowEqual, useAppSelector, useGetState } from '../store/AppStore'
 import { clock, statusColor, statusLabel, timeAgo, wakeAt } from '../lib/status'
 import { checksMessage, prSummary, reviewMessage } from '@shared/pr'
 import { agentShort } from '../lib/derive'
@@ -22,16 +24,27 @@ import { columnName } from '../lib/boardPrefs'
 import { useHeadBranch } from '../lib/headBranch'
 import { closeSplit, openToSide, setSplitRatio, setTaskSplit, TASK_DRAG_TYPE, useTaskSplit, workspacePanes } from '../lib/taskSplit'
 import { dragWith } from './workspace/layout/EditorArea'
+import { ContextRing } from './workspace/terminal/AgentInsightView'
 import { showInWorkspace, wsOpen } from '../lib/wsStore'
+import { openWeb } from '../lib/webTabs'
 
 /**
  * The open task's workspace - or two tasks side by side (alt-click a task, or "Open to the side"), each
  * with its own header and layout, the divider between them dragged to resize. A click in one focuses it.
  */
 export function Workspace(): React.JSX.Element | null {
-  const { state, dispatch } = useAppStore()
+  useRenderCount('ws · Workspace')
+  // (Only its tasks: another task's activity doesn't re-render the workspace.)
+  const dispatch = useDispatch()
+  const getState = useGetState()
   const stored = useTaskSplit()
-  const { ids, split } = workspacePanes(stored, state.taskId, state.tasks)
+  const taskId = useAppSelector((s) => s.taskId)
+  const { ids, split } = useAppSelector(
+    (s) => workspacePanes(stored, s.taskId, s.tasks),
+    (a, b) => shallowEqual(a.ids, b.ids) && a.split?.ratio === b.split?.ratio && a.split?.last === b.split?.last
+  )
+  const paneTasks = useAppSelector((s) => ids.map((id) => s.tasks.find((t) => t.id === id)), shallowEqual)
+  const projects = useAppSelector((s) => s.projects)
   const row = useRef<HTMLDivElement>(null)
   // A task dragged from the sidebar: the half it would open in.
   const [dropSide, setDropSide] = useState<0 | 1 | null>(null)
@@ -49,10 +62,9 @@ export function Workspace(): React.JSX.Element | null {
     if (split) setTaskSplit(() => split)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [split?.ids[0], split?.ids[1], split?.last])
-  const panes = ids
-    .map((id) => state.tasks.find((t) => t.id === id))
+  const panes = paneTasks
     .filter((t): t is Task => !!t)
-    .map((task) => ({ task, project: state.projects.find((p) => p.id === task.projectId) }))
+    .map((task) => ({ task, project: projects.find((p) => p.id === task.projectId) }))
     .filter((p): p is { task: Task; project: Project } => !!p.project)
   if (!panes.length) return null
   const two = panes.length === 2 && !!split
@@ -66,7 +78,7 @@ export function Workspace(): React.JSX.Element | null {
   const children: React.ReactNode[] = []
   panes.forEach(({ task, project }, i) => {
     if (i === 1) children.push(<PaneDivider key="divider" onDown={onResize} onReset={() => setSplitRatio(0.5)} />)
-    const focused = task.id === state.taskId
+    const focused = task.id === taskId
     children.push(
       <div
         key={task.id}
@@ -134,8 +146,8 @@ export function Workspace(): React.JSX.Element | null {
         e.stopPropagation()
         const side = dropSide ?? 1
         setDropSide(null)
-        if (!ids.includes(id)) openToSide(state, id, dispatch, side)
-        else if (id !== state.taskId) dispatch({ type: 'OPEN_TASK', taskId: id })
+        if (!ids.includes(id)) openToSide(getState(), id, dispatch, side)
+        else if (id !== taskId) dispatch({ type: 'OPEN_TASK', taskId: id })
       }}
       style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}
     >
@@ -183,7 +195,11 @@ interface PaneInfo {
 }
 
 function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; pane?: PaneInfo }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  useRenderCount('ws · WorkspaceBody')
+  // (The slice it shows - other tasks' activity doesn't re-render it; the task list is read when needed.)
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  const state = useAppSelector((s) => ({ projects: s.projects, prefs: s.prefs, zen: s.zen, start: s.start, palette: s.palette, filePreview: s.filePreview, taskId: s.taskId }), shallowEqual)
   const [busy, setBusy] = useState<string | null>(null)
   const [remote, setRemote] = useState<RemoteInfo | null>(null)
   const [unpushed, setUnpushed] = useState(0)
@@ -210,8 +226,8 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
     if (task.pr || !task.worktreePath || !task.branch || task.col === 'done') return
     const look = (): void => void discoverPr(task, dispatch)
     look()
-    const t = setInterval(look, 60_000)
-    return () => clearInterval(t)
+    const t = every(60_000, look)
+    return () => t()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.id, !!task.pr, task.worktreePath, task.branch, task.col])
 
@@ -230,10 +246,10 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
       if (pr && pr.state !== task.pr!.state) dispatch({ type: 'SET_TASK_PR', taskId: task.id, pr: { url: pr.url, number: pr.number, state: pr.state } })
     }
     check()
-    const t = setInterval(check, 60_000)
+    const t = every(60_000, check)
     return () => {
       cancelled = true
-      clearInterval(t)
+      t()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.pr?.url, task.pr?.state, task.worktreePath, task.branch, task.lastActivityAt, busy, base])
@@ -255,10 +271,10 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
       }
     }
     check()
-    const t = setInterval(check, 60_000)
+    const t = every(60_000, check)
     return () => {
       cancelled = true
-      clearInterval(t)
+      t()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoPrKey, task.lastActivityAt])
@@ -325,6 +341,8 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
   }, [task, project, dispatch, hasWorktree, run, state])
 
   const paneFocused = pane?.focused
+  // Beside another task: a compact header (it's half as wide).
+  const compact = !!pane
   // ⇧⌘R Move to Review, ⇧⌘M Merge & finish - as the button hints say.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -371,7 +389,7 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
 
   // The header's breadcrumbs: a project (or a column of it) - its board with this task picked out, or a jump to another task there.
   const crumbItems = (p: Project, col: Task['col'] | null): MenuItem[] => {
-    const others = state.tasks
+    const others = getState().tasks
       .filter((t) => t.projectId === p.id && !t.archivedAt && !t.scratch && t.id !== task.id && (col ? t.col === col : t.col === 'progress' || t.col === 'review'))
       .sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
       .slice(0, 15)
@@ -416,14 +434,18 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '0 1 auto', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          {repoProjects.map((p, i) => (
+          {/* Beside another task: just its key before the title (the project and column are a click on the key away). */}
+          {compact ? (
+            <Crumb label={task.scratch ? project.name : task.key} title={`${project.name} · ${columnName(prefsFor(state, project.id), task.col)} - its board, or another task there`} items={() => crumbItems(project, null)} />
+          ) : null}
+          {compact ? null : repoProjects.map((p, i) => (
             <React.Fragment key={p.id}>
               {i ? <span style={{ fontSize: 13, color: 'var(--t4)', flex: 'none' }}>+</span> : null}
               <Crumb label={p.name} title={`${p.name} - its board, or another of its tasks`} items={() => crumbItems(p, null)} />
             </React.Fragment>
           ))}
-          <span style={{ color: 'var(--bd-5)', flex: 'none' }}>/</span>
-          {task.scratch ? null : (
+          {compact ? null : <span style={{ color: 'var(--bd-5)', flex: 'none' }}>/</span>}
+          {task.scratch || compact ? null : (
             <>
               <Crumb
                 label={columnName(prefsFor(state, project.id), task.col)}
@@ -468,7 +490,7 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
                 </span>
               ))
             : null}
-          {attachable.length ? (
+          {attachable.length && !compact ? (
             <DashedChip
               title="Attach another repo to this task"
               onClick={(e) => {
@@ -490,31 +512,32 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
           </IconButton>
         </div>
         <div style={{ flex: 1, minWidth: 8 }} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, font: '11.5px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', minWidth: 0, flex: '0 100 auto', overflow: 'hidden' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, font: '11.5px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', minWidth: 0, flex: compact ? 'none' : '0 100 auto', overflow: 'hidden' }}>
           {/* (The branch is on the status bar's left, as VS Code's.) */}
           {!task.branch && task.inPlace ? (
             <span title={`In ${task.worktreePath ?? project.repoPath} - on whatever is checked out there; no branch or worktree of its own`} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               ⌂ project folder{headBranch ? ` · ${headBranch}` : ''}
             </span>
           ) : null}
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: task.agentKind ? statusColor(task.st) : 'var(--t3)', flex: 'none' }}>
+          <span title={task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'} style={{ display: 'flex', alignItems: 'center', gap: 6, color: task.agentKind ? statusColor(task.st) : 'var(--t3)', flex: 'none' }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: task.agentKind ? statusColor(task.st) : 'var(--t4)' }} />
-            {task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'}
+            {compact ? null : task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'}
           </span>
+          <ContextRing task={task} />
         </span>
         {task.st === 'working' ? (
-          <Button onClick={() => dispatch({ type: 'PAUSE_TASK', taskId: task.id })}>Pause agent</Button>
+          <Button onClick={() => dispatch({ type: 'PAUSE_TASK', taskId: task.id })}>{compact ? 'Pause' : 'Pause agent'}</Button>
         ) : task.st === 'paused' ? (
-          <Button onClick={() => dispatch({ type: 'RESUME_TASK', taskId: task.id })}>Resume agent</Button>
+          <Button onClick={() => dispatch({ type: 'RESUME_TASK', taskId: task.id })}>{compact ? 'Resume' : 'Resume agent'}</Button>
         ) : null}
         {task.pr ? (
           <>
-            <Button onClick={() => window.api.sys.openExternal(task.pr!.url)} title={task.pr.url}>
+            <Button onClick={() => openWeb(task.pr!.url, task.id)} title={`${task.pr.url} - opens in a tab here`}>
               PR {task.pr.number ? `#${task.pr.number}` : ''}
               <span style={{ font: '11px var(--font-mono)', color: prColor(task.pr.state) }}>{(task.pr.state ?? 'open').toLowerCase()} ↗</span>
             </Button>
             {Object.entries(task.repoPrs ?? {}).map(([repoId, pr]) => (
-              <Button key={repoId} onClick={() => window.api.sys.openExternal(pr.url)} title={pr.url}>
+              <Button key={repoId} onClick={() => openWeb(pr.url, task.id)} title={`${pr.url} - opens in a tab here`}>
                 {state.projects.find((p) => p.id === repoId)?.name ?? repoId} {pr.number ? `#${pr.number}` : ''}
                 <span style={{ font: '11px var(--font-mono)', color: prColor(pr.state) }}>{(pr.state ?? 'open').toLowerCase()} ↗</span>
               </Button>
@@ -663,7 +686,7 @@ function RenameInput({ value, onChange, onDone }: { value: string; onChange: (v:
  * limit. Nothing to say: no strip.
  */
 function TaskAlerts({ task }: { task: Task }): React.JSX.Element | null {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const conflicts = conflictsOf(useConflicts(), task.id)
   const lines: React.ReactNode[] = []
   const [gone, recheckGone] = useWorktreeGone(task)
@@ -739,7 +762,7 @@ const reviewSent = new Map<string, number>()
  * checks or review comments go to the agent with one click.
  */
 function PrLine({ task }: { task: Task }): React.JSX.Element | null {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [loading, setLoading] = useState(false)
   const d = task.prDetails
   const refresh = useCallback((): void => {
@@ -776,7 +799,7 @@ function PrLine({ task }: { task: Task }): React.JSX.Element | null {
           send {fresh} comment{fresh === 1 ? '' : 's'} to {agent}
         </AlertAction>
       ) : null}
-      <AlertAction onClick={() => window.api.sys.openExternal(`${d.url}/checks`)}>checks ↗</AlertAction>
+      <AlertAction onClick={() => openWeb(`${d.url}/checks`, task.id)}>checks ↗</AlertAction>
       <AlertAction onClick={() => !loading && refresh()}>{loading ? 'checking…' : 'refresh'}</AlertAction>
     </AlertLine>
   )
@@ -799,10 +822,10 @@ function useParentAhead(task: Task): [number, () => void] {
         .catch(() => live && setN(0))
     }
     check()
-    const t = setInterval(check, 30_000)
+    const t = every(30_000, check)
     return () => {
       live = false
-      clearInterval(t)
+      t()
     }
   }, [task.worktreePath, task.lastActivityAt, parent?.branch, parent?.lastActivityAt, project, round])
   return [n, () => setRound((r) => r + 1)]

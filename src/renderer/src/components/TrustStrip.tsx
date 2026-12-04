@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useAppStore } from '../store/AppStore'
+import { useDispatch } from '../store/AppStore'
 import { AlertAction, AlertLine } from './AlertLine'
 import { errText } from '../lib/errors'
 import type { Project } from '@shared/types'
@@ -35,7 +35,7 @@ export function trustLines(values: Record<string, unknown>): string[] {
  * may do: held back until you trust them, here.
  */
 export function TrustStrip({ project }: { project: Project }): React.JSX.Element | null {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [open, setOpen] = useState(false)
   const u = project.untrusted
   if (!u) return null

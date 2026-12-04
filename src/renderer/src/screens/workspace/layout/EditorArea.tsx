@@ -1,5 +1,6 @@
+import { useRenderCount } from '../../../lib/perf'
 import React, { useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { useDispatch } from '../../../store/AppStore'
 import { useHover } from '../../../lib/useHover'
 import { Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import { FILE_DRAG_TYPE } from '../../../lib/dropPaths'
@@ -76,7 +77,8 @@ const isTerminal = (id: TabId | null): boolean => !!id && (id === 'agent' || id.
  * group keeps it as it was (a terminal isn't restarted).
  */
 export function EditorArea(p: EditorAreaProps): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  useRenderCount('ws · EditorArea')
+  const dispatch = useDispatch()
   const ref = useRef<HTMLDivElement>(null)
   const drag = useDrag()
   const [hoverZone, setHoverZone] = useState<{ g: string; z: Zone | 'bar'; before: TabId | null; paths: boolean } | null>(null)

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../store/AppStore'
+import { useDispatch } from '../store/AppStore'
 import { Button, FooterNote, Modal, Toggle } from './ui'
 import { closeInstall, usePendingInstall } from '../lib/plugins'
 import { errText } from '../lib/errors'
@@ -14,7 +14,7 @@ const kb = (n: number): string => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n
  */
 export function PluginInstallDialog(): React.JSX.Element | null {
   const p = usePendingInstall()
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [turnOn, setTurnOn] = useState(true)
   const [busy, setBusy] = useState(false)
   const enter = useRef<() => void>(() => {})

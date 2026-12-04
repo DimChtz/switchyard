@@ -1,11 +1,14 @@
+import { every } from '../../../lib/ticker'
 import React, { useEffect, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../../store/AppStore'
+import { openToSide } from '../../../lib/taskSplit'
 import { statusColor, statusLabel, timeAgo } from '../../../lib/status'
 import { agentShort } from '../../../lib/derive'
 import { useRealDiffStats } from '../../../lib/realGit'
 import { COLUMN_LABEL } from '@shared/constants'
 import { TaskDescription } from '../TaskDescription'
 import { AcceptanceCriteria } from '../Criteria'
+import { AgentInsightSections } from './AgentInsightView'
 import { previewPortOf } from '../WorkspacePreview'
 import { TipRows, TipTitle, Tooltip } from '../../../components/ui'
 import type { Project, Task, WorktreeStatus } from '@shared/types'
@@ -38,8 +41,12 @@ function count(n: number): string {
 
 /** The Task side bar view: what the task is, where it runs, how it's going. */
 export function TaskView({ task, project, chrome }: { task: Task; project: Project; chrome: PanelChrome }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
-  const parent = parentOf(task, state.tasks)
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
+  const parent = useAppSelector((s) => parentOf(task, s.tasks))
+  const forkedFrom = useAppSelector((s) => (task.forkedFrom ? s.tasks.find((t) => t.id === task.forkedFrom) : undefined))
   // (All the projects: a task in several repositories counts them all - the same entry the sidebar and board read.)
   const realStats = useRealDiffStats([task], state.projects)[task.id]
   const shells = useShells(task.id)
@@ -70,16 +77,16 @@ export function TaskView({ task, project, chrome }: { task: Task; project: Proje
       window.api.pty.info(`preview-${task.id}`).then((i) => setDevPort(i?.running ? previewPortOf(task.id) : null))
     }
     check()
-    const t = setInterval(check, 5000)
-    return () => clearInterval(t)
+    const t = every(5000, check)
+    return () => t()
   }, [task.id])
 
   // Agent time ticks while it works.
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     if (task.st !== 'working') return
-    const t = setInterval(() => setNow(Date.now()), 5000)
-    return () => clearInterval(t)
+    const t = every(5000, () => setNow(Date.now()))
+    return () => t()
   }, [task.st])
   const workMs = (task.workMs ?? 0) + (task.st === 'working' && task.workingSince ? Math.max(0, now - task.workingSince) : 0)
 
@@ -121,11 +128,21 @@ export function TaskView({ task, project, chrome }: { task: Task; project: Proje
                 </span>
               </span>
             ) : null}
+            {forkedFrom ? (
+              <span title={`Forked from ${forkedFrom.key} · ${forkedFrom.title}`}>
+                {' '}
+                · ⑂ from{' '}
+                <span onClick={() => openToSide(getState(), forkedFrom.id, dispatch) || dispatch({ type: 'OPEN_TASK', taskId: forkedFrom.id })} style={{ color: 'var(--c-blue)', cursor: 'pointer' }}>
+                  {forkedFrom.key}
+                </span>
+              </span>
+            ) : null}
           </div>
           <div style={{ font: '600 19px/1.25 var(--font-ui)', letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{task.title}</div>
           <TaskDescription key={task.id} task={task} />
         </div>
         <AcceptanceCriteria key={`ac-${task.id}`} task={task} />
+        <AgentInsightSections task={task} />
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ ...SECTION, marginBottom: 12 }}>Environment</div>
           {env.map((e, i, arr) => (
@@ -239,7 +256,8 @@ function TestsValue({ task, testCmd, onRun }: { task: Task; testCmd?: string; on
 
 /** The agent's Claude Code session, from its transcript: tokens and what they cost. */
 function SessionStats({ task }: { task: Task }): React.JSX.Element | null {
-  const { state } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
   const usage = useUsage()
   const summary = useTranscript(task)
   if (!summary) return null

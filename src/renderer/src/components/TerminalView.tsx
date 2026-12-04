@@ -1,3 +1,4 @@
+import { openWeb } from '../lib/webTabs'
 import React, { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -174,10 +175,13 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
       term.loadAddon(search)
       term.loadAddon(new Unicode11Addon())
       term.unicode.activeVersion = '11'
-      // Web addresses open in the browser with Ctrl/⌘+click (a plain click selects, as in VS Code).
+      // Web addresses open with Ctrl/⌘+click (a plain click selects, as in VS Code): in a browser tab of the
+      // open task's workspace - with Shift too, in your browser.
       term.loadAddon(
         new WebLinksAddon((e, uri) => {
-          if ((e.ctrlKey || e.metaKey) && /^https?:\/\//i.test(uri)) window.api.sys.openExternal(uri)
+          if (!(e.ctrlKey || e.metaKey) || !/^https?:\/\//i.test(uri)) return
+          if (e.shiftKey) window.api.sys.openExternal(uri)
+          else openWeb(uri)
         })
       )
       // A file of the task in the output ("src/app.ts:42:7") opens there with Ctrl/⌘+click.

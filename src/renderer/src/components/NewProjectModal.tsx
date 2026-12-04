@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useDispatch } from '../store/AppStore'
 import { LANGUAGES, prefixFor } from '@shared/constants'
 import type { BrowseEntry, BrowsePlace, Project, RepoScan } from '@shared/types'
 import { errText } from '../lib/errors'
@@ -340,7 +340,7 @@ function BrowsePhase({
   onChoose: (p: string) => void
   onCancel: () => void
 }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [places, setPlaces] = useState<BrowsePlace[]>([])
   const [dir, setDir] = useState<string | null>(null)
   const [entries, setEntries] = useState<BrowseEntry[] | null>(null)

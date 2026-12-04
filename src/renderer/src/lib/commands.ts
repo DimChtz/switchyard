@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { openBlankWeb } from './webTabs'
+import { handOff } from './agentSessions'
+import { askFork } from '../components/ForkTaskModal'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toggleNoticeCenter } from './notices'
 import { recentTasks, stepSwitcher } from './taskSwitcher'
+import { closeSplit, getTaskSplit, openToSide, useTaskSplit, workspacePanes } from './taskSplit'
 import { toggleKeyboardHelp } from '../components/KeyboardHelp'
 import { toggleVoice } from './voice/voice'
 import { voiceOptions } from '../components/VoiceInput'
 import { focusBoardSearch } from './boardFilter'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useGetState } from '../store/AppStore'
 import { blockedTasks } from './derive'
 import { createNote, starterBody } from './notes'
 import type { EditorOption, MenuEntry, MenuModel, MenuRole } from '@shared/types'
@@ -38,6 +42,7 @@ const role = (r: MenuRole, label: string, key?: string): MenuEntry => ({ id: r, 
  */
 export function useCommands(): { menus: MenuModel[]; run: (id: string) => void } {
   const { state, dispatch } = useAppStore()
+  const getState = useGetState()
   const [editors, setEditors] = useState<EditorOption[]>([])
 
   useEffect(() => {
@@ -53,11 +58,18 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
   const editor = editors.find((e) => e.bin === prefsFor(state, task?.projectId ?? project?.id).editor) ?? editors[0]
   // (Their commands are in the Plugins menu.)
   const plugins = usePlugins()
+  // Two tasks side by side (View menu, palette and keys).
+  const taskSplit = useTaskSplit()
+  const twoTasks = state.view === 'workspace' && !!workspacePanes(taskSplit, state.taskId, state.tasks).split
   const canBack = canGo(state, -1)
   const canForward = canGo(state, 1)
 
   // Keys come from the bindings in effect (keybindings.json over the defaults).
   const k = menuShortcut
+  // (What the menus show of the tasks - their activity doesn't rebuild the menus.)
+  const hasWorktree = !!worktree
+  const branch = worktree?.branch
+  const hasTask = !!task
   const menus = useMemo<MenuModel[]>(
     () => [
       {
@@ -77,10 +89,10 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts', key: k('keyboard-shortcuts') },
           { id: 'open-keybindings-json', label: 'Open keybindings.json', key: k('open-keybindings-json') },
           SEP,
-          { id: 'open-editor', label: editor ? `Open in ${editor.label}` : 'Open in editor', key: k('open-editor'), enabled: !!editor && (!!worktree || !!project) },
-          { id: 'reveal-worktree', label: `Reveal worktree in ${REVEAL_IN}`, key: k('reveal-worktree'), enabled: !!worktree },
+          { id: 'open-editor', label: editor ? `Open in ${editor.label}` : 'Open in editor', key: k('open-editor'), enabled: !!editor && (hasWorktree || !!project) },
+          { id: 'reveal-worktree', label: `Reveal worktree in ${REVEAL_IN}`, key: k('reveal-worktree'), enabled: hasWorktree },
           SEP,
-          { id: 'close-workspace', label: 'Close workspace', key: k('close-workspace'), enabled: !!task },
+          { id: 'close-workspace', label: 'Close workspace', key: k('close-workspace'), enabled: hasTask },
           ...(isMac ? [] : [SEP, role('quit', 'Exit')])
         ]
       },
@@ -101,7 +113,7 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           { id: 'voice-input', label: 'Voice input', key: k('voice-input') },
           SEP,
           { id: 'edit-desc', label: 'Edit task description', key: k('edit-desc'), enabled: canDesc },
-          { id: 'copy-branch', label: 'Copy branch name', key: k('copy-branch'), enabled: !!worktree?.branch }
+          { id: 'copy-branch', label: 'Copy branch name', key: k('copy-branch'), enabled: !!branch }
         ]
       },
       {
@@ -126,6 +138,10 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           { id: 'next-blocked', label: 'Next blocked agent', key: k('next-blocked') },
           { id: 'toggle-zen', label: state.zen ? 'Leave Zen mode' : 'Zen mode', key: k('toggle-zen') },
           { id: 'toggle-sidebar', label: 'Toggle sidebar', key: k('toggle-sidebar') },
+          SEP,
+          { id: 'task-to-side', label: 'Open the previous task to the side', key: k('task-to-side'), enabled: state.view === 'workspace' },
+          { id: 'task-focus-other', label: 'Focus the other task', key: k('task-focus-other'), enabled: twoTasks },
+          { id: 'task-close-side', label: 'Close this side', key: k('task-close-side'), enabled: twoTasks },
           SEP,
           role('zoomIn', 'Zoom in', '⌘='),
           role('zoomOut', 'Zoom out', '⌘-'),
@@ -156,8 +172,9 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
         ]
       }
     ],
+    // (state.keybindings and plugins: k() and the Plugins menu read them outside React - rebuilt when they change.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [project, state.projects.length, editor, worktree, task, canDesc, state.keybindings, canBack, canForward, state.zen, plugins]
+    [project, state.projects.length, editor, hasWorktree, branch, hasTask, k, canDesc, state.keybindings, canBack, canForward, state.zen, plugins, state.view, twoTasks]
   )
 
   // Keep the macOS menu bar (and native shortcuts) in step.
@@ -165,8 +182,10 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
     window.api.menu.set(menus)
   }, [menus])
 
-  const run = useCallback(
-    (id: string): void => {
+  // run is the same function throughout (it reads the latest state through a ref), so what's given it
+  // doesn't re-render when the state changes.
+  const runNow = (id: string): void => {
+    ;((id: string): void => {
       const entry = menus.flatMap((m) => m.items).find((i) => i.type !== 'separator' && i.id === id)
       if (entry && entry.type !== 'separator') {
         if (entry.enabled === false) return
@@ -332,8 +351,34 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
         case 'ws-split-down':
           if (state.view === 'workspace' && task) splitFocused(task, id === 'ws-split-right' ? 'right' : 'bottom')
           return
+        case 'task-to-side': {
+          // The task you were on before this one (as Ctrl+Tab would go to), beside it.
+          if (state.view !== 'workspace' || !state.taskId) return
+          const other = recentTasks((tid) => state.tasks.some((t) => t.id === tid && !t.archivedAt && !!t.worktreePath)).find((tid) => tid !== state.taskId)
+          if (!other) return dispatch({ type: 'TOAST', text: 'No other task to open beside this one yet - open one first (or alt-click it in the sidebar).' })
+          openToSide(state, other, dispatch)
+          return
+        }
+        case 'task-focus-other':
+        case 'task-close-side': {
+          const { split } = workspacePanes(getTaskSplit(), state.taskId, state.tasks)
+          if (state.view !== 'workspace' || !split || !state.taskId) return
+          const other = split.ids[0] === state.taskId ? split.ids[1] : split.ids[0]
+          if (id === 'task-close-side') closeSplit()
+          dispatch({ type: 'OPEN_TASK', taskId: other })
+          return
+        }
         case 'ws-new-terminal':
           if (state.view === 'workspace' && task) addShell(task.id, { taskRoot: taskRoot(task) ?? undefined })
+          return
+        case 'ws-browser':
+          if (state.view === 'workspace' && task) openBlankWeb(task.id)
+          return
+        case 'task-fork':
+          if (state.view === 'workspace' && task && !task.scratch) askFork(task.id)
+          return
+        case 'task-handoff':
+          if (state.view === 'workspace' && task?.agentKind) handOff(task.id, getState, dispatch)
           return
         case 'notes-new':
         case 'notes-search':
@@ -374,9 +419,18 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           return dispatch({ type: 'OPEN_TASK', taskId: blocked[(idx + 1) % blocked.length].id })
         }
       }
-    },
-    [menus, state, dispatch, project, worktree, task, focused]
-  )
+    })(id)
+  }
+  const runRef = useRef(runNow)
+  runRef.current = runNow
+  const run = useCallback((id: string): void => runRef.current(id), [])
+  runner = run
 
   return { menus, run }
+}
+
+let runner: ((id: string) => void) | null = null
+/** Runs a menu command by its id (as the menus and shortcuts do) - from anywhere, once the app is up. */
+export function runCommand(id: string): void {
+  runner?.(id)
 }

@@ -2,6 +2,7 @@ import { mainWindow, setMainWindow } from './services/windows'
 import { closeCaptureWith, registerCapture } from './services/capture'
 import { app, dialog, screen, session, shell, BrowserWindow, type WebContents } from 'electron'
 import { join } from 'path'
+import { IPC } from '@shared/ipc'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { registerIpcHandlers } from './ipc'
 import { init as initPlugins, openedWith } from './services/plugins'
@@ -187,7 +188,18 @@ function openOutside(url: string): void {
  * session of its own - whatever it loads can't reach Switchyard.
  */
 function guardContents(contents: WebContents): void {
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, disposition }) => {
+    // A browser tab's page: a sign-in popup (window.open with a size) stays a small window of its own -
+    // on that page's session, nothing of Switchyard's; a link opening elsewhere becomes another tab.
+    if (contents.getType() === 'webview' && contents.session === session.fromPartition(WEB_PARTITION) && /^https?:/i.test(url)) {
+      if (disposition === 'new-window')
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: { width: 520, height: 680, autoHideMenuBar: true, webPreferences: { partition: WEB_PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false } }
+        }
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.webOpenTab, url)
+      return { action: 'deny' }
+    }
     openOutside(url)
     return { action: 'deny' }
   })
@@ -198,17 +210,23 @@ function guardContents(contents: WebContents): void {
     prefs.contextIsolation = true
     prefs.sandbox = true
     prefs.webSecurity = true
-    params.partition = PREVIEW_PARTITION
+    // The dev server's preview, or a browser tab (its own session: sign-ins there stay there).
+    params.partition = params.partition === WEB_PARTITION ? WEB_PARTITION : PREVIEW_PARTITION
     if (!/^(https?:|about:blank)/i.test(params.src || 'about:blank')) e.preventDefault()
   })
 }
 
 const PREVIEW_PARTITION = 'persist:preview'
+const WEB_PARTITION = 'persist:web'
 
 /** Pages ask for camera, location…: the preview gets only what a dev site reasonably needs; Switchyard's page needs none of it. */
 function limitPermissions(): void {
   const previewOk = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock'])
   session.fromPartition(PREVIEW_PARTITION).setPermissionRequestHandler((_wc, permission, done) => done(previewOk.has(permission)))
+  const web = session.fromPartition(WEB_PARTITION)
+  web.setPermissionRequestHandler((_wc, permission, done) => done(previewOk.has(permission)))
+  // As a plain Chrome: some sites (Google's sign-in) turn away what says it's an Electron app.
+  web.setUserAgent(web.getUserAgent().replace(/\s(Electron|switchyard)\/\S+/gi, ''))
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done, details) => {
     // The microphone for voice input - audio only, never the camera.
     if (permission === 'media') {

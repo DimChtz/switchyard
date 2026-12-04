@@ -1,5 +1,5 @@
 import React from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { useDispatch, useGetState } from '../../../store/AppStore'
 import { BarIcon } from '../../../components/TitleBar'
 import { splitGroup, toggleSide } from '../../../lib/wsLayout'
 import { addShell, getLayout, resetLayout, setBars, setLayout, useBars } from '../../../lib/wsStore'
@@ -8,8 +8,11 @@ import { shortcut } from '../../../lib/shortcuts'
 import type { Task } from '@shared/types'
 
 /** The workspace's layout buttons, in the title bar (as VS Code's): the left side bar, split right, the right side bar, back to the first layout. */
-export function LayoutButtons({ task }: { task: Task }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+export function LayoutButtons({ taskId }: { taskId: string }): React.JSX.Element {
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  // (The task when clicked - the buttons don't re-render with it.)
+  const task = (): Task | undefined => getState().tasks.find((t) => t.id === taskId)
   const bars = useBars()
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 1, paddingRight: 6, marginRight: 5, borderRight: '1px solid var(--bd-2)', flex: 'none' }}>
@@ -18,7 +21,10 @@ export function LayoutButtons({ task }: { task: Task }): React.JSX.Element {
         <path d="M5 2v10" />
         <rect x="2" y="2.5" width="2.6" height="9" fill="currentColor" stroke="none" opacity={bars.open.L ? 1 : 0} />
       </HeadIcon>
-      <HeadIcon title={`Split editor right${shortcut('ws-split-right') ? ` (${shortcut('ws-split-right')})` : ''}`} onClick={() => splitFocused(task, 'right')}>
+      <HeadIcon title={`Split editor right${shortcut('ws-split-right') ? ` (${shortcut('ws-split-right')})` : ''}`} onClick={() => {
+          const t = task()
+          if (t) splitFocused(t, 'right')
+        }}>
         <rect x="1.5" y="2" width="11" height="10" rx="1.5" />
         <path d="M7 2v10" />
       </HeadIcon>
@@ -31,7 +37,7 @@ export function LayoutButtons({ task }: { task: Task }): React.JSX.Element {
         title="Reset workspace layout"
         dim
         onClick={() => {
-          resetLayout(task.id)
+          resetLayout(taskId)
           dispatch({ type: 'TOAST', text: 'Workspace layout reset.' })
         }}
       >

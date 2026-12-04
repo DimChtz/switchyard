@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { useDispatch } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
 import { fileIcon } from '../../lib/fileLang'
 import { errText } from '../../lib/errors'
@@ -56,7 +56,7 @@ export function ExplorerSearch({
   onOpenAt: (path: string, line: number, col: number, len: number) => void
   onExit: () => void
 }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [s, setS] = useState<SearchState>(() => remembered.get(taskId) ?? EMPTY)
   const set = (patch: Partial<SearchState>): void => setS((cur) => ({ ...cur, ...patch }))
   useEffect(() => {

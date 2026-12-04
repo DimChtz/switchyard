@@ -161,6 +161,8 @@ export interface Task {
   activity?: string | null
   /** The agent's Claude Code session, to resume exactly it and read its transcript. */
   session?: AgentSession | null
+  /** The task this one was forked from (a copy of its work and conversation, to try another way). */
+  forkedFrom?: string | null
   /** The GitHub issue it came from; merging closes it. */
   issue?: { number: number; url: string } | null
   /** Waiting for a free agent slot (Settings → Agents: max working at once). */
@@ -479,6 +481,26 @@ export interface AgentStatusUpdate {
 export interface AgentSession {
   id: string
   transcript: string
+}
+
+/** A step of an agent's to-do list (Claude Code) or plan (Codex). */
+export interface InsightTodo {
+  text: string
+  status: 'pending' | 'in_progress' | 'completed'
+}
+
+/**
+ * Where an agent is, from its session log (Claude Code and Codex; null for agents whose logs Switchyard
+ * can't read): its to-do list, the plan it proposed, how full its context window is, the artifacts it published.
+ */
+export interface AgentInsight {
+  kind: 'claude' | 'codex'
+  todos: InsightTodo[] | null
+  plan: { text: string; at: number } | null
+  /** Tokens in its context now, of `window` (null when the window isn't known). */
+  context: { used: number; window: number | null; model: string | null } | null
+  /** Claude's artifacts (claude.ai pages) it published, oldest first. */
+  artifacts: { url: string; title: string; at: number }[]
 }
 
 /** What a Claude Code session's transcript says it did. */

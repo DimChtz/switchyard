@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useDispatch } from '../store/AppStore'
 import { Button } from './ui'
 import { closeImage, imageChanged, useImageView, viewImage } from '../lib/imageViewer'
 import { agentShort } from '../lib/derive'
@@ -121,7 +121,7 @@ function Bar({ children }: { children: React.ReactNode }): React.JSX.Element {
 }
 
 function Viewer({ src, name, info, onAnnotate }: { src: string; name: string; info: { path: string | null; editable: boolean }; onAnnotate: () => void }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const area = useRef<HTMLDivElement>(null)
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null)
   const [fit, setFit] = useState(1)

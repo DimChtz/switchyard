@@ -1,3 +1,4 @@
+import { every } from '../lib/ticker'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
@@ -37,9 +38,9 @@ export function Summary(): React.JSX.Element {
     setPeriod(!log.seenAt || age < 30 * 60_000 ? 'today' : age > 7 * 86_400_000 ? 'week' : 'since')
   }, [log, seenAt])
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000)
+    const t = every(60_000, () => setNow(Date.now()))
     return () => {
-      clearInterval(t)
+      t()
       window.api.activity.seen(Date.now()).catch(() => {})
     }
   }, [])

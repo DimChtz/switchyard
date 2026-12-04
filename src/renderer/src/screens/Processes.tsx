@@ -1,3 +1,4 @@
+import { every } from '../lib/ticker'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
@@ -45,8 +46,8 @@ export function Processes(): React.JSX.Element {
   // Now, and every few seconds while it's open.
   useEffect(() => {
     load()
-    const t = setInterval(load, 5000)
-    return () => clearInterval(t)
+    const t = every(5000, load)
+    return () => t()
   }, [load])
 
   const toast = (text: string): void => dispatch({ type: 'TOAST', text })

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { plural } from '../lib/summary'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useDispatch } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
 import { needsYou, statusColor, statusLabel, timeAgo } from '../lib/status'
 import { agentShort, tasksForProject, staleWorktrees } from '../lib/derive'
@@ -217,7 +217,7 @@ export function Dashboard(): React.JSX.Element {
 
 /** The first run: what Switchyard is, the three steps to a running agent, and which agent CLIs it found. */
 function Welcome(): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [installed, setInstalled] = useState<Partial<Record<AgentKind, boolean>> | null>(null)
   useEffect(() => {
     window.api.agents.detectInstalled().then(setInstalled).catch(() => setInstalled({}))

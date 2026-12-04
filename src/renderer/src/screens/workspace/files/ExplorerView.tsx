@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../../../store/AppStore'
 import { useHover } from '../../../lib/useHover'
 import { fileIcon } from '../../../lib/fileLang'
 import { buildTree, allDirPaths, excludeMatcher, nestFiles, parseNesting, DEFAULT_NESTING, type TreeRow, type TreeItem } from '../../../lib/fileTree'
@@ -34,7 +34,9 @@ const DRAG_TYPE = FILE_DRAG_TYPE
 
 /** The Explorer side bar view: the task's folder as a tree (VS Code's explorer). */
 export function ExplorerView({ chrome, activePath }: { chrome: PanelChrome; activePath: string | null }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
   const files = useFiles()
   const { task, entries, listError, collapsed, setCollapsed, abs, relOf, inRoot: inWorktree, refresh, openFile } = files
   // Settings → File editor → Explorer (the project's own, if it sets them).

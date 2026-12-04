@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { EditorView } from '@codemirror/view'
 import { Prec } from '@codemirror/state'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useDispatch } from '../store/AppStore'
 import { keyLabel } from '../lib/keys'
 import { noteTitle } from '../lib/noteText'
 import { prefixLines, wrapWith, type MdEdit } from '../lib/mdEdit'
@@ -144,7 +144,7 @@ export function MarkdownField({
   const pickRef = useRef<HTMLInputElement>(null)
   const attachRef = useRef<HTMLInputElement>(null)
   const [adding, setAdding] = React.useState<string | null>(null)
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const addImages = async (files: File[]): Promise<void> => {
     if (!onImage || !files.length) return
     setAdding('Adding the image…')

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
 import { agentShort, hasTools } from '../../lib/derive'
 import { timeAgo } from '../../lib/status'
@@ -19,7 +19,9 @@ const MARK: Record<Criterion['status'], { icon: string; color: string }> = {
  * (verify_criterion: how it checked, a screenshot), or you tick yourself.
  */
 export function AcceptanceCriteria({ task }: { task: Task }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ prefs: s.prefs }), shallowEqual)
   const [adding, setAdding] = useState<string | null>(null)
   const [zoom, setZoom] = useState<Criterion | null>(null)
   const list = task.criteria ?? []

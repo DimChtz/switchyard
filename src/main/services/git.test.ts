@@ -12,6 +12,7 @@ vi.mock('./log', () => ({ log: { info: () => {}, warn: () => {}, error: () => {}
 import { gitAt, gitFailure, refClash } from './gitEnv'
 import {
   addWorktree,
+  forkWorktree,
   branchLeft,
   closeCheck,
   commitFiles,
@@ -487,6 +488,38 @@ describe('worktrees', () => {
     expect(existsSync(join(r, '.gitignore'))).toBe(false)
     expect(readFileSync(join(r, '.git', 'info', 'exclude'), 'utf-8')).toContain('/.worktrees/')
     expect(git(r, 'status', '--porcelain')).toBe('')
+  })
+})
+
+describe('forkWorktree', () => {
+  it('copies a worktree to a new branch at its HEAD - uncommitted changes, deletions and new files too', async () => {
+    const r = repo()
+    const from = join(r, '.worktrees', 'orig')
+    await addWorktree(r, from, 'orig')
+    writeFileSync(join(from, 'b.txt'), 'committed\n')
+    git(from, 'add', '-A')
+    git(from, 'commit', '-qm', 'b')
+    writeFileSync(join(from, 'a.txt'), 'one\nTWO\n')
+    writeFileSync(join(from, 'b.txt'), 'staged\n')
+    git(from, 'add', 'b.txt')
+    mkdirSync(join(from, 'new'))
+    writeFileSync(join(from, 'new', 'c.txt'), 'untracked\n')
+    writeFileSync(join(from, '.gitignore'), 'ignored.txt\n')
+    writeFileSync(join(from, 'ignored.txt'), 'secret\n')
+
+    const { path, branch } = await forkWorktree(r, from, 'fork')
+    expect(branch).toBe('fork')
+    expect(git(path, 'rev-parse', 'HEAD')).toBe(git(from, 'rev-parse', 'HEAD'))
+    expect(git(path, 'branch', '--show-current')).toBe('fork')
+    expect(readFileSync(join(path, 'a.txt'), 'utf-8')).toBe('one\nTWO\n')
+    expect(readFileSync(join(path, 'b.txt'), 'utf-8')).toBe('staged\n')
+    expect(readFileSync(join(path, 'new', 'c.txt'), 'utf-8')).toBe('untracked\n')
+    // (Ignored files are the project's to copy - its worktree preparation.)
+    expect(existsSync(join(path, 'ignored.txt'))).toBe(false)
+    // The original is as it was.
+    expect(readFileSync(join(from, 'a.txt'), 'utf-8')).toBe('one\nTWO\n')
+    // Again with the same name: a branch of its own.
+    expect((await forkWorktree(r, from, 'fork')).branch).toBe('fork-2')
   })
 })
 

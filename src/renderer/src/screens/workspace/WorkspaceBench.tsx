@@ -1,5 +1,8 @@
+import { hostOf, isWebTab, openBlankWeb, useWebPages, webPage } from '../../lib/webTabs'
+import { WebTab } from './WebTab'
+import { useRenderCount } from '../../lib/perf'
 import React, { useEffect, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../store/AppStore'
 import { statusColor, statusLabel } from '../../lib/status'
 import { agentShort } from '../../lib/derive'
 import { fileIcon } from '../../lib/fileLang'
@@ -45,7 +48,8 @@ let appliedIntent = 0
  */
 /** `panels` false: only the icon strips (beside another task that's focused - its side panels are showing). */
 export function WorkspaceBench({ task, project, panels = true }: { task: Task; project: Project; panels?: boolean }): React.JSX.Element {
-  const { state } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const state = useAppSelector((s) => ({ notes: s.notes, projects: s.projects, taskId: s.taskId, wsIntent: s.wsIntent, zen: s.zen }), shallowEqual)
   const root = project.repoPath && task.worktreePath ? taskRoot(task) : null
   const bench = <Bench task={task} project={project} panels={panels} />
   if (!root) return bench
@@ -61,12 +65,18 @@ export function WorkspaceBench({ task, project, panels = true }: { task: Task; p
 }
 
 function Bench({ task, project, panels }: { task: Task; project: Project; panels: boolean }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  useRenderCount('ws · Bench')
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ notes: s.notes, projects: s.projects, taskId: s.taskId, wsIntent: s.wsIntent, zen: s.zen }), shallowEqual)
+  const getState = useGetState()
   const layout = useLayout(task.id)
   const bars = useBars()
   const files = useFilesMaybe()
   const changes = useChangesMaybe()
   const shells = useShells(task.id)
+  // (Browser tabs' titles, in the tab bar.)
+  useWebPages()
   const root = taskRoot(task) ?? undefined
   const [profiles, setProfiles] = useState<ShellOption[]>([])
   const [renaming, setRenaming] = useState<{ id: TabId; value: string } | null>(null)
@@ -144,9 +154,13 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
     if (id.startsWith('note:')) {
       const n = state.notes.find((x) => x.id === id.slice(5))
       const title = n ? noteTitle(n) || 'Untitled' : 'Note'
-      return { label: title, ic: '¶', icColor: n?.pinned ? 'var(--c-pin)' : 'var(--t2)', tip: n ? `${title} · ${linkOf(n, state.tasks, state.projects).label}` : title }
+      return { label: title, ic: '¶', icColor: n?.pinned ? 'var(--c-pin)' : 'var(--t2)', tip: n ? `${title} · ${linkOf(n, getState().tasks, state.projects).label}` : title }
     }
     if (id === 'timeline') return { label: 'Timeline', ic: '↺', icColor: 'var(--t2)', tip: 'The agent’s turns - and undoing them' }
+    if (isWebTab(id)) {
+      const page = webPage(id)
+      return { label: page.title || (page.url ? hostOf(page.url) : 'New tab'), ic: '◍', icColor: 'var(--c-blue)', tip: page.url || 'An empty browser tab' }
+    }
     return null
   }
 
@@ -162,6 +176,7 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
     if (id === 'preview') return <WorkspacePreview task={task} project={project} />
     if (id.startsWith('note:')) return <NoteTab id={id.slice(5)} onOpen={(n) => wsOpen(task.id, `note:${n}`, gid)} />
     if (id === 'timeline') return <WorkspaceTimeline task={task} active={visible} />
+    if (isWebTab(id)) return <WebTab tabId={id} task={task} visible={visible} />
     return null
   }
 
@@ -190,7 +205,11 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       items.push({ label: 'Rename…', separatorBefore: true, onClick: () => setRenaming({ id, value: s?.name ?? '' }) })
     }
     const note = id.startsWith('note:') ? state.notes.find((x) => x.id === id.slice(5)) : undefined
-    if (note) items.push(...noteMenuItems(note, { tasks: state.tasks, projects: state.projects, dispatch }).map((m, k) => (k === 0 ? { ...m, separatorBefore: true } : m)))
+    if (note) items.push(...noteMenuItems(note, { tasks: getState().tasks, projects: state.projects, dispatch }).map((m, k) => (k === 0 ? { ...m, separatorBefore: true } : m)))
+    if (isWebTab(id) && webPage(id).url) {
+      const url = webPage(id).url
+      items.push({ label: 'Open in Your Browser', separatorBefore: true, onClick: () => window.api.sys.openExternal(url) }, { label: 'Copy Address', onClick: () => window.api.sys.copy(url) })
+    }
     if (files && (id.startsWith('file:') || id.startsWith('diff:'))) {
       const path = id.slice(5)
       items.push(
@@ -223,6 +242,7 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       }
     })),
     { label: 'Preview', glyph: '◎', glyphColor: 'var(--c-green)', separatorBefore: true, onClick: () => wsOpen(task.id, 'preview', gid) },
+    { label: 'Browser', glyph: '◍', glyphColor: 'var(--c-blue)', onClick: () => openBlankWeb(task.id, gid) },
     { label: 'Timeline', glyph: '↺', glyphColor: 'var(--t2)', onClick: () => wsOpen(task.id, 'timeline', gid) }
   ]
 

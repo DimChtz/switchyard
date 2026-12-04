@@ -1,5 +1,6 @@
+import { every } from '../../../lib/ticker'
 import React, { useEffect, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../../../store/AppStore'
 import { useHover } from '../../../lib/useHover'
 import { statusColor, statusLabel } from '../../../lib/status'
 import { agentShort } from '../../../lib/derive'
@@ -18,7 +19,9 @@ import { AGENTS } from '@shared/constants'
 
 /** The Sessions side bar view: the agent, the terminals and the tools - click to show, drag onto a group (or its edge). */
 export function SessionsView({ task, layout, chrome }: { task: Task; layout: Layout; chrome: PanelChrome }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
   const shells = useShells(task.id)
   const project = state.projects.find((p) => p.id === task.projectId)
   const [hasSetup, setHasSetup] = useState(false)
@@ -31,8 +34,8 @@ export function SessionsView({ task, layout, chrome }: { task: Task; layout: Lay
       window.api.pty.info(`preview-${task.id}`).then((i) => setDevPort(i?.running ? previewPortOf(task.id) : null))
     }
     check()
-    const t = setInterval(check, 5000)
-    return () => clearInterval(t)
+    const t = every(5000, check)
+    return () => t()
   }, [task.id])
   const [profiles, setProfiles] = useState<ShellOption[]>([])
   const [profileMenu, setProfileMenu] = useState<MenuAnchor | null>(null)

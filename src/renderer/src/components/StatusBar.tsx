@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { VoiceButton } from './VoiceInput'
-import { useAppStore } from '../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
 import { needsYou, statusColor } from '../lib/status'
 import { agentShort, liveTasks } from '../lib/derive'
@@ -10,9 +10,9 @@ import { Menu, type MenuAnchor, type MenuItem } from './ui'
 import { actOnUpdate, useUpdate } from '../lib/updates'
 
 function AgentChip({ taskId }: { taskId: string }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [hover, hoverProps] = useHover()
-  const task = state.tasks.find((t) => t.id === taskId)!
+  const task = useAppSelector((s) => s.tasks.find((t) => t.id === taskId))!
   return (
     <span
       onClick={() => dispatch({ type: 'OPEN_TASK', taskId })}
@@ -85,21 +85,20 @@ const BRANCH_ICON = (
  * VS Code's status bar: where you are on the left (branch or project, then the agents), the app's own
  * things on the right (the next-blocked key, an update, dictation, notifications).
  */
-export function StatusBar(): React.JSX.Element {
-  const { state } = useAppStore()
-  const live = liveTasks(state)
-
-  const queued = state.tasks.filter((t) => t.queued).length
-  const working = live.filter((t) => t.st === 'working').length
-  const needs = live.filter(needsYou).length
-  let where: string | null = null
-  if (state.view === 'workspace' && state.taskId) {
-    const task = state.tasks.find((t) => t.id === state.taskId)
-    if (task?.branch) where = task.branch
-  } else if (state.view === 'board' && state.projectId) {
-    const project = state.projects.find((p) => p.id === state.projectId)
-    if (project) where = `${project.name} · ${project.defaultBranch ?? 'main'}`
-  }
+function StatusBarImpl(): React.JSX.Element {
+  // (Counts and ids, not the tasks: an agent's activity doesn't re-render the bar.)
+  const liveIds = useAppSelector((s) => liveTasks(s).map((t) => t.id), shallowEqual)
+  const queued = useAppSelector((s) => s.tasks.filter((t) => t.queued).length)
+  const working = useAppSelector((s) => liveTasks(s).filter((t) => t.st === 'working').length)
+  const needs = useAppSelector((s) => liveTasks(s).filter(needsYou).length)
+  const where = useAppSelector((s): string | null => {
+    if (s.view === 'workspace' && s.taskId) return s.tasks.find((t) => t.id === s.taskId)?.branch ?? null
+    if (s.view === 'board' && s.projectId) {
+      const project = s.projects.find((p) => p.id === s.projectId)
+      if (project) return `${project.name} · ${project.defaultBranch ?? 'main'}`
+    }
+    return null
+  })
 
   return (
     <div
@@ -130,8 +129,8 @@ export function StatusBar(): React.JSX.Element {
       </StatusItem>
       {/* The running agents. */}
       <div style={{ display: 'flex', gap: 2, minWidth: 0, overflow: 'hidden' }}>
-        {live.slice(0, 6).map((t) => (
-          <AgentChip key={t.id} taskId={t.id} />
+        {liveIds.slice(0, 6).map((id) => (
+          <AgentChip key={id} taskId={id} />
         ))}
       </div>
       <div style={{ flex: 1 }} />
@@ -151,3 +150,6 @@ function StatusItem({ title, children }: { title?: string; children: React.React
     </span>
   )
 }
+
+/** (Memoized: it re-renders for what it reads of the store, not with the app around it.) */
+export const StatusBar = React.memo(StatusBarImpl)

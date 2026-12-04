@@ -1,18 +1,24 @@
+import { runCommand } from '../lib/commands'
+import { askFork } from './ForkTaskModal'
+import { cantFork } from '../lib/agentSessions'
 import React, { useEffect, useRef, useState } from 'react'
 import type { AgentStatus, Project, Task } from '@shared/types'
-import { useAppStore } from '../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
 import { needsYou, statusColor, statusLabel } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
-import { IconButton, useContextMenu } from './ui'
+import { IconButton, Menu, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
 import { scratchId } from '@shared/scratch'
 import { inParens, shortcut } from '../lib/shortcuts'
 import { prefsFor } from '../lib/projectPrefs'
-import { useInboxItems } from '../lib/inbox'
+import { useInboxCount } from '../lib/inbox'
 import { summaryUnseen, useActivity } from '../lib/activity'
 import { toggleSidebar, useSidebarMini } from '../lib/sidebarMini'
 import { useRealDiffStats } from '../lib/realGit'
+import { useRenderCount } from '../lib/perf'
+import { CONTEXT_WARN, contextShare, useAgentInsight } from '../lib/agentInsight'
+import { todoProgress } from '../screens/workspace/terminal/AgentInsightView'
 import { openToSide, TASK_DRAG_TYPE } from '../lib/taskSplit'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
@@ -111,14 +117,19 @@ function agentTasks(tasks: Task[]): Task[] {
 }
 
 function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (Its tasks by id, and the worst one's status: the rows show the rest.)
+  const dispatch = useDispatch()
+  const getState = useGetState()
   const [hover, hoverProps] = useHover()
-  const project = state.projects.find((p) => p.id === projectId)!
-  const tasks = tasksForProject(state, projectId)
-  const live = agentTasks(tasks)
-  const active = state.view === 'board' && state.projectId === projectId
-  const worst = live[0]
-  const ctx = useContextMenu(() => projectMenuItems(project, state.tasks, dispatch, { muted: state.prefs.mutedProjects }))
+  const project = useAppSelector((s) => s.projects.find((p) => p.id === projectId))!
+  const taskCount = useAppSelector((s) => tasksForProject(s, projectId).length)
+  const liveIds = useAppSelector((s) => agentTasks(tasksForProject(s, projectId)).map((t) => t.id), shallowEqual)
+  const worstSt = useAppSelector((s) => agentTasks(tasksForProject(s, projectId))[0]?.st ?? null)
+  const active = useAppSelector((s) => s.view === 'board' && s.projectId === projectId)
+  const ctx = useContextMenu(() => {
+    const state = getState()
+    return projectMenuItems(project, state.tasks, dispatch, { muted: state.prefs.mutedProjects })
+  })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -145,14 +156,14 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
             width: 7,
             height: 7,
             borderRadius: '50%',
-            background: worst ? statusColor(worst.st) : 'var(--bd-4)',
+            background: liveIds.length ? statusColor(worstSt) : 'var(--bd-4)',
             flex: 'none'
           }}
         />
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {project.name}
         </span>
-        <span style={{ font: "11px var(--font-mono)", color: 'var(--t4)' }}>{tasks.length}</span>
+        <span style={{ font: "11px var(--font-mono)", color: 'var(--t4)' }}>{taskCount}</span>
       </div>
       <div
         style={{
@@ -165,8 +176,8 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
         }}
       >
         {project.repoPath ? <ScratchRow project={project} /> : null}
-        {live.map((t) => (
-          <TaskRow key={t.id} taskId={t.id} />
+        {liveIds.map((id) => (
+          <TaskRow key={id} taskId={id} />
         ))}
       </div>
     </div>
@@ -175,12 +186,16 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
 
 /** The project's scratchpad: terminals, agents and files in its own folder, outside any task. */
 function ScratchRow({ project }: { project: Project }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  const dispatch = useDispatch()
+  const getState = useGetState()
   const [hover, hoverProps] = useHover()
-  const task = state.tasks.find((t) => t.id === scratchId(project.id))
-  const active = state.view === 'workspace' && state.taskId === scratchId(project.id)
+  const task = useAppSelector((s) => s.tasks.find((t) => t.id === scratchId(project.id)))
+  const active = useAppSelector((s) => s.view === 'workspace' && s.taskId === scratchId(project.id))
   const live = !!task?.agentKind && (task.st === 'working' || task.st === 'waiting' || task.st === 'failed')
-  const ctx = useContextMenu(() => (task ? taskMenuItems(task, project, prefsFor(state, project.id), dispatch, { projects: state.projects }) : folderItems(project.repoPath, dispatch)))
+  const ctx = useContextMenu(() => {
+    const state = getState()
+    return task ? taskMenuItems(task, project, prefsFor(state, project.id), dispatch, { projects: state.projects }) : folderItems(project.repoPath, dispatch)
+  })
   return (
     <div
       onClick={() => dispatch({ type: 'OPEN_SCRATCH', projectId: project.id })}
@@ -213,18 +228,31 @@ function ScratchRow({ project }: { project: Project }): React.JSX.Element {
  * lines, as Claude's recents: the title, then what's going on - its agent's state, its pull request,
  * its changes.
  */
-function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): React.JSX.Element {
+  useRenderCount('Sidebar · TaskRow')
+  // (Its own task and whether it's open - another task's activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const getState = useGetState()
   const [hover, hoverProps] = useHover()
-  const task = state.tasks.find((t) => t.id === taskId)!
-  const stats = useRealDiffStats([task], state.projects)[task.id]
-  const active = state.view === 'workspace' && state.taskId === taskId
-  const beside = state.view === 'workspace' && state.taskId && state.taskId !== taskId ? () => void openToSide(state, taskId, dispatch) : undefined
-  const ctx = useContextMenu(() => taskMenuItems(task, state.projects.find((p) => p.id === task.projectId), prefsFor(state, task.projectId), dispatch, { projects: state.projects, beside }))
+  const task = useAppSelector((s) => s.tasks.find((t) => t.id === taskId))!
+  const projects = useAppSelector((s) => s.projects)
+  const projectName = useAppSelector((s) => (pinned ? (s.projects.find((p) => p.id === task.projectId)?.name ?? '') : ''))
+  const stats = useRealDiffStats([task], projects)[task.id]
+  const insight = useAgentInsight(task)
+  const todo = todoProgress(insight)
+  const full = contextShare(insight)
+  const active = useAppSelector((s) => s.view === 'workspace' && s.taskId === taskId)
+  const ctx = useContextMenu(() => {
+    const state = getState()
+    const beside = state.view === 'workspace' && state.taskId && state.taskId !== taskId ? () => void openToSide(getState(), taskId, dispatch) : undefined
+    return taskMenuItems(task, state.projects.find((p) => p.id === task.projectId), prefsFor(state, task.projectId), dispatch, { projects: state.projects, beside })
+  })
   const label = task.st === 'done' ? 'done' : task.agentKind ? statusLabel(task) || 'stopped' : ''
   const waiting = needsYou(task)
   const meta: React.ReactNode[] = []
   if (task.agentKind) meta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
+  if (todo && task.col !== 'done') meta.push(<span key="t" title={todo.current ? `Now: ${todo.current}` : undefined} style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{todo.done}/{todo.total}</span>)
+  if (full !== null && full >= CONTEXT_WARN && task.col !== 'done' && (task.st === 'working' || task.st === 'waiting')) meta.push(<span key="c" title="Its context window is nearly full - it compacts soon. Right-click → Fork, or the Inbox: a fresh session from a handoff." style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>ctx {Math.round(full * 100)}%</span>)
   if (task.pr) meta.push(<span key="p" style={{ color: prColor(task.pr.state) }}>PR{task.pr.number ? ` #${task.pr.number}` : ''}</span>)
   if (stats && (stats.added || stats.deleted)) {
     meta.push(
@@ -237,7 +265,7 @@ function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): Reac
     <div
       onClick={(e) => {
         // Alt-click: next to the task that's open (as VS Code's "open to the side").
-        if (e.altKey && !task.scratch && openToSide(state, taskId, dispatch)) return
+        if (e.altKey && !task.scratch && openToSide(getState(), taskId, dispatch)) return
         if (task.scratch) dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId })
         else dispatch({ type: 'OPEN_TASK', taskId })
       }}
@@ -268,7 +296,7 @@ Alt-click (or drag it onto the workspace) to open it beside the open task`}
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title}</span>
           {pinned ? (
-            <span title={state.projects.find((p) => p.id === task.projectId)?.name ?? ''} style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
+            <span title={projectName} style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
               {task.key}
             </span>
           ) : task.st === 'done' ? (
@@ -289,7 +317,7 @@ Alt-click (or drag it onto the workspace) to open it beside the open task`}
       {ctx.menu}
     </div>
   )
-}
+})
 
 function prColor(state: string | null | undefined): string {
   // (As the workspace header's.)
@@ -299,12 +327,13 @@ function prColor(state: string | null | undefined): string {
 type NavItem = { icon: keyof typeof NAV_ICONS; label: string; key: string; active: boolean; badge?: number; dot?: string; onClick: () => void }
 
 function useNav(): NavItem[] {
-  const { state, dispatch } = useAppStore()
-  const needsCount = liveTasks(state).filter(needsYou).length
+  const dispatch = useDispatch()
+  const needsCount = useAppSelector((s) => liveTasks(s).filter(needsYou).length)
   // What waits on you, everywhere (the Inbox).
-  const inboxCount = useInboxItems().length
+  const inboxCount = useInboxCount()
   const activity = useActivity()
-  const v = state.view
+  const prefs = useAppSelector((s) => s.prefs)
+  const v = useAppSelector((s) => s.view)
   const nav = (icon: NavItem['icon'], label: string, view: typeof v, more: Partial<NavItem> = {}): NavItem => ({
     icon,
     label,
@@ -322,14 +351,15 @@ function useNav(): NavItem[] {
     nav('usage', 'Usage', 'usage'),
     nav('team', 'Team', 'team'),
     nav('inbox', 'Inbox', 'inbox', { badge: inboxCount || undefined }),
-    nav('summary', 'Summary', 'summary', { dot: summaryUnseen(activity, state.prefs, Date.now()) ? 'Today’s summary is ready' : undefined }),
+    nav('summary', 'Summary', 'summary', { dot: summaryUnseen(activity, prefs, Date.now()) ? 'Today’s summary is ready' : undefined }),
     nav('map', 'Map', 'map'),
     nav('processes', 'Processes', 'processes')
   ]
 }
 
 function useUser(): { user: string | null; codeHome: string } {
-  const { state } = useAppStore()
+  const projectCount = useAppSelector((s) => s.projects.length)
+  const cloneDirPref = useAppSelector((s) => s.prefs.cloneDir)
   const [user, setUser] = useState<string | null>(null)
   const [cloneDir, setCloneDir] = useState('')
   useEffect(() => {
@@ -338,7 +368,7 @@ function useUser(): { user: string | null; codeHome: string } {
   // Where projects live (the clone folder follows them), shown home-relative.
   useEffect(() => {
     window.api.repos.cloneDir().then(setCloneDir)
-  }, [state.projects.length, state.prefs.cloneDir])
+  }, [projectCount, cloneDirPref])
   const home = window.api.sys.homeDir
   return { user, codeHome: cloneDir.toLowerCase().startsWith(home.toLowerCase()) ? '~' + cloneDir.slice(home.length).replace(/\\/g, '/') : cloneDir }
 }
@@ -362,7 +392,7 @@ const GEAR_ICON = (
  * sidebar - new task, pinned tasks, the projects with their agents' tasks (as Claude's recents).
  * ⌘B hides the task sidebar, leaving the bar (with the projects on it).
  */
-export function Sidebar(): React.JSX.Element {
+function SidebarImpl(): React.JSX.Element {
   const mini = useSidebarMini()
   return (
     <>
@@ -373,13 +403,13 @@ export function Sidebar(): React.JSX.Element {
 }
 
 function TaskSidebar(): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
-  const [footHover, footHoverProps] = useHover()
-  const { user, codeHome } = useUser()
-  const project = state.projects.find((p) => p.id === state.projectId) ?? state.projects[0]
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  const project = useAppSelector((s) => s.projects.find((p) => p.id === s.projectId) ?? s.projects[0])
   // As File → New task: on the current project's board (or the first project's).
   const newTask = (): void => {
     if (!project) return dispatch({ type: 'OPEN_ADD_PROJECT' })
+    const state = getState()
     if (state.view !== 'board' || state.projectId !== project.id) dispatch({ type: 'NAV', view: 'board', projectId: project.id })
     dispatch({ type: 'BEGIN_ADD_TASK' })
   }
@@ -411,30 +441,6 @@ function TaskSidebar(): React.JSX.Element {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <ProjectList />
         </div>
-      </div>
-      <div
-        style={{
-          margin: '0 8px 8px',
-          borderRadius: 8,
-          padding: '0 8px',
-          height: 44,
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          fontSize: 12.5,
-          cursor: 'pointer',
-          background: footHover ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
-        }}
-        onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: 'general' })}
-        {...footHoverProps}
-        title={`Preferences${inParens('preferences')} - projects are cloned into ${codeHome}`}
-      >
-        <Avatar user={user} />
-        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, lineHeight: 1.25 }}>
-          <span style={{ color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ?? 'You'}</span>
-          <span style={{ font: '11px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{codeHome}</span>
-        </span>
       </div>
     </div>
   )
@@ -477,15 +483,21 @@ function NewTaskButton({ onClick, disabled, label }: { onClick: () => void; disa
 
 /** Pinned tasks, from every project, in the order they were pinned (right-click a task → Pin). */
 function PinnedList(): React.JSX.Element | null {
-  const { state } = useAppStore()
-  const pinned = state.tasks.filter((t) => t.pinnedAt && !t.archivedAt).sort((a, b) => a.pinnedAt! - b.pinnedAt!)
+  const pinned = useAppSelector(
+    (s) =>
+      s.tasks
+        .filter((t) => t.pinnedAt && !t.archivedAt)
+        .sort((a, b) => a.pinnedAt! - b.pinnedAt!)
+        .map((t) => t.id),
+    shallowEqual
+  )
   if (!pinned.length) return null
   return (
     <>
       <SectionLabel padding="10px 10px 4px">Pinned</SectionLabel>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 'none' }}>
-        {pinned.map((t) => (
-          <TaskRow key={t.id} taskId={t.id} pinned />
+        {pinned.map((id) => (
+          <TaskRow key={id} taskId={id} pinned />
         ))}
       </div>
     </>
@@ -502,7 +514,7 @@ function SectionLabel({ padding, children, action }: { padding: string; children
 }
 
 function ProjectsHeading({ padding }: { padding: string }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   return (
     <SectionLabel padding={padding} action={<AddProjectButton onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })} />}>
       Projects
@@ -511,13 +523,14 @@ function ProjectsHeading({ padding }: { padding: string }): React.JSX.Element {
 }
 
 function ProjectList(): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  const dispatch = useDispatch()
+  const projectIds = useAppSelector((s) => s.projects.map((p) => p.id), shallowEqual)
   return (
     <>
-      {state.projects.map((p) => (
-        <ProjectRow key={p.id} projectId={p.id} />
+      {projectIds.map((id) => (
+        <ProjectRow key={id} projectId={id} />
       ))}
-      {state.projects.length === 0 ? (
+      {projectIds.length === 0 ? (
         <span onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })} style={{ padding: '4px 10px', font: '12.5px/1.5 var(--font-ui)', color: 'var(--t4)', cursor: 'pointer' }}>
           None yet - <span style={{ color: 'var(--c-blue)' }}>add a repository</span>
         </span>
@@ -642,7 +655,9 @@ function ActivityItem({ n }: { n: NavItem }): React.JSX.Element {
  * also holds the projects (hovering them shows them, and their agents' tasks, beside it).
  */
 function ActivityBar({ showProjects }: { showProjects: boolean }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  const dispatch = useDispatch()
+  const projectIds = useAppSelector((s) => s.projects.map((p) => p.id), shallowEqual)
+  const view = useAppSelector((s) => s.view)
   const nav = useNav()
   const [gearHover, gearHoverProps] = useHover()
   const [pop, setPop] = useState<{ left: number; top: number } | null>(null)
@@ -681,16 +696,16 @@ function ActivityBar({ showProjects }: { showProjects: boolean }): React.JSX.Ele
         ))}
         {showProjects ? (
           <>
-            {state.projects.length ? <div style={{ width: 24, height: 1, flex: 'none', background: 'var(--bd-2)', margin: '8px 0' }} /> : null}
-            <div ref={projectsRef} onMouseEnter={state.projects.length ? popIn : undefined} onMouseLeave={popOut} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: '100%' }}>
-              {state.projects.map((p) => (
-                <MiniProject key={p.id} projectId={p.id} />
+            {projectIds.length ? <div style={{ width: 24, height: 1, flex: 'none', background: 'var(--bd-2)', margin: '8px 0' }} /> : null}
+            <div ref={projectsRef} onMouseEnter={projectIds.length ? popIn : undefined} onMouseLeave={popOut} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: '100%' }}>
+              {projectIds.map((id) => (
+                <MiniProject key={id} projectId={id} />
               ))}
             </div>
           </>
         ) : null}
       </div>
-      {pop && showProjects && state.projects.length > 0 ? (
+      {pop && showProjects && projectIds.length > 0 ? (
         <div onMouseEnter={popIn} onMouseLeave={popOut} style={{ position: 'fixed', left: pop.left, top: pop.top, paddingLeft: 6, zIndex: 900 }}>
           <div
             style={{
@@ -722,6 +737,8 @@ function ActivityBar({ showProjects }: { showProjects: boolean }): React.JSX.Ele
           {SIDEBAR_ICON}
         </div>
       ) : null}
+      <CreateButton />
+      <ProfileButton />
       <div
         onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: 'general' })}
         title={`Settings${inParens('preferences')}`}
@@ -735,21 +752,136 @@ function ActivityBar({ showProjects }: { showProjects: boolean }): React.JSX.Ele
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          color: state.view === 'settings' || gearHover ? 'var(--t1)' : 'var(--t3)',
+          color: view === 'settings' || gearHover ? 'var(--t1)' : 'var(--t3)',
           position: 'relative'
         }}
       >
-        <span style={{ position: 'absolute', inset: '4px 6px', borderRadius: 9, background: state.view === 'settings' ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : gearHover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }} />
+        <span style={{ position: 'absolute', inset: '4px 6px', borderRadius: 9, background: view === 'settings' ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : gearHover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }} />
         <span style={{ position: 'relative', display: 'flex' }}>{GEAR_ICON}</span>
       </div>
     </div>
   )
 }
 
+/** A button at the bottom of the activity bar, as the gear (square highlight, a menu above it). */
+function BarButton({ title, open, onClick, children, btnRef }: { title: string; open: boolean; onClick: () => void; children: React.ReactNode; btnRef: React.RefObject<HTMLDivElement> }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div
+      ref={btnRef}
+      onClick={onClick}
+      title={open ? undefined : title}
+      aria-label={title}
+      {...hoverProps}
+      style={{ width: 48, height: 42, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: open || hover ? 'var(--t1)' : 'var(--t3)', position: 'relative' }}
+    >
+      <span style={{ position: 'absolute', inset: '3px 6px', borderRadius: 9, background: open ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent' }} />
+      <span style={{ position: 'relative', display: 'flex' }}>{children}</span>
+    </div>
+  )
+}
+
+/** "+": everything that can be made - a task, a project, a note… (as File's first items), in one place. */
+function CreateButton(): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const { open, toggle, close } = useBarMenu()
+  const getState = useGetState()
+  const items = (): MenuItem[] => {
+    const s = getState()
+    const project = s.projects.find((p) => p.id === s.projectId) ?? s.projects[0]
+    const task = s.view === 'workspace' ? s.tasks.find((t) => t.id === s.taskId) : undefined
+    const k = (id: string): string | undefined => shortcut(id) || undefined
+    return [
+      { label: project ? `New task in ${project.name}` : 'New task', glyph: '◆', glyphColor: 'var(--c-blue)', shortcut: k('new-task'), disabled: !project, onClick: () => runCommand('new-task') },
+      { label: 'Quick capture…', glyph: '✦', glyphColor: 'var(--c-amber)', disabled: !s.projects.length, onClick: () => runCommand('quick-capture') },
+      { label: 'New note', glyph: '¶', glyphColor: 'var(--t2)', shortcut: k('new-note'), onClick: () => runCommand('new-note') },
+      { label: 'New project…', glyph: '▣', glyphColor: 'var(--c-green)', shortcut: k('new-project'), separatorBefore: true, onClick: () => runCommand('new-project') },
+      { label: 'Bring in outside work…', glyph: '⇣', glyphColor: 'var(--t2)', disabled: !project, onClick: () => runCommand('outside-work') },
+      ...(project?.repoPath ? [{ label: 'Open scratchpad', glyph: '›', glyphColor: 'var(--t3)', onClick: () => runCommand('open-scratch') }] : []),
+      ...(task
+        ? [
+            { label: 'New terminal', glyph: '›', glyphColor: 'var(--t2)', separatorBefore: true, onClick: () => runCommand('ws-new-terminal') },
+            { label: 'New browser tab', glyph: '◍', glyphColor: 'var(--c-blue)', onClick: () => runCommand('ws-browser') },
+            ...(!task.scratch && !cantFork(task) ? [{ label: `Fork ${task.key}…`, glyph: '⑂', glyphColor: 'var(--t2)', onClick: () => askFork(task.id) }] : [])
+          ]
+        : [])
+    ]
+  }
+  return (
+    <>
+      <BarButton title="Create…" open={open} onClick={toggle} btnRef={ref}>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M9 3.5v11M3.5 9h11" />
+        </svg>
+      </BarButton>
+      {open && ref.current ? <Menu anchor={sideOf(ref.current)} items={items()} minWidth={230} onClose={close} /> : null}
+    </>
+  )
+}
+
+/** A bar button's menu: open/closed - a click on the button that just closed it (by pressing outside it) doesn't reopen it. */
+function useBarMenu(): { open: boolean; toggle: () => void; close: () => void } {
+  const [open, setOpen] = useState(false)
+  const closedAt = useRef(0)
+  return {
+    open,
+    toggle: () => {
+      if (Date.now() - closedAt.current > 250) setOpen((v) => !v)
+    },
+    close: () => {
+      closedAt.current = Date.now()
+      setOpen(false)
+    }
+  }
+}
+
+/** Beside a bottom button of the bar, rising from its bottom edge. */
+function sideOf(el: HTMLElement): MenuAnchor {
+  const r = el.getBoundingClientRect()
+  return { x: r.right + 2, y: r.bottom - 4 }
+}
+
+/** You: who git says you are and where projects live - and the pages about you (usage, agents…). Not Settings (the gear's). */
+function ProfileButton(): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const { open, toggle, close } = useBarMenu()
+  const dispatch = useDispatch()
+  const { user, codeHome } = useUser()
+  const items: MenuItem[] = [
+    { label: 'Usage & spending', glyph: '▤', glyphColor: 'var(--c-green)', onClick: () => runCommand('nav-usage') },
+    { label: 'Agents', glyph: '◆', glyphColor: 'var(--c-blue)', onClick: () => runCommand('nav-agents') },
+    { label: 'Daily summary', glyph: '☼', glyphColor: 'var(--c-amber)', onClick: () => runCommand('nav-summary') },
+    { label: 'Open projects folder', glyph: '▢', glyphColor: 'var(--t2)', separatorBefore: true, onClick: () => window.api.repos.cloneDir().then((d) => window.api.sys.reveal(d)).catch(() => {}) },
+    { label: 'Keyboard shortcuts', glyph: '⌨', glyphColor: 'var(--t2)', onClick: () => runCommand('keyboard-shortcuts') },
+    { label: 'Check for updates…', glyph: '↻', glyphColor: 'var(--t2)', onClick: () => runCommand('check-updates') },
+    { label: 'Git identity…', glyph: '@', glyphColor: 'var(--t3)', onClick: () => dispatch({ type: 'OPEN_SETTINGS', section: 'general' }) }
+  ]
+  const intro = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 2px 6px' }}>
+      <Avatar user={user} size={30} />
+      <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.3 }}>
+        <span style={{ font: '600 13px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ?? 'You'}</span>
+        <span title={codeHome} style={{ font: '11px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          projects in {codeHome}
+        </span>
+      </span>
+    </div>
+  )
+  return (
+    <>
+      <BarButton title={user ? `${user} - your usage, agents and folders` : 'You'} open={open} onClick={toggle} btnRef={ref}>
+        <Avatar user={user} size={24} />
+      </BarButton>
+      {open && ref.current ? <Menu anchor={sideOf(ref.current)} items={items} width={250} intro={intro} onClose={close} /> : null}
+    </>
+  )
+}
+
 function MiniProject({ projectId }: { projectId: string }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
-  const project = state.projects.find((p) => p.id === projectId)!
-  const worst = agentTasks(tasksForProject(state, projectId))[0]
+  const dispatch = useDispatch()
+  const project = useAppSelector((s) => s.projects.find((p) => p.id === projectId))!
+  const worstSt = useAppSelector((s) => agentTasks(tasksForProject(s, projectId))[0]?.st)
+  const active = useAppSelector((s) => s.projectId === projectId)
   const ini = project.name
     .split(/[-_ .]+/)
     .filter(Boolean)
@@ -759,12 +891,12 @@ function MiniProject({ projectId }: { projectId: string }): React.JSX.Element {
   return (
     <RailButton
       title={project.name}
-      active={state.projectId === projectId}
+      active={active}
       onClick={() => dispatch({ type: 'NAV', view: 'board', projectId })}
       style={{ font: "600 11px var(--font-mono)", textTransform: 'uppercase' }}
     >
       {ini}
-      <span style={{ position: 'absolute', bottom: 4, right: 5, width: 6, height: 6, borderRadius: '50%', background: worst ? statusColor(worst.st) : 'var(--bd-4)', boxShadow: '0 0 0 2px var(--bg-chrome)' }} />
+      <span style={{ position: 'absolute', bottom: 4, right: 5, width: 6, height: 6, borderRadius: '50%', background: worstSt !== undefined ? statusColor(worstSt) : 'var(--bd-4)', boxShadow: '0 0 0 2px var(--bg-chrome)' }} />
     </RailButton>
   )
 }
@@ -782,3 +914,6 @@ function AddProjectButton({ onClick }: { onClick: () => void }): React.JSX.Eleme
     </IconButton>
   )
 }
+
+/** (Memoized: it re-renders for what it reads of the store, not with the app around it.) */
+export const Sidebar = React.memo(SidebarImpl)

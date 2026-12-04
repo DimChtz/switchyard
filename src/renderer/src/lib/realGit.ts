@@ -3,6 +3,7 @@ import type { DiffStat, Project, Task } from '@shared/types'
 import type { WorktreeRow } from './derive'
 import { checkoutsOf, inProject } from './multiRepo'
 import { baseOf } from './stack'
+import { useTicker } from './ticker'
 
 export function useRealWorktrees(projects: Project[], tasks: Task[], refreshKey: number): { data: WorktreeRow[]; loading: boolean } {
   const [data, setData] = useState<WorktreeRow[]>([])
@@ -151,25 +152,6 @@ export function diffStatOf(taskId: string): DiffStat | undefined {
   return stats.get(taskId)?.stat
 }
 
-// One timer for everyone: it ticks while any shown task's agent is working.
-let tick = 0
-let tickTimer: ReturnType<typeof setInterval> | null = null
-let workingViewers = 0
-function watchWorking(on: boolean): () => void {
-  if (!on) return () => {}
-  if (workingViewers++ === 0)
-    tickTimer = setInterval(() => {
-      tick++
-      statsChanged()
-    }, WORKING_EVERY)
-  return () => {
-    if (--workingViewers === 0 && tickTimer) {
-      clearInterval(tickTimer)
-      tickTimer = null
-    }
-  }
-}
-
 /**
  * Real added/deleted/changed-file counts for the active tasks backed by a real repo and worktree, keyed
  * by task id - read again as their agents work, and shared with every other place showing them.
@@ -183,8 +165,8 @@ export function useRealDiffStats(tasks: Task[], projects: Project[]): Record<str
     () => statVersion
   )
   const real = tasks.filter((t) => t.worktreePath && t.col !== 'done' && projects.find((p) => p.id === t.projectId)?.repoPath)
-  const working = real.some((t) => t.st === 'working')
-  useEffect(() => watchWorking(working), [working])
+  // (One shared clock for every place showing counts; it runs while one of them has a working agent.)
+  const tick = useTicker(WORKING_EVERY, real.some((t) => t.st === 'working'))
   const keys = real.map((t) => [t, diffStatKey(t, projects, tick)] as const)
   const sig = keys.map(([t, k]) => `${t.id}=${k}`).join('|')
   useEffect(() => {

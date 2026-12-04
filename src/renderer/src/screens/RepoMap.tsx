@@ -1,3 +1,4 @@
+import { every } from '../lib/ticker'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { useConflicts } from '../lib/conflicts'
@@ -60,10 +61,10 @@ function MapBody({ project, onProject }: { project: Project; onProject: (id: str
         .catch(() => {})
     }
     poll()
-    const t = setInterval(poll, 3000)
+    const t = every(3000, poll)
     return () => {
       live = false
-      clearInterval(t)
+      t()
     }
   }, [project.id])
   useLayoutEffect(() => {

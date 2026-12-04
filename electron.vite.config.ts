@@ -35,6 +35,10 @@ export default defineConfig({
     },
     plugins: [react()],
     // (Voice input's engine runs in a module worker.)
-    worker: { format: 'es' }
+    worker: { format: 'es' },
+    // Minified (a third of the size, so it loads faster), keeping functions' and classes' names - error
+    // reports and the logs still say which component it was.
+    build: { minify: 'esbuild' },
+    esbuild: { keepNames: true }
   }
 })

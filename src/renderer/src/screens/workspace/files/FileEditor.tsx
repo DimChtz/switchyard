@@ -8,7 +8,7 @@ import { agentShort } from '../../../lib/derive'
 import { Button, Menu, TipNote, TipRows, TipTitle, Tooltip, type MenuItem } from '../../../components/ui'
 import { errText } from '../../../lib/errors'
 import { isMac, keyLabel, revealLabel } from '../../../lib/keys'
-import { useAppStore } from '../../../store/AppStore'
+import { useAppStore, useDispatch } from '../../../store/AppStore'
 import { wsOpen } from '../../../lib/wsStore'
 import { useFiles } from './FilesContext'
 import { useChangesMaybe } from '../changes/ChangesContext'
@@ -26,7 +26,7 @@ import type { Blame } from '@shared/types'
 let blameShown = false
 
 export function FileEditor({ path, visible }: { path: string; visible: boolean }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const f = useFiles()
   const { task } = f
   const viewRef = useRef<EditorView | null>(null)

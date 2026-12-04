@@ -1,3 +1,4 @@
+import { every } from './ticker'
 import { useEffect, useSyncExternalStore } from 'react'
 import { dayOf } from '@shared/usage'
 import type { ActivityLog, Prefs } from '@shared/types'
@@ -61,8 +62,8 @@ export function useSummaryAnnouncement(prefs: Pick<Prefs, 'dailySummary' | 'summ
       if (news) announce()
     }
     check()
-    const t = setInterval(check, 60_000)
-    return () => clearInterval(t)
+    const t = every(60_000, check)
+    return () => t()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.dailySummary, prefs.summaryAt, !!current])
 }

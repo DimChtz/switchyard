@@ -1,3 +1,4 @@
+import { every } from '../lib/ticker'
 import React, { useCallback, useEffect, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
@@ -46,8 +47,8 @@ export function PullRequests(): React.JSX.Element {
   // Now, and every two minutes while it's open.
   useEffect(() => {
     load()
-    const t = setInterval(load, 120_000)
-    return () => clearInterval(t)
+    const t = every(120_000, load)
+    return () => t()
   }, [load])
 
   const taskOf = (project: Project, pr: OpenPr): Task | undefined =>

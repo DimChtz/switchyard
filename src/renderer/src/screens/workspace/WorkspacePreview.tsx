@@ -1,5 +1,6 @@
+import { every } from '../../lib/ticker'
 import React, { useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { useAppStore, useDispatch } from '../../store/AppStore'
 import { TerminalView } from '../../components/TerminalView'
 import { projectEnv } from '../../lib/agentControl'
 import type { Project, Task } from '@shared/types'
@@ -47,10 +48,10 @@ export function WorkspacePreview({ task, project }: { task: Task; project: Proje
       )
     }
     check()
-    const t = setInterval(check, 3000)
+    const t = every(3000, check)
     return () => {
       cancelled = true
-      clearInterval(t)
+      t()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reposKey, task.id])
@@ -97,7 +98,7 @@ export function WorkspacePreview({ task, project }: { task: Task; project: Proje
 }
 
 function PreviewPane({ task, project, cwd, sessionId }: { task: Task; project: Project; cwd: string | null; sessionId: string }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const [state, setState] = useState<'loading' | 'idle' | 'running' | 'exited'>('loading')
   const [url, setUrl] = useState<string | null>(null)
   const [exitCode, setExitCode] = useState<number | null>(null)
@@ -140,10 +141,10 @@ function PreviewPane({ task, project, cwd, sessionId }: { task: Task; project: P
   // While nothing runs: an agent may start the server (its start_dev_server tool).
   useEffect(() => {
     if (state !== 'idle') return
-    const t = setInterval(() => {
+    const t = every(2000, () => {
       window.api.pty.info(sessionId).then((info) => info?.running && setState('running'))
-    }, 2000)
-    return () => clearInterval(t)
+    })
+    return () => t()
   }, [state, sessionId])
 
   // A project added before its stack was recognised has no dev command yet -

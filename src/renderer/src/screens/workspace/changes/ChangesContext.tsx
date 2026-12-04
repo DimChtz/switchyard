@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../../store/AppStore'
+import { shallowEqual, useAppSelector, useDispatch } from '../../../store/AppStore'
 import { agentShort } from '../../../lib/derive'
 import { errText } from '../../../lib/errors'
 import { commitMessageFor, pushTask } from '../../../lib/taskActions'
@@ -144,7 +144,9 @@ export function useChanges(): ChangesApi {
 
 /** The task's changes: its files' diffs against the base, viewed marks, review comments, commits. */
 export function ChangesProvider({ task, project, root, children }: { task: Task; project: Project; root: string; children: React.ReactNode }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+  // (The slice it shows: other tasks' activity doesn't re-render it.)
+  const dispatch = useDispatch()
+  const state = useAppSelector((s) => ({ prefs: s.prefs, projects: s.projects }), shallowEqual)
   // Each repository's worktree; in a task folder, a file's path starts with its repository's folder.
   const checkouts = checkoutsOf(task, state.projects).filter((c) => c.path)
   const checkoutsKey = checkouts.map((c) => c.path).join('|')

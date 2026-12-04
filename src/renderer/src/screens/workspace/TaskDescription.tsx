@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useAppStore } from '../../store/AppStore'
+import { useDispatch } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
 import { MarkdownView, useLiveLinks } from '../../components/MarkdownField'
 import type { Task } from '@shared/types'
@@ -9,7 +9,7 @@ const CLAMP = 110
 
 /** The task's description, rendered: its start, all of it on request; written in the task sheet. */
 export function TaskDescription({ task }: { task: Task }): React.JSX.Element {
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const links = useLiveLinks()
   const [open, setOpen] = useState(false)
   const [long, setLong] = useState(false)

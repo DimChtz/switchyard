@@ -6,7 +6,7 @@ import { plural } from '../../../lib/summary'
 import { highlightLines, segmentsOf } from '../../../lib/diffView'
 import { parseConflicts, resolveConflict, type Choice, type Part } from '../../../lib/mergeConflicts'
 import { wsOpen } from '../../../lib/wsStore'
-import { useAppStore } from '../../../store/AppStore'
+import { useDispatch } from '../../../store/AppStore'
 import { sidesOf, useChanges } from './ChangesContext'
 import './diff.css'
 
@@ -16,7 +16,7 @@ const AROUND = 3
 /** A conflicted file: each conflict's two sides, settled one at a time (or the file taken whole from a side). */
 export function ConflictTab({ path }: { path: string }): React.JSX.Element {
   const ch = useChanges()
-  const { dispatch } = useAppStore()
+  const dispatch = useDispatch()
   const s = ch.sync
   const prefix = s?.dir ? `${s.dir}/` : ''
   const entry = s?.files.find((f) => prefix + f.path === path) ?? null

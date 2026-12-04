@@ -6,6 +6,8 @@ import { revealLabel } from './keys'
 import { errText } from './errors'
 import { shortcut } from './shortcuts'
 import { taskRoot } from './multiRepo'
+import { cantFork } from './agentSessions'
+import { askFork } from '../components/ForkTaskModal'
 
 type Dispatch = (action: Action) => void
 
@@ -81,7 +83,9 @@ export function taskMenuItems(
             }
           }
         ]
-      : [])
+      : []),
+    // Another way from here: its work and conversation copied to a new task (beside it).
+    ...(task.col !== 'done' && !cantFork(task) ? [{ label: 'Fork…', onClick: () => askFork(task.id) }] : [])
   ]
   const copies: MenuItem[] = [
     { label: 'Copy key', onClick: () => window.api.sys.copy(task.key) },

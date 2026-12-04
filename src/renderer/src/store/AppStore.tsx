@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { addNotice as recordNotice, loadNotices, recordError } from '../lib/notices'
 import { dueForPark, summaryDue } from '../lib/autoPark'
 import { startUpdateWatch } from '../lib/updates'
@@ -39,7 +39,18 @@ interface Ctx {
   dispatch: React.Dispatch<Action>
 }
 
-const StoreContext = createContext<Ctx | null>(null)
+/**
+ * The store as components see it: the state now, a way to hear of changes, and dispatch. It never
+ * changes itself, so a change re-renders only what subscribed (useAppStore: everything; useAppSelector:
+ * when its slice changed) - not the whole tree under the provider.
+ */
+interface Bus {
+  get: () => AppState
+  subscribe: (cb: () => void) => () => void
+  dispatch: React.Dispatch<Action>
+}
+
+const StoreContext = createContext<Bus | null>(null)
 
 /** Tasks finishing because their pull requests merged: one after another (see below). */
 let autoFinish: Promise<unknown> = Promise.resolve()
@@ -876,11 +887,80 @@ ${u.ask}` : ''}`, task.id, actions)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.start?.phase, state.start?.step, state.start?.worktreePath, state.start?.setup?.status, state.start?.error])
 
-  return <StoreContext.Provider value={{ state, dispatch }}>{children}</StoreContext.Provider>
+  // Development: the store's dispatch from the DevTools console (measuring, trying actions).
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __syDispatch: typeof dispatch }).__syDispatch = dispatch
+  }, [dispatch])
+
+  // Told after the change is committed (before paint), so subscribers render with it.
+  const listeners = useRef(new Set<() => void>())
+  const bus = useRef<Bus | null>(null)
+  if (!bus.current)
+    bus.current = {
+      get: () => stateRef.current,
+      subscribe: (cb) => {
+        listeners.current.add(cb)
+        return () => listeners.current.delete(cb)
+      },
+      dispatch
+    }
+  useLayoutEffect(() => {
+    listeners.current.forEach((f) => f())
+  }, [state])
+
+  return <StoreContext.Provider value={bus.current}>{children}</StoreContext.Provider>
 }
 
+function useBus(): Bus {
+  const bus = useContext(StoreContext)
+  if (!bus) throw new Error('useAppStore must be used within AppStoreProvider')
+  return bus
+}
+
+/** The whole state and dispatch: re-renders on every change (prefer useAppSelector in what's shown many times). */
 export function useAppStore(): Ctx {
-  const ctx = useContext(StoreContext)
-  if (!ctx) throw new Error('useAppStore must be used within AppStoreProvider')
-  return ctx
+  const bus = useBus()
+  const state = useSyncExternalStore(bus.subscribe, bus.get)
+  return useMemo(() => ({ state, dispatch: bus.dispatch }), [state, bus])
+}
+
+/** Dispatch alone: never re-renders. */
+export function useDispatch(): React.Dispatch<Action> {
+  return useBus().dispatch
+}
+
+/** The state now, read when needed (a menu being opened, a click) - never re-renders. */
+export function useGetState(): () => AppState {
+  return useBus().get
+}
+
+/** Same arrays (and objects) item by item / key by key. */
+export function shallowEqual<T>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => Object.is(x, b[i]))
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const ka = Object.keys(a as object)
+    const kb = Object.keys(b as object)
+    return ka.length === kb.length && ka.every((k) => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  }
+  return false
+}
+
+/**
+ * A slice of the state: re-renders only when it changed (Object.is, or `equal` - shallowEqual for a
+ * derived array or object). The selector may change each render (it's read through a ref).
+ */
+export function useAppSelector<T>(select: (s: AppState) => T, equal: (a: T, b: T) => boolean = Object.is): T {
+  const bus = useBus()
+  const selectRef = useRef(select)
+  selectRef.current = select
+  const last = useRef<{ has: boolean; v: T }>({ has: false, v: undefined as T })
+  const get = useCallback((): T => {
+    const v = selectRef.current(bus.get())
+    if (last.current.has && equal(last.current.v, v)) return last.current.v
+    last.current = { has: true, v }
+    return v
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bus])
+  return useSyncExternalStore(bus.subscribe, get)
 }

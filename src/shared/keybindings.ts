@@ -112,6 +112,13 @@ export function keyCommands(mac: boolean): KeyCommand[] {
     { id: 'ws-split-right', title: 'Split editor right', category: 'Workspace', key: `${mod}+\\`, when: mac ? 'workspace' : 'workspace && !terminalFocus' },
     { id: 'ws-split-down', title: 'Split editor down', category: 'Workspace', key: `${mod}+shift+\\`, when: mac ? 'workspace' : 'workspace && !terminalFocus' },
     { id: 'ws-new-terminal', title: 'New terminal', category: 'Workspace', when: 'workspace' },
+    { id: 'ws-browser', title: 'New browser tab', category: 'Workspace', when: 'workspace' },
+    { id: 'task-fork', title: 'Fork this task (try another way from here)', category: 'Workspace', when: 'workspace' },
+    { id: 'task-handoff', title: 'Fresh agent session from a handoff (context nearly full)', category: 'Workspace', when: 'workspace' },
+    // Two tasks side by side.
+    { id: 'task-to-side', title: 'Open the previous task to the side', category: 'Workspace', key: `${mod}+alt+\\`, when: 'workspace' },
+    { id: 'task-focus-other', title: 'Focus the other task (side by side)', category: 'Workspace', key: `${mod}+alt+o`, when: 'workspace' },
+    { id: 'task-close-side', title: 'Close this side (the other task stays)', category: 'Workspace', key: `${mod}+alt+w`, when: 'workspace' },
     { id: 'ws-message', title: 'Message the agent', category: 'Workspace', key: `${mod}+.`, when: 'workspace' },
     { id: 'search-files', title: 'Search in files', category: 'Workspace', key: `${mod}+shift+f`, when: 'workspace' },
     { id: 'agent-approve', title: 'Approve the waiting agent', category: 'Agents', key: 'y', when: 'agents || workspace' },

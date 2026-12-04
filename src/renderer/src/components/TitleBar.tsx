@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { useAppStore } from '../store/AppStore'
+import { useAppSelector, useDispatch } from '../store/AppStore'
 import { isMac, keyLabel } from '../lib/commands'
 import { Menu, type MenuItem } from './ui'
 import type { MenuEntry, MenuModel } from '@shared/types'
@@ -26,22 +26,30 @@ const VIEW_TITLE: Record<string, string> = {
   processes: 'Processes'
 }
 
-export function TitleBar({ menus, run }: { menus: MenuModel[]; run: (id: string) => void }): React.JSX.Element {
-  const { state, dispatch } = useAppStore()
+function TitleBarImpl({ menus, run }: { menus: MenuModel[]; run: (id: string) => void }): React.JSX.Element {
+  // (Only what it shows: a task's activity doesn't re-render the title bar.)
+  const dispatch = useDispatch()
+  const view = useAppSelector((s) => s.view)
+  const zen = useAppSelector((s) => s.zen)
+  const workspaceTaskId = useAppSelector((s) => (s.view === 'workspace' ? s.taskId : null))
+  const canBack = useAppSelector((s) => canGo(s, -1))
+  const canForward = useAppSelector((s) => canGo(s, 1))
+  const title = useAppSelector((s) => {
+    if (s.view === 'workspace' && s.taskId) {
+      const t = s.tasks.find((x) => x.id === s.taskId)
+      if (t) return t.title
+    }
+    if (s.view === 'board' && s.projectId) {
+      const p = s.projects.find((x) => x.id === s.projectId)
+      if (p) return p.name
+    }
+    return VIEW_TITLE[s.view] ?? ''
+  })
   const sidebarMini = useSidebarMini()
-  const task = state.view === 'workspace' ? state.tasks.find((t) => t.id === state.taskId) : undefined
   const [open, setOpen] = useState<number | null>(null)
   // Moved to with ← / →: the first item is highlighted, as in a native menu bar.
   const [viaKeyboard, setViaKeyboard] = useState(false)
 
-  let title = VIEW_TITLE[state.view] ?? ''
-  if (state.view === 'workspace' && state.taskId) {
-    if (task) title = task.title
-  }
-  if (state.view === 'board' && state.projectId) {
-    const project = state.projects.find((p) => p.id === state.projectId)
-    if (project) title = project.name
-  }
 
   return (
     <>
@@ -105,19 +113,19 @@ export function TitleBar({ menus, run }: { menus: MenuModel[]; run: (id: string)
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 2, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            <NavButton dir={-1} enabled={canGo(state, -1)} title={`Go back${inParens('go-back')}`} onClick={() => run('go-back')} />
-            <NavButton dir={1} enabled={canGo(state, 1)} title={`Go forward${inParens('go-forward')}`} onClick={() => run('go-forward')} />
+            <NavButton dir={-1} enabled={canBack} title={`Go back${inParens('go-back')}`} onClick={() => run('go-back')} />
+            <NavButton dir={1} enabled={canForward} title={`Go forward${inParens('go-forward')}`} onClick={() => run('go-forward')} />
           </div>
           <CommandCenter title={title} onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })} />
           {/* As wide as the buttons, so the box stays in the middle. */}
           <span style={{ width: 46, flex: 'none' }} />
         </div>
         <div style={{ justifySelf: 'end', display: 'flex', alignItems: 'center', gap: 1, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          {task && state.view === 'workspace' && !state.zen ? <LayoutButtons task={task} /> : null}
+          {workspaceTaskId && view === 'workspace' && !zen ? <LayoutButtons taskId={workspaceTaskId} /> : null}
           <BarIcon title={`Toggle sidebar${inParens('toggle-sidebar')}`} onClick={() => run('toggle-sidebar')}>
             <rect x="1.5" y="2" width="11" height="10" rx="1.5" />
             <path d="M5 2v10" />
-            <rect x="2" y="2.5" width="2.6" height="9" fill="currentColor" stroke="none" opacity={sidebarMini || state.zen ? 0 : 1} />
+            <rect x="2" y="2.5" width="2.6" height="9" fill="currentColor" stroke="none" opacity={sidebarMini || zen ? 0 : 1} />
           </BarIcon>
         </div>
       </div>
@@ -298,3 +306,6 @@ function TopMenu({
     </div>
   )
 }
+
+/** (Memoized: it re-renders for what it reads of the store, not with the app around it.) */
+export const TitleBar = React.memo(TitleBarImpl)

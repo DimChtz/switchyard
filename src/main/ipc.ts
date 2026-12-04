@@ -21,6 +21,8 @@ import * as repos from './services/repos'
 import * as system from './services/system'
 import * as hooks from './services/hooks'
 import * as transcript from './services/transcript'
+import { insightFor } from './services/agentInsightTask'
+import { forkClaudeSession, handoffFile, handoffReady } from './services/agentHandoff'
 import * as notes from './services/notes'
 import * as attachments from './services/attachments'
 import type { FileSource } from './services/attachments'
@@ -206,6 +208,7 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.gitPruneWorktrees, (_e, repoPath: string) => git.pruneWorktrees(repoPath))
   ipcMain.handle(IPC.gitIsCheckout, (_e, path: string) => git.isWorktree(path))
+  ipcMain.handle(IPC.gitForkWorktree, (_e, repoPath: string, fromPath: string, branch: string) => git.forkWorktree(repoPath, fromPath, branch))
   ipcMain.handle(IPC.gitWorktreeStatus, (_e, worktreePath: string, baseBranch: string) =>
     git.getWorktreeStatus(worktreePath, baseBranch)
   )
@@ -329,6 +332,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.evidenceImage, (_e, path: string) => evidenceImage(path))
   team.start()
   ipcMain.handle(IPC.agentsTranscript, (_e, path: string) => transcript.summarize(path))
+  ipcMain.handle(IPC.agentsInsight, (_e, taskId: string) => insightFor(taskId))
+  ipcMain.handle(IPC.agentsForkSession, (_e, transcript: string, cwd: string) => forkClaudeSession(transcript, cwd))
+  ipcMain.handle(IPC.agentsHandoffFile, (_e, taskId: string) => handoffFile(taskId))
+  ipcMain.handle(IPC.agentsHandoffReady, (_e, path: string) => handoffReady(path))
   agentStatus.start()
   limits.start()
   hooks.onHookEvent(agentStatus.fromHook)
