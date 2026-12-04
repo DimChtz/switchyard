@@ -7,7 +7,7 @@ import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../store
 import { useHover } from '../lib/useHover'
 import { needsYou, statusColor, statusLabel } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
-import { IconButton, Menu, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
+import { IconButton, Menu, Tooltip, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
 import { scratchId } from '@shared/scratch'
 import { inParens, shortcut } from '../lib/shortcuts'
@@ -20,6 +20,8 @@ import { useRenderCount } from '../lib/perf'
 import { CONTEXT_WARN, contextShare, useAgentInsight } from '../lib/agentInsight'
 import { todoProgress } from '../screens/workspace/terminal/AgentInsightView'
 import { openToSide, TASK_DRAG_TYPE } from '../lib/taskSplit'
+import { columnName } from '../lib/boardPrefs'
+import { TaskHoverCard } from './TaskHoverCard'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
   projects: (
@@ -236,7 +238,9 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
   const [hover, hoverProps] = useHover()
   const task = useAppSelector((s) => s.tasks.find((t) => t.id === taskId))!
   const projects = useAppSelector((s) => s.projects)
-  const projectName = useAppSelector((s) => (pinned ? (s.projects.find((p) => p.id === task.projectId)?.name ?? '') : ''))
+  const projectName = useAppSelector((s) => s.projects.find((p) => p.id === task.projectId)?.name ?? '')
+  const column = useAppSelector((s) => columnName(prefsFor(s, task.projectId), task.col))
+  const forkedFrom = useAppSelector((s) => (task.forkedFrom ? (s.tasks.find((t) => t.id === task.forkedFrom)?.key ?? null) : null))
   const stats = useRealDiffStats([task], projects)[task.id]
   const insight = useAgentInsight(task)
   const todo = todoProgress(insight)
@@ -249,19 +253,23 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
   })
   const label = task.st === 'done' ? 'done' : task.agentKind ? statusLabel(task) || 'stopped' : ''
   const waiting = needsYou(task)
-  const meta: React.ReactNode[] = []
-  if (task.agentKind) meta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
-  if (todo && task.col !== 'done') meta.push(<span key="t" title={todo.current ? `Now: ${todo.current}` : undefined} style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{todo.done}/{todo.total}</span>)
-  if (full !== null && full >= CONTEXT_WARN && task.col !== 'done' && (task.st === 'working' || task.st === 'waiting')) meta.push(<span key="c" title="Its context window is nearly full - it compacts soon. Right-click → Fork, or the Inbox: a fresh session from a handoff." style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>ctx {Math.round(full * 100)}%</span>)
-  if (task.pr) meta.push(<span key="p" style={{ color: prColor(task.pr.state) }}>PR{task.pr.number ? ` #${task.pr.number}` : ''}</span>)
+  // Two lines under the title: its agent (state, to-dos, context), then its work (pull request, changes).
+  const agentMeta: React.ReactNode[] = []
+  if (task.agentKind) agentMeta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
+  if (todo && task.col !== 'done') agentMeta.push(<span key="t" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{todo.done}/{todo.total}</span>)
+  if (full !== null && full >= CONTEXT_WARN && task.col !== 'done' && (task.st === 'working' || task.st === 'waiting')) agentMeta.push(<span key="c" style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>ctx {Math.round(full * 100)}%</span>)
+  const workMeta: React.ReactNode[] = []
+  if (task.pr) workMeta.push(<span key="p" style={{ color: prColor(task.pr.state) }}>PR{task.pr.number ? ` #${task.pr.number}` : ''}</span>)
   if (stats && (stats.added || stats.deleted)) {
-    meta.push(
+    workMeta.push(
       <span key="d" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
         <span style={{ color: 'var(--c-green)' }}>+{stats.added}</span> <span style={{ color: 'var(--c-red)' }}>−{stats.deleted}</span>
       </span>
     )
   }
+  const card = <TaskHoverCard task={task} project={projectName} column={column} stats={stats} insight={insight} forkedFrom={forkedFrom} />
   return (
+    <Tooltip content={card} side maxWidth={360}>
     <div
       onClick={(e) => {
         // Alt-click: next to the task that's open (as VS Code's "open to the side").
@@ -276,9 +284,6 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
         e.dataTransfer.effectAllowed = 'copy'
         e.dataTransfer.setData(TASK_DRAG_TYPE, taskId)
       }}
-      title={`${task.key} · ${task.title}${task.branch ? `
-${task.branch}` : ''}
-Alt-click (or drag it onto the workspace) to open it beside the open task`}
       {...hoverProps}
       style={{
         display: 'flex',
@@ -296,28 +301,36 @@ Alt-click (or drag it onto the workspace) to open it beside the open task`}
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title}</span>
           {pinned ? (
-            <span title={projectName} style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
+            <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
               {task.key}
             </span>
           ) : task.st === 'done' ? (
             <span style={{ font: '10.5px var(--font-mono)', color: statusColor(task.st), flex: 'none' }}>✓</span>
           ) : null}
         </span>
-        {meta.length ? (
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, font: '11px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
-            {meta.map((m, i) => (
-              <React.Fragment key={i}>
-                {i ? <span style={{ color: 'var(--t5)' }}>·</span> : null}
-                {m}
-              </React.Fragment>
-            ))}
-          </span>
-        ) : null}
+        <MetaLine items={agentMeta} />
+        <MetaLine items={workMeta} />
       </span>
       {ctx.menu}
     </div>
+    </Tooltip>
   )
 })
+
+/** A line of a task row's facts, dot-separated. */
+function MetaLine({ items }: { items: React.ReactNode[] }): React.JSX.Element | null {
+  if (!items.length) return null
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6, font: '11px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
+      {items.map((m, i) => (
+        <React.Fragment key={i}>
+          {i ? <span style={{ color: 'var(--t5)' }}>·</span> : null}
+          {m}
+        </React.Fragment>
+      ))}
+    </span>
+  )
+}
 
 function prColor(state: string | null | undefined): string {
   // (As the workspace header's.)

@@ -25,6 +25,8 @@ interface Tip {
   x: number
   y: number
   maxWidth: number
+  /** By the anchor's right edge (a sidebar row) instead of under it. */
+  side: boolean
 }
 
 let current: Tip | null = null
@@ -51,13 +53,14 @@ function clearTimers(): void {
 interface TipOptions {
   interactive?: boolean
   maxWidth?: number
+  side?: boolean
 }
 
 /** Shows `content` for `anchor` (after the wait, unless one was just showing). */
 export function showTip(anchor: HTMLElement, content: React.ReactNode, opts: TipOptions = {}): void {
   if (quietAnchor === anchor) return
   clearTimers()
-  const tip = (): Tip => ({ anchor, content, interactive: !!opts.interactive, x: mouse.x, y: mouse.y, maxWidth: opts.maxWidth ?? 360 })
+  const tip = (): Tip => ({ anchor, content, interactive: !!opts.interactive, x: mouse.x, y: mouse.y, maxWidth: opts.maxWidth ?? 360, side: !!opts.side })
   if (current?.anchor === anchor) return set({ ...current, content })
   if (current || Date.now() - hiddenAt < WARM) return set(tip())
   timer = setTimeout(() => set(tip()), DELAY)
@@ -94,11 +97,13 @@ export function Tooltip({
   content,
   interactive,
   maxWidth,
+  side,
   children
 }: {
   content: React.ReactNode
   interactive?: boolean
   maxWidth?: number
+  side?: boolean
   children: React.ReactElement<React.HTMLAttributes<HTMLElement>>
 }): React.JSX.Element {
   const props = children.props
@@ -106,7 +111,7 @@ export function Tooltip({
     'data-sy-tip': '',
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
       props.onMouseEnter?.(e)
-      if (content) showTip(e.currentTarget, content, { interactive, maxWidth })
+      if (content) showTip(e.currentTarget, content, { interactive, maxWidth, side })
     },
     onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
       props.onMouseLeave?.(e)
@@ -251,6 +256,11 @@ function TipBox({ tip }: { tip: Tip }): React.JSX.Element {
     const r = tip.anchor.getBoundingClientRect()
     const w = box.offsetWidth
     const h = box.offsetHeight
+    if (tip.side) {
+      // Beside it, top-aligned with it (kept on screen).
+      const left = r.right + GAP + w <= window.innerWidth - EDGE ? r.right + GAP : Math.max(EDGE, r.left - GAP - w)
+      return setPos({ left, top: Math.max(EDGE, Math.min(r.top - 4, window.innerHeight - h - EDGE)) })
+    }
     // A tall anchor (a card, a list row): by the mouse rather than under all of it.
     const tall = r.height > 48
     const below = tall ? tip.y + 18 : r.bottom + GAP

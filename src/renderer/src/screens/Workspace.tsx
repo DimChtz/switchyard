@@ -6,7 +6,7 @@ import { clock, statusColor, statusLabel, timeAgo, wakeAt } from '../lib/status'
 import { checksMessage, prSummary, reviewMessage } from '@shared/pr'
 import { agentShort } from '../lib/derive'
 import { WorkspaceBench } from './workspace/WorkspaceBench'
-import { Button, IconButton, Menu, confirm, type MenuAnchor, type MenuItem } from '../components/ui'
+import { IconButton, Menu, confirm, type MenuAnchor, type MenuItem } from '../components/ui'
 import { taskMenuItems } from '../lib/menus'
 import { attachRepo, commitMessageFor, discoverPr, finishGone, finishWithPr, mergeTask, openPullRequest, pushTask, recreateWorktree, reviewReady, taskDirty } from '../lib/taskActions'
 import { finishTask } from '../lib/finishTask'
@@ -385,7 +385,6 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
   // Pull request: for a pushed-able task branch on a remote.
   const canPr = !!remote && hasWorktree && (task.col === 'review' || task.col === 'progress')
   const prLabel = busy === 'pr' ? 'Opening PR…' : 'Open PR'
-  const pushLabel = busy === 'push' ? 'Pushing…' : `Push ${unpushed}`
 
   // The header's breadcrumbs: a project (or a column of it) - its board with this task picked out, or a jump to another task there.
   const crumbItems = (p: Project, col: Task['col'] | null): MenuItem[] => {
@@ -411,12 +410,31 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
     return [board, ...others.map((t, i) => jump(t, i === 0)), ...scratch]
   }
 
-  const menuItems = taskMenuItems(task, project, prefsFor(state, task.projectId), dispatch, {
+  // What moves the task on (its stage, its branch, its agent) - first in the ⋯ menu.
+  const handleItems: MenuItem[] = [
+    ...(primaryLabel ? [{ label: primaryLabel, shortcut: primaryKey, disabled: !!busy, onClick: primary }] : []),
+    ...(task.pr
+      ? task.pr.state === 'OPEN' && unpushed > 0
+        ? [{ label: busy === 'push' ? 'Pushing…' : `Push ${unpushed} commit${unpushed === 1 ? '' : 's'} to the PR`, disabled: !!busy, onClick: () => run('push') }]
+        : []
+      : canPr && remote?.github
+        ? [{ label: prLabel, sub: `into ${base}`, disabled: !!busy, onClick: () => run('pr') }]
+        : canPr
+          ? [{ label: busy === 'push' ? 'Pushing…' : `Push ${task.branch}`, disabled: !!busy, onClick: () => run('push') }]
+          : []),
+    ...(task.st === 'working'
+      ? [{ label: 'Pause agent', onClick: () => dispatch({ type: 'PAUSE_TASK', taskId: task.id }) }]
+      : task.st === 'paused'
+        ? [{ label: 'Resume agent', onClick: () => dispatch({ type: 'RESUME_TASK', taskId: task.id }) }]
+        : [])
+  ]
+  const restItems = taskMenuItems(task, project, prefsFor(state, task.projectId), dispatch, {
     projects: state.projects,
     inWorkspace: true,
     rename: () => setRenaming(task.title),
     editDesc: () => dispatch({ type: 'OPEN_TASK_SHEET', taskId: task.id })
   })
+  const menuItems: MenuItem[] = handleItems.length && restItems.length ? [...handleItems, { ...restItems[0], separatorBefore: true }, ...restItems.slice(1)] : [...handleItems, ...restItems]
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -525,39 +543,6 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
           </span>
           <ContextRing task={task} />
         </span>
-        {task.st === 'working' ? (
-          <Button onClick={() => dispatch({ type: 'PAUSE_TASK', taskId: task.id })}>{compact ? 'Pause' : 'Pause agent'}</Button>
-        ) : task.st === 'paused' ? (
-          <Button onClick={() => dispatch({ type: 'RESUME_TASK', taskId: task.id })}>{compact ? 'Resume' : 'Resume agent'}</Button>
-        ) : null}
-        {task.pr ? (
-          <>
-            <Button onClick={() => openWeb(task.pr!.url, task.id)} title={`${task.pr.url} - opens in a tab here`}>
-              PR {task.pr.number ? `#${task.pr.number}` : ''}
-              <span style={{ font: '11px var(--font-mono)', color: prColor(task.pr.state) }}>{(task.pr.state ?? 'open').toLowerCase()} ↗</span>
-            </Button>
-            {Object.entries(task.repoPrs ?? {}).map(([repoId, pr]) => (
-              <Button key={repoId} onClick={() => openWeb(pr.url, task.id)} title={`${pr.url} - opens in a tab here`}>
-                {state.projects.find((p) => p.id === repoId)?.name ?? repoId} {pr.number ? `#${pr.number}` : ''}
-                <span style={{ font: '11px var(--font-mono)', color: prColor(pr.state) }}>{(pr.state ?? 'open').toLowerCase()} ↗</span>
-              </Button>
-            ))}
-            {task.pr.state === 'OPEN' && unpushed > 0 ? <Button onClick={() => run('push')}>{pushLabel}</Button> : null}
-          </>
-        ) : canPr && remote?.github ? (
-          <Button onClick={() => run('pr')} title={`Push ${task.branch} and open a pull request into ${base}`}>
-            {prLabel}
-          </Button>
-        ) : canPr ? (
-          <Button onClick={() => run('push')} title={`Push ${task.branch} to origin`}>
-            {busy === 'push' ? 'Pushing…' : 'Push'}
-          </Button>
-        ) : null}
-        {primaryLabel ? (
-          <Button variant={pane && !pane.focused ? 'secondary' : 'primary'} hint={pane && !pane.focused ? undefined : primaryKey} disabled={!!busy} onClick={primary}>
-            {primaryLabel}
-          </Button>
-        ) : null}
         {pane ? (
           <IconButton title="Close this side (the other task stays)" onClick={pane.onClose}>
             <svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
@@ -704,7 +689,7 @@ function TaskAlerts({ task }: { task: Task }): React.JSX.Element | null {
   }
   const [behind, recheck] = useParentAhead(task)
   if (behind) lines.push(<StackLine key="stack" task={task} behind={behind} onUpdated={recheck} />)
-  if (task.pr && task.pr.state !== 'MERGED' && task.pr.state !== 'CLOSED') lines.push(<PrLine key="pr" task={task} />)
+  if (task.pr) lines.push(<PrLine key="pr" task={task} />)
   if (!lines.length) return null
   return <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-panel)' }}>{lines}</div>
 }
@@ -773,8 +758,36 @@ function PrLine({ task }: { task: Task }): React.JSX.Element | null {
       .then((details) => details && dispatch({ type: 'SET_PR_DETAILS', taskId: task.id, details }))
       .finally(() => setLoading(false))
   }, [task.pr, task.worktreePath, task.id, dispatch])
-  useEffect(refresh, [task.pr?.url]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!d) return null
+  const open = !!task.pr && task.pr.state !== 'MERGED' && task.pr.state !== 'CLOSED'
+  useEffect(() => {
+    if (open) refresh()
+  }, [task.pr?.url]) // eslint-disable-line react-hooks/exhaustive-deps
+  const projects = useAppSelector((s) => s.projects)
+  if (!task.pr) return null
+  const pr = task.pr
+  const others = Object.entries(task.repoPrs ?? {})
+  const links = (
+    <>
+      <PrLink url={pr.url} taskId={task.id} label={`PR${pr.number ? ` #${pr.number}` : ''}`} />
+      {others.map(([repoId, p]) => (
+        <React.Fragment key={repoId}>
+          <span style={{ color: 'var(--t5)' }}>·</span>
+          <PrLink url={p.url} taskId={task.id} label={`${projects.find((x) => x.id === repoId)?.name ?? repoId}${p.number ? ` #${p.number}` : ''}`} />
+          {p.state && p.state !== 'OPEN' ? <span style={{ color: prColor(p.state) }}>{p.state.toLowerCase()}</span> : null}
+        </React.Fragment>
+      ))}
+    </>
+  )
+  // Merged or closed - or not read yet: just where it is.
+  if (!open || !d) {
+    return (
+      <AlertLine color={prColor(pr.state)} icon="⇅" title={pr.url}>
+        {links}
+        <span style={{ color: 'var(--t5)' }}>·</span>
+        <span>{open ? (loading ? 'checking…' : 'open') : (pr.state ?? '').toLowerCase()}</span>
+      </AlertLine>
+    )
+  }
   const sum = prSummary(d)
   const color = sum.tone === 'fail' ? 'var(--c-red)' : sum.tone === 'pending' ? 'var(--c-amber)' : sum.tone === 'pass' ? 'var(--c-green)' : 'var(--t3)'
   const checks = checksMessage(d)
@@ -784,8 +797,12 @@ function PrLine({ task }: { task: Task }): React.JSX.Element | null {
   const agent = agentShort(task.agentKind) || 'the agent'
   return (
     <AlertLine color={color} icon="⇅" title={`Pull request #${d.number} - checked ${timeAgo(d.at)}`}>
-      PR #{d.number} · {sum.text}
-      {d.comments.length ? ` · ${d.comments.length} comment${d.comments.length > 1 ? 's' : ''}` : ''}
+      {links}
+      <span style={{ color: 'var(--t5)' }}>·</span>
+      <span>
+        {sum.text}
+        {d.comments.length ? ` · ${d.comments.length} comment${d.comments.length > 1 ? 's' : ''}` : ''}
+      </span>
       {checks && task.agentKind ? (
         <AlertAction onClick={() => dispatch({ type: 'MESSAGE_AGENT', taskId: task.id, text: checks, toast: `Sent the failing checks to ${agent}.` })}>send failures to {agent}</AlertAction>
       ) : null}
@@ -802,6 +819,21 @@ function PrLine({ task }: { task: Task }): React.JSX.Element | null {
       <AlertAction onClick={() => openWeb(`${d.url}/checks`, task.id)}>checks ↗</AlertAction>
       <AlertAction onClick={() => !loading && refresh()}>{loading ? 'checking…' : 'refresh'}</AlertAction>
     </AlertLine>
+  )
+}
+
+/** A pull request's number as a link: a browser tab here (Shift: your browser). */
+function PrLink({ url, taskId, label }: { url: string; taskId: string; label: string }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span
+      {...hoverProps}
+      onClick={(e) => (e.shiftKey ? window.api.sys.openExternal(url) : openWeb(url, taskId))}
+      title={`${url} - opens in a tab here (Shift: in your browser)`}
+      style={{ font: '500 12px var(--font-ui)', color: 'var(--c-blue)', cursor: 'pointer', textDecoration: hover ? 'underline' : 'none', textUnderlineOffset: 3, flex: 'none' }}
+    >
+      {label} ↗
+    </span>
   )
 }
 
