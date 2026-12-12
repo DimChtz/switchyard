@@ -510,8 +510,8 @@ function EditorTab({
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        padding: '0 4px 0 10px',
-        borderRadius: 8,
+        padding: '0 4px 0 9px',
+        borderRadius: 6,
         background: active ? 'color-mix(in srgb, var(--ov) 9%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 4.5%, transparent)' : 'transparent',
         color: active ? 'var(--t1)' : hover ? 'var(--t2)' : 'var(--t3)',
         boxShadow: shadows || 'none',
@@ -522,7 +522,7 @@ function EditorTab({
         transition: 'background .12s, color .12s'
       }}
     >
-      <span style={{ font: '700 9px/1 var(--font-mono)', color: m.icColor, minWidth: 10, textAlign: 'center', opacity: active ? 1 : 0.8 }}>{m.ic}</span>
+      <TabIcon id={id} color={m.icColor} faded={!active} />
       {renaming ? (
         <input
           autoFocus
@@ -551,20 +551,21 @@ function EditorTab({
         title="Close · middle-click"
         {...xHoverProps}
         style={{
-          width: 18,
-          height: 18,
+          width: 20,
+          height: 20,
           borderRadius: 5,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          flex: 'none',
           color: xHover ? 'var(--t1)' : 'var(--t3)',
           background: xHover ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : 'transparent',
           // Shown on the showing tab and on hover (the space kept, so tabs don't shift).
           opacity: showX ? 1 : 0
         }}
       >
-        <svg width="9" height="9" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-          <path d="M2 2l6 6M8 2l-6 6" />
+        <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
         </svg>
       </span>
     </div>
@@ -664,5 +665,90 @@ function SplitHandle({ s, onDown, onReset }: { s: Splitter; onDown: (e: React.Mo
         background: hover ? 'color-mix(in srgb, var(--c-blue) 40%, transparent)' : 'transparent'
       }}
     />
+  )
+}
+
+/** What a tab shows, from its id. */
+function tabKind(id: TabId): string {
+  if (id === 'agent') return 'agent'
+  if (id === 'setup' || id === 'tests' || id.startsWith('shell:')) return 'terminal'
+  const m = /^([a-z]+):/.exec(id)
+  return m ? m[1] : id
+}
+
+const TAB_ICONS: Record<string, React.ReactNode> = {
+  // A spark: the agent.
+  agent: <path d="M7 1.8 8.3 5.7 12.2 7 8.3 8.3 7 12.2 5.7 8.3 1.8 7 5.7 5.7z" />,
+  terminal: (
+    <>
+      <rect x="1.5" y="2.3" width="11" height="9.4" rx="1.6" />
+      <path d="m4.3 5.6 1.8 1.4-1.8 1.4M7.4 9h2.3" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M3.5 1.7h4.4l2.6 2.6v8H3.5z" />
+      <path d="M7.9 1.7v2.6h2.6" />
+    </>
+  ),
+  diff: (
+    <>
+      <path d="M3.5 1.7h4.4l2.6 2.6v8H3.5z" />
+      <path d="M7 5.6v3M5.5 7.1h3M5.5 10.2h3" />
+    </>
+  ),
+  history: (
+    <>
+      <path d="M2.3 7A4.7 4.7 0 1 0 4 3.4" />
+      <path d="M2 1.9v2.3h2.3M7 4.7V7l1.6 1" />
+    </>
+  ),
+  conflict: (
+    <>
+      <path d="M7 1.8 12.4 11.6H1.6z" />
+      <path d="M7 5.4v3M7 10v.1" />
+    </>
+  ),
+  preview: (
+    <>
+      <path d="M1.4 7S3.4 3 7 3s5.6 4 5.6 4-2 4-5.6 4-5.6-4-5.6-4z" />
+      <circle cx="7" cy="7" r="1.7" />
+    </>
+  ),
+  web: (
+    <>
+      <circle cx="7" cy="7" r="5.3" />
+      <path d="M1.7 7h10.6M7 1.7c1.6 1.5 2.2 3.3 2.2 5.3S8.6 10.8 7 12.3C5.4 10.8 4.8 9 4.8 7S5.4 3.2 7 1.7z" />
+    </>
+  ),
+  pr: (
+    <>
+      <circle cx="3.8" cy="3.3" r="1.4" />
+      <circle cx="3.8" cy="10.7" r="1.4" />
+      <circle cx="10.2" cy="10.7" r="1.4" />
+      <path d="M3.8 4.7v4.6M10.2 9.3V6.4a1.9 1.9 0 0 0-1.9-1.9H6.4M7.6 3.2 6.3 4.5l1.3 1.3" />
+    </>
+  ),
+  note: (
+    <>
+      <path d="M3.5 1.7h7v10.6h-7z" />
+      <path d="M5.2 4.6h3.6M5.2 7h3.6M5.2 9.4h2.2" />
+    </>
+  ),
+  timeline: (
+    <>
+      <circle cx="7" cy="7" r="5.3" />
+      <path d="M7 4v3.2l2.1 1.3" />
+    </>
+  )
+}
+
+/** A tab's icon: what it is (the agent, a terminal, a file…), in its colour. */
+function TabIcon({ id, color, faded }: { id: TabId; color: string; faded: boolean }): React.JSX.Element {
+  const icon = TAB_ICONS[tabKind(id)] ?? TAB_ICONS.file
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke={color} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none', opacity: faded ? 0.8 : 1 }} aria-hidden>
+      {icon}
+    </svg>
   )
 }

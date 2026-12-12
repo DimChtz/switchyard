@@ -306,6 +306,8 @@ function AddTaskInput(): React.JSX.Element {
           // Keep ↵/esc from also reaching the global board shortcuts - ↵ there
           // would open the Start modal for the card this just created.
           e.stopPropagation()
+          // (The Enter isn't typed on into the description that opens.)
+          if (e.key === 'Enter') e.preventDefault()
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return writeUp()
           if (e.key === 'Enter') dispatch({ type: 'COMMIT_ADD_TASK', describe: e.shiftKey })
           if (e.key === 'Escape') dispatch({ type: 'CANCEL_ADD_TASK' })

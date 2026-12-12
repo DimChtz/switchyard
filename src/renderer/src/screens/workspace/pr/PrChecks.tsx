@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Chevron } from '../../../components/ui'
 import type { PrCheckLog, PrFull, Task } from '@shared/types'
 import { Button } from '../../../components/ui'
 import { useDispatch } from '../../../store/AppStore'
@@ -110,7 +111,7 @@ function CheckRow({ check: c, cwd, task, prNumber, act }: { check: PrFull['check
             ↗
           </Icon>
         ) : null}
-        <span style={{ width: 10, font: '9px var(--font-mono)', color: 'var(--t4)', flex: 'none' }}>{canLog ? (open ? '▾' : '▸') : ''}</span>
+        <span style={{ width: 10, display: 'flex', color: 'var(--t4)', flex: 'none' }}>{canLog ? <Chevron dir={open ? 'down' : 'right'} size={9} /> : null}</span>
       </div>
       {open ? (
         <div style={{ margin: '0 12px 12px', borderRadius: 7, border: '1px solid var(--bd-2)', background: 'var(--bg-console)', overflow: 'hidden' }}>

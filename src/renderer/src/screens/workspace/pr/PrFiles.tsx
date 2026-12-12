@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { Chevron } from '../../../components/ui'
 import type { DiffLine, FileDiff, PrFull, Task } from '@shared/types'
 import { Button } from '../../../components/ui'
 import { wsOpen } from '../../../lib/wsStore'
@@ -113,7 +114,7 @@ export function PrFiles({ pr, task, cwd, busy, act, toAgent }: { pr: PrFull; tas
             onClick={() => setFolded((s) => (s.has(n.path) ? new Set([...s].filter((x) => x !== n.path)) : new Set(s).add(n.path)))}
             style={{ display: 'flex', alignItems: 'center', gap: 6, height: 28, padding: `0 12px 0 ${12 + depth * 16}px`, cursor: 'pointer', font: '12px var(--font-ui)', color: 'var(--t3)', borderTop: '1px solid var(--bd-1)' }}
           >
-            <span style={{ width: 10, font: '9px var(--font-mono)', color: 'var(--t4)' }}>{closed ? '▸' : '▾'}</span>
+            <span style={{ width: 10, display: 'flex', color: 'var(--t4)' }}><Chevron dir={closed ? 'right' : 'down'} size={9} /></span>
             <span style={{ color: 'var(--t4)' }}>▤</span>
             {n.name}
           </div>
@@ -224,7 +225,7 @@ function FileBlock({
         onClick={onToggle}
         style={{ position: open ? 'sticky' : 'static', top: 104, zIndex: 1, display: 'flex', alignItems: 'center', gap: 8, height: 34, padding: `0 10px 0 ${12 + depth * 16}px`, cursor: 'pointer', background: open ? 'var(--bg-panel)' : hover ? 'color-mix(in srgb, var(--ov) 4%, transparent)' : 'transparent', opacity: viewed && !open ? 0.6 : 1 }}
       >
-        <span style={{ width: 10, font: '9px var(--font-mono)', color: 'var(--t4)', flex: 'none' }}>{open ? '▾' : '▸'}</span>
+        <span style={{ width: 10, display: 'flex', color: 'var(--t4)', flex: 'none' }}><Chevron dir={open ? 'down' : 'right'} size={9} /></span>
         <span title={look.title} style={{ width: 14, textAlign: 'center', font: '600 11px var(--font-mono)', color: look.color, flex: 'none' }}>
           {look.text}
         </span>

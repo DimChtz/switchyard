@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Chevron } from '../../../components/ui'
 import type { ConvItem, Task } from '@shared/types'
 import { useConversation } from '../../../lib/conversation'
 import { Markdown } from '../../../lib/markdown'
@@ -9,17 +10,22 @@ import { wsOpen } from '../../../lib/wsStore'
 import { openWeb } from '../../../lib/webTabs'
 import { useDispatch } from '../../../store/AppStore'
 import { Button, Tooltip } from '../../../components/ui'
+import { agentSessionId } from '../../../lib/agentControl'
 import { LinkPeek } from '../../../components/LinkPeek'
 import { useHover } from '../../../lib/useHover'
 
 type Tool = Extract<ConvItem, { kind: 'tool' }>
 
 /** Consecutive tool calls show as one block. */
-type Row = { kind: 'tools'; id: string; tools: Tool[] } | Exclude<ConvItem, Tool>
+type Row = { kind: 'tools'; id: string; tools: Tool[] } | { kind: 'question'; id: string; tool: Tool } | Exclude<ConvItem, Tool>
 
 function rowsOf(items: ConvItem[]): Row[] {
   const out: Row[] = []
   for (const it of items) {
+    if (it.kind === 'tool' && it.questions?.length) {
+      out.push({ kind: 'question', id: `q${it.id}`, tool: it })
+      continue
+    }
     if (it.kind === 'tool') {
       const last = out[out.length - 1]
       if (last?.kind === 'tools') last.tools.push(it)
@@ -84,7 +90,8 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
   }
 
   const lastTool = [...(conv?.items ?? [])].reverse().find((i): i is Tool => i.kind === 'tool')
-  const asking = task.st === 'waiting' && task.askKind === 'permission'
+  // Waiting on an approval - unless it's a question, which shows as its own card.
+  const asking = task.st === 'waiting' && task.askKind === 'permission' && !(lastTool?.status === 'running' && lastTool.questions?.length)
 
   return (
     <div
@@ -124,6 +131,8 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
               return <Markdown key={r.id} text={r.text} options={md} />
             case 'tools':
               return <ToolBlock key={r.id} tools={r.tools} root={root} onOpen={openPath} />
+            case 'question':
+              return <QuestionCard key={r.id} tool={r.tool} task={task} live={r.tool.status === 'running' && task.st === 'waiting'} onTerminal={onShowTerminal} />
             case 'plan':
               return (
                 <div key={r.id} style={{ border: '1px solid var(--bd-3)', borderRadius: 10, background: 'var(--bg-panel)', overflow: 'hidden' }}>
@@ -146,17 +155,37 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
           }
         })}
         {asking ? (
-          <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 7%, transparent)', borderRadius: 10, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ flex: 1, minWidth: 200, font: '13px var(--font-ui)', color: 'var(--t1)' }}>{task.ask || `${agent} asks for your approval.`}</span>
-            <Button size="sm" onClick={onShowTerminal}>
-              Show terminal
-            </Button>
-            <Button size="sm" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'no' })}>
-              Deny
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'yes' })}>
-              Approve
-            </Button>
+          <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 6%, transparent)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ font: '500 13px var(--font-ui)', color: 'var(--t1)' }}>{agent} wants to {lastTool?.status === 'running' ? lastTool.what.replace(/^\w/, (c) => c.toLowerCase()) : 'go ahead'}</span>
+              {lastTool?.status === 'running' && lastTool.command ? (
+                <code style={{ font: '12px/1.5 var(--font-mono)', color: 'var(--t2)', background: 'var(--bg-console)', border: '1px solid var(--bd-2)', borderRadius: 6, padding: '6px 9px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{lastTool.command}</code>
+              ) : null}
+              {task.ask ? <span style={{ font: '12px var(--font-ui)', color: 'var(--t3)' }}>{task.ask}</span> : null}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Button size="sm" variant="primary" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'yes' })}>
+                Yes
+              </Button>
+              <Button
+                size="sm"
+                title="Yes - and don't ask again for this kind of thing (its second option)"
+                onClick={() => {
+                  const id = agentSessionId(task.id)
+                  window.api.pty.write(id, '\x1b[B')
+                  setTimeout(() => window.api.pty.write(id, '\r'), 150)
+                }}
+              >
+                Yes, don&apos;t ask again
+              </Button>
+              <Button size="sm" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'no' })} title="No - it stops and waits for you to say what to do instead">
+                No
+              </Button>
+              <span style={{ flex: 1 }} />
+              <Button size="sm" variant="ghost" onClick={onShowTerminal}>
+                Terminal
+              </Button>
+            </div>
           </div>
         ) : task.st === 'working' ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
@@ -231,7 +260,7 @@ function ToolLine({ tool: t, root, onOpen }: { tool: Tool; root: string | null; 
             <span style={{ color: 'var(--c-green)' }}>+{t.added}</span> <span style={{ color: 'var(--c-red)' }}>−{t.removed}</span>
           </span>
         ) : null}
-        {body ? <span style={{ color: 'var(--t5)', font: '10px var(--font-mono)', flex: 'none' }}>{open ? '▾' : '▸'}</span> : null}
+        {body ? <Chevron dir={open ? 'down' : 'right'} size={9} style={{ color: 'var(--t5)' }} /> : null}
       </div>
       {open && body ? (
         <pre style={{ margin: '2px 0 6px 20px', padding: '8px 10px', maxHeight: 320, overflow: 'auto', borderRadius: 6, background: 'var(--bg-console)', border: '1px solid var(--bd-2)', font: '11.5px/1.5 var(--font-mono)', whiteSpace: 'pre', color: 'var(--t2)' }}>
@@ -263,7 +292,7 @@ function TodosRow({ todos }: { todos: { text: string; status: string }[] }): Rea
           {done}/{todos.length}
         </span>
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{now ? now.text : done === todos.length ? 'all done' : 'to-dos'}</span>
-        <span style={{ color: 'var(--t5)', font: '10px var(--font-mono)' }}>{open ? '▾' : '▸'}</span>
+        <Chevron dir={open ? 'down' : 'right'} size={9} style={{ color: 'var(--t5)' }} />
       </div>
       {open ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 4 }}>
@@ -275,6 +304,74 @@ function TodosRow({ todos }: { todos: { text: string; status: string }[] }): Rea
           ))}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * The agent asking you (Claude Code's AskUserQuestion): each question with its options to click - the pick goes to
+ * its terminal as the option's number. Answered: what you picked.
+ */
+function QuestionCard({ tool, task, live, onTerminal }: { tool: Tool; task: Task; live: boolean; onTerminal: () => void }): React.JSX.Element {
+  const qs = tool.questions ?? []
+  const [picked, setPicked] = useState<Record<number, number[]>>({})
+  const send = (keys: string): void => window.api.pty.write(agentSessionId(task.id), keys)
+  const pick = (qi: number, oi: number): void => {
+    const q = qs[qi]
+    setPicked((p) => ({ ...p, [qi]: q.multiSelect ? (p[qi]?.includes(oi) ? p[qi].filter((x) => x !== oi) : [...(p[qi] ?? []), oi]) : [oi] }))
+    // (Its number picks it - toggles it, in a question that takes several.)
+    send(String(oi + 1))
+  }
+  const all = qs.every((_, i) => picked[i]?.length)
+  return (
+    <div style={{ border: `1px solid ${live ? 'color-mix(in srgb, var(--c-blue) 40%, transparent)' : 'var(--bd-2)'}`, borderRadius: 10, background: live ? 'color-mix(in srgb, var(--c-blue) 5%, var(--bg-panel))' : 'var(--bg-panel)', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: '1px solid var(--bd-2)', font: '500 11px var(--font-mono)', letterSpacing: 0.6, textTransform: 'uppercase', color: live ? 'var(--c-blue)' : 'var(--t4)' }}>
+        {live ? `${agentShort(task.agentKind) || 'The agent'} asks you` : 'Asked you'}
+        <span style={{ flex: 1 }} />
+        {live ? (
+          <span onClick={onTerminal} style={{ font: '11.5px var(--font-ui)', textTransform: 'none', letterSpacing: 0, color: 'var(--t3)', cursor: 'pointer' }}>
+            Something else? Answer in the terminal
+          </span>
+        ) : null}
+      </div>
+      <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {qs.map((q, qi) => (
+          <div key={qi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+              {q.header ? <span style={{ font: '500 11px var(--font-ui)', color: 'var(--t3)', padding: '1px 7px', borderRadius: 4, background: 'color-mix(in srgb, var(--ov) 7%, transparent)', flex: 'none' }}>{q.header}</span> : null}
+              <span style={{ font: '500 13px/1.45 var(--font-ui)', color: 'var(--t1)' }}>{q.question}</span>
+            </div>
+            {live ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {q.options.map((o, oi) => {
+                  const on = picked[qi]?.includes(oi)
+                  return (
+                    <div
+                      key={oi}
+                      onClick={() => pick(qi, oi)}
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${on ? 'var(--c-blue)' : 'var(--bd-3)'}`, background: on ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'var(--bg-app)' }}
+                    >
+                      <span style={{ font: '11px var(--font-mono)', color: on ? 'var(--c-blue)' : 'var(--t4)', marginTop: 2, flex: 'none' }}>{oi + 1}</span>
+                      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                        <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)' }}>{o.label}</span>
+                        {o.description ? <span style={{ font: '12px/1.45 var(--font-ui)', color: 'var(--t3)' }}>{o.description}</span> : null}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+        ))}
+        {live && (qs.length > 1 || qs.some((q) => q.multiSelect)) ? (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button size="sm" variant="primary" disabled={!all} onClick={() => send('\r')} title="Sends your answers">
+              Submit answers
+            </Button>
+          </div>
+        ) : null}
+        {!live && tool.output ? <div style={{ font: '12.5px/1.5 var(--font-ui)', color: 'var(--t3)', whiteSpace: 'pre-wrap' }}>{tool.output.replace(/^User has answered your questions?:\s*/i, '')}</div> : null}
+      </div>
     </div>
   )
 }

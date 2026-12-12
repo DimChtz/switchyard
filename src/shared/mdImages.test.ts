@@ -30,6 +30,13 @@ describe("the agent's first message", () => {
   it('gets the pictures of the description as files to open', async () => {
     const { firstMessage } = await import('./constants')
     const msg = firstMessage('{key}: {desc}', { key: 'SYT-1', title: 't', desc: 'Fix it ![shot](/tmp/a.png) - costs $5' }, 'b')
-    expect(msg).toBe('SYT-1: Fix it [image: shot - /tmp/a.png] - costs $5\n\nImages (open and look at them): /tmp/a.png')
+    expect(msg).toBe('SYT-1: t\n\nFix it [image: shot - /tmp/a.png] - costs $5\n\nImages (open and look at them): /tmp/a.png')
+  })
+
+  it('always tells the agent the title', async () => {
+    const { firstMessage } = await import('./constants')
+    expect(firstMessage(undefined, { key: 'A-1', title: 'Fix login', desc: 'The button does nothing.' }, 'b')).toBe('Implement A-1: Fix login\n\nThe button does nothing.\n\nAdd tests.')
+    expect(firstMessage(undefined, { key: 'A-1', title: 'Fix login' }, 'b')).toBe('Implement A-1: Fix login\n\nAdd tests.')
+    expect(firstMessage('Do {desc}', { key: 'A-1', title: 'Fix login' }, 'b')).toBe('Do Fix login')
   })
 })

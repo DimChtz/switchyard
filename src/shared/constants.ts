@@ -237,16 +237,27 @@ export function prefixFor(name: string, used: string[] = []): string {
   return prefix
 }
 
-export const DEFAULT_MESSAGE_TEMPLATE = 'Implement {key}: {desc} Add tests.'
+export const DEFAULT_MESSAGE_TEMPLATE = 'Implement {key}: {title}\n\n{desc}\n\nAdd tests.'
 
-/** The Start modal's first message from a project's template. {desc} falls back to the title. */
+/**
+ * The Start modal's first message from a project's template. The agent always gets the task's title: a
+ * template without {title} has it put before the description ({desc} is the title alone when there's none).
+ */
 export function firstMessage(template: string | undefined, t: { key: string; title: string; desc?: string }, branch: string): string {
-  return (template || DEFAULT_MESSAGE_TEMPLATE)
-    .replace(/\{key\}/g, t.key)
-    .replace(/\{title\}/g, t.title)
-    // (Pictures in the description: files for the agent to open. A function, so "$" in it stays as it is.)
-    .replace(/\{desc\}/g, () => forAgent(t.desc || t.title))
-    .replace(/\{branch\}/g, branch)
+  const tpl = template || DEFAULT_MESSAGE_TEMPLATE
+  const hasTitle = tpl.includes('{title}')
+  const desc = t.desc?.trim() ? forAgent(t.desc.trim()) : ''
+  return (
+    tpl
+      .replace(/\{key\}/g, t.key)
+      .replace(/\{title\}/g, t.title)
+      // (Pictures in the description: files for the agent to open. A function, so "$" in it stays as it is.)
+      .replace(/\{desc\}/g, () => (hasTitle ? desc : desc ? `${t.title}\n\n${desc}` : t.title))
+      .replace(/\{branch\}/g, branch)
+      // (An empty description leaves no gap.)
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  )
 }
 
 /** Parses KEY=value lines (# comments, optional quotes, "export " allowed). */

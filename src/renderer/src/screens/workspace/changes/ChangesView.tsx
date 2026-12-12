@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Chevron } from '../../../components/ui'
 import { plural } from '../../../lib/summary'
 import { useHover } from '../../../lib/useHover'
 import { timeAgo } from '../../../lib/status'
@@ -250,9 +251,9 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
                   setStashMenu({ x: r.left, y: r.bottom + 4 })
                 }}
                 title={task.branch ? 'Commit and push, or stash' : 'Stash'}
-                style={{ padding: '0 6px' }}
+                style={{ padding: '0 8px' }}
               >
-                ▾
+                <Chevron />
               </Button>
             </div>
           </div>

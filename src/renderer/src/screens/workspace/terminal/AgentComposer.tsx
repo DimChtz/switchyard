@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react'
+import { Chevron } from '../../../components/ui'
 import { Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import { useHover } from '../../../lib/useHover'
 import { useAgentInsight, contextShare, CONTEXT_WARN, tokens } from '../../../lib/agentInsight'
@@ -6,6 +7,8 @@ import { compactNow } from '../../../lib/agentSessions'
 import { agentSessionId, canPlanFirst, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
 import { toggleVoice, useVoice } from '../../../lib/voice/voice'
 import { voiceOptions } from '../../../components/VoiceInput'
+import { useVoiceMode } from '../../../lib/voice/voiceMode'
+import { Button } from '../../../components/ui'
 import type { Task } from '@shared/types'
 import { useAppSelector, useDispatch, useGetState } from '../../../store/AppStore'
 import { addChips, draftOf, editQueued, history, isIdle, messageOf, sendOrQueue, setDraft, useDraft, useQueue, type Chip } from '../../../lib/composer'
@@ -127,6 +130,23 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
   const [focused, setFocused] = useState(false)
   const agent = agentShort(task.agentKind) || 'the agent'
   const busy = !isIdle(task)
+  // Voice mode: talking with the agent, hands-free.
+  const prefs = useAppSelector((s) => s.prefs)
+  const [voiceOn, setVoiceOn] = useState(false)
+  const vo = voiceOptions(prefs, dispatch)
+  const voice = useVoiceMode(voiceOn, {
+    taskId: task.id,
+    model: vo.model,
+    language: vo.language,
+    get: () => getState().tasks.find((t) => t.id === task.id),
+    send: (t) => {
+      const cur = getState().tasks.find((x) => x.id === task.id)
+      if (cur) sendOrQueue(cur, t, dispatch)
+    },
+    dispatch,
+    stop: () => setVoiceOn(false),
+    toast: (t) => dispatch({ type: 'TOAST', text: t, tone: 'error' })
+  })
   const text = draft.text
 
   const setText = (t: string): void => setDraft(task.id, (d) => ({ ...d, text: t }))
@@ -244,6 +264,7 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
       }}
       style={{ flex: 'none', padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}
     >
+      {voiceOn ? <VoiceModeBar phase={voice.phase} level={voice.level} heard={voice.heard} agent={agent} onEnd={() => setVoiceOn(false)} /> : null}
       {queue.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {queue.map((q, i) => (
@@ -340,6 +361,8 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
           style={{ width: '100%', resize: 'none', background: 'transparent', border: 'none', outline: 'none', color: 'var(--t1)', font: '13px/1.55 var(--font-ui)', padding: '2px 2px 0', maxHeight: 240, boxSizing: 'border-box' }}
         />
         <ComposerToolbar
+          voiceOn={voiceOn}
+          onVoice={() => setVoiceOn((v) => !v)}
           task={task}
           busy={busy}
           canSend={!!text.trim() || draft.chips.length > 0}
@@ -418,7 +441,7 @@ function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
  * commands, plan first, its model; on the right how full its context is (click: compact), voice, stop
  * (while it works), and send - or queue.
  */
-function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, files, focused }: { task: Task; busy: boolean; canSend: boolean; plan: boolean; onPlan: () => void; onInsert: (s: string) => void; onSend: () => void; files: boolean; focused: boolean }): React.JSX.Element {
+function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, files, focused, voiceOn, onVoice }: { task: Task; busy: boolean; canSend: boolean; plan: boolean; onPlan: () => void; onInsert: (s: string) => void; onSend: () => void; files: boolean; focused: boolean; voiceOn: boolean; onVoice: () => void }): React.JSX.Element {
   const dispatch = useDispatch()
   const getState = useGetState()
   const prefs = useAppSelector((s) => s.prefs)
@@ -492,7 +515,7 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       {models.length ? (
         <Pill onClick={(e) => show(e, modelItems())} title={`${agent}'s model - pick another (sends /model)`}>
           {model ? shortModel(model) : 'default model'}
-          <span style={{ fontSize: 8, opacity: 0.7 }}>▼</span>
+          <Chevron size={9} style={{ opacity: 0.7 }} />
         </Pill>
       ) : null}
       {/* While typing: the keys, as much as fits between the two sides. */}
@@ -522,6 +545,9 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       >
         <rect x="5" y="1.8" width="4" height="7" rx="2" />
         <path d="M2.8 6.6a4.2 4.2 0 0 0 8.4 0M7 10.8v1.6" />
+      </ToolButton>
+      <ToolButton title={voiceOn ? 'End voice mode' : `Voice mode - talk with ${agent} hands-free: it listens, sends what you say, and reads its answers out`} active={voiceOn} onClick={onVoice}>
+        <path d="M2 6v2M4.5 4v6M7 2v10M9.5 4v6M12 6v2" />
       </ToolButton>
       {working ? (
         <ToolButton title={`Stop ${agent} (Esc in its terminal) - it stops what it's doing and waits for you`} onClick={() => window.api.pty.write(agentSessionId(task.id), '\x1b')}>
@@ -608,5 +634,35 @@ function Pill({ on, title, onClick, children }: { on?: boolean; title: string; o
     >
       {children}
     </span>
+  )
+}
+
+const VOICE_PHASE: Record<string, string> = {
+  off: '',
+  listening: 'Listening…',
+  hearing: 'Hearing you…',
+  sending: 'Got it - sending',
+  waiting: 'is working…',
+  speaking: 'Speaking'
+}
+
+/** Voice mode's bar: what it's doing (listening, sending, the agent working, speaking), what it heard, and End. */
+function VoiceModeBar({ phase, level, heard, agent, onEnd }: { phase: string; level: number; heard: string; agent: string; onEnd: () => void }): React.JSX.Element {
+  const listening = phase === 'listening' || phase === 'hearing'
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px 8px 14px', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 7%, var(--bg-panel))' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 2, height: 18, flex: 'none' }}>
+        {[0.5, 0.8, 1, 0.8, 0.5].map((f, i) => (
+          <span key={i} style={{ width: 3, borderRadius: 2, background: listening ? 'var(--c-blue)' : phase === 'speaking' ? 'var(--c-green)' : 'var(--t4)', height: listening ? 4 + Math.round(level * 14 * f) : phase === 'speaking' ? 6 + ((i * 5) % 9) : 4, transition: 'height .08s', animation: phase === 'speaking' || phase === 'waiting' ? `sy-voice-pulse 1s ${i * 0.12}s ease-in-out infinite` : undefined }} />
+        ))}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)' }}>{phase === 'waiting' ? `${agent} ${VOICE_PHASE.waiting}` : VOICE_PHASE[phase] || 'Voice mode'}</span>
+        <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{heard ? `You: “${heard}”` : 'Speak, then pause - say “stop voice mode” to end'}</span>
+      </span>
+      <Button size="sm" onClick={onEnd}>
+        End
+      </Button>
+    </div>
   )
 }

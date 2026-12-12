@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { PrAction, PrFull, Task } from '@shared/types'
 import { useAppSelector, useDispatch } from '../../store/AppStore'
-import { Button, FooterNote, Menu, Modal, ModalFooter, TextArea, TextInput, type MenuAnchor } from '../../components/ui'
+import { Button, Chevron, FooterNote, Menu, Modal, ModalFooter, TextArea, TextInput, type MenuAnchor } from '../../components/ui'
 import { timeAgo } from '../../lib/status'
 import { openWeb } from '../../lib/webTabs'
 import { wsOpen } from '../../lib/wsStore'
@@ -280,7 +280,7 @@ export function PrTab({ tabId, task, visible }: { tabId: string; task: Task; vis
                     </Button>
                   )}
                   <Button onClick={(e) => setMenu({ el: e.currentTarget, align: 'end' })} style={{ padding: '0 9px' }} title="More">
-                    ▾
+                    <Chevron />
                   </Button>
                 </>
               ) : null}

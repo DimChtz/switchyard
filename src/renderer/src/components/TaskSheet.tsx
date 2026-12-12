@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Chevron } from './ui'
 import { draftTask, useDrafting } from '../lib/quickAgent'
 import { DraftingLine } from './DraftingLine'
 import { createPortal } from 'react-dom'
@@ -63,7 +64,7 @@ function StackRow({ task, open }: { task: Task; open: (id: string) => void }): R
           hover={{ borderColor: 'var(--bd-5)', background: 'var(--bg-panel)' }}
         >
           {parent ? `builds on ${parent.key} · ${parent.title}` : `from ${main} - builds on nothing`}
-          <span style={{ color: 'var(--t4)' }}>▾</span>
+          <Chevron style={{ color: 'var(--t4)' }} />
         </HoverBox>
       )}
       {children.length ? (

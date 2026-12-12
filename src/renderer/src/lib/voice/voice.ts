@@ -357,3 +357,15 @@ async function stopVoice(o: VoiceOptions): Promise<void> {
     set({ phase: 'idle', download: null, partial: '' })
   }
 }
+
+/** Some recorded speech (16 kHz mono) as text - voice mode's turns. The model loads (or downloads) first if it must. */
+export async function transcribeAudio(model: string, language: string, audio: Float32Array): Promise<string> {
+  await preloadVoice(model)
+  set({ phase: 'transcribing' })
+  try {
+    const m = await ask({ type: 'transcribe', model, audio, language }, [audio.buffer])
+    return m.type === 'text' ? cleanTranscript(m.text) : ''
+  } finally {
+    set({ phase: 'idle', level: 0 })
+  }
+}

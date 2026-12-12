@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { basename } from 'path'
-import type { ConvItem, Conversation, InsightTodo } from '@shared/types'
+import type { AgentQuestion, ConvItem, Conversation, InsightTodo } from '@shared/types'
 import { describeTool } from './transcript'
 
 /**
@@ -105,6 +105,19 @@ function userText(raw: string): string | null {
   return t
 }
 
+/** AskUserQuestion's questions, as they're shown (anything malformed left out). */
+export function questionsOf(input: Record<string, unknown>): AgentQuestion[] {
+  const qs = Array.isArray(input.questions) ? (input.questions as Record<string, unknown>[]) : []
+  return qs
+    .filter((q) => q && typeof q.question === 'string')
+    .map((q) => ({
+      question: String(q.question),
+      header: String(q.header ?? ''),
+      multiSelect: !!q.multiSelect,
+      options: (Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : []).map((o) => ({ label: String(o.label ?? ''), description: String(o.description ?? '') })).filter((o) => o.label)
+    }))
+}
+
 /** One line of a Claude Code transcript. */
 export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
   if (line.isSidechain || line.isMeta) return
@@ -156,6 +169,7 @@ export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
         continue
       }
       const item = toolItem(b.id ?? `x${p.seq++}`, at, b.name, input)
+      if (b.name === 'AskUserQuestion') item.questions = questionsOf(input)
       if (b.id) p.tools.set(b.id, item)
       push(p, item)
     }

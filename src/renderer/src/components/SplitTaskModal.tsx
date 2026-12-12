@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Chevron } from './ui'
 import type { Task } from '@shared/types'
 import { Button, FooterNote, Modal, ModalFooter, TextArea, TextInput } from './ui'
 import { useDispatch, useGetState } from '../store/AppStore'
@@ -113,7 +114,7 @@ function SplitTaskModal({ task, onClose }: { task: Task; onClose: () => void }):
                       </RowButton>
                     ) : null}
                     <RowButton title={open === i ? 'Hide the details' : `Details${p.criteria.length ? ` · ${p.criteria.length} criteria` : ''}`} onClick={() => setOpen(open === i ? null : i)}>
-                      <span style={{ font: '10px var(--font-mono)' }}>{open === i ? '▾' : '▸'}</span>
+                      <Chevron dir={open === i ? 'down' : 'right'} />
                     </RowButton>
                     <RowButton title="Remove this one" onClick={() => setParts((ps) => ps.filter((_, k) => k !== i))}>
                       ✕

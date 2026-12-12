@@ -1,4 +1,5 @@
 import { every } from '../lib/ticker'
+import { Chevron } from '../components/ui'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
@@ -85,7 +86,7 @@ export function Summary(): React.JSX.Element {
             setMenu((m) => (m ? null : { el, align: 'end' }))
           }}
         >
-          {project ? project.name : 'All projects'} ▾
+          {project ? project.name : 'All projects'} <Chevron style={{ marginLeft: 2, verticalAlign: 'middle' }} />
         </Button>
         <Button onClick={copy} title="The summary as Markdown - for a standup, a channel or a note">
           Copy as Markdown

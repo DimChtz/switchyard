@@ -3,16 +3,16 @@ import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
 import { busyAgents } from '../lib/derive'
 import { noteTitle } from '../lib/notes'
-import { AGENTS, branchFor } from '@shared/constants'
+import { AGENTS, branchFor, firstMessage } from '@shared/constants'
 import type { AgentKind, BranchInfo, GitWorktreeInfo, Project, Task } from '@shared/types'
-import { Button, Combo, FooterNote, Menu, Modal, ModalFooter, ModalHeader, SectionLabel, Segmented, Select, type MenuAnchor, type MenuItem } from './ui'
+import { Button, Chevron, Combo, FooterNote, Menu, Modal, ModalFooter, ModalHeader, SectionLabel, Segmented, Select, type MenuAnchor, type MenuItem } from './ui'
 import { prefsFor } from '../lib/projectPrefs'
 import { timeAgo } from '../lib/status'
 import { useHeadBranch } from '../lib/headBranch'
 import { branchProblem } from '@shared/branchName'
 import { repoDir, reposOf } from '../lib/multiRepo'
 import { baseFor, parentFinished, parentOf, waitsFor } from '@shared/stack'
-import { MODEL_SUGGESTIONS, canPlanFirst } from '../lib/agentControl'
+import { MODEL_INFO, MODEL_SUGGESTIONS, canPlanFirst } from '../lib/agentControl'
 import { LOCAL_SUPPORT, PROVIDER_LABEL, localModelId, runsLocal, type LocalModel } from '@shared/localModels'
 import { formatBytes } from '@shared/diskSpace'
 import { droppedImages, fileName, pastedImages } from '../lib/attachments'
@@ -146,6 +146,9 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
         : branchProblem(start.branch, [...branches.map((b) => b.name), project.defaultBranch ?? 'main', baseName])
   const multi = start.repos.length > 0
 
+  // The first message as the project's template makes it (Reset brings it back after editing).
+  const template = firstMessage(project.messageTemplate, task, start.branch || newBranchName)
+
   const running = (kind: AgentKind): number =>
     state.tasks.filter((t) => t.agentKind === kind && (t.st === 'working' || t.st === 'waiting' || t.st === 'failed')).length
 
@@ -176,14 +179,14 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
           style={{
             margin: '10px 20px 0',
             border: '1px solid var(--bd-2)',
-            borderRadius: 8,
+            borderRadius: 10,
             background: 'var(--bg-input)',
-            padding: '8px 12px',
+            padding: '12px 14px',
             display: 'grid',
-            gridTemplateColumns: '78px 1fr',
-            rowGap: 6,
-            columnGap: 12,
-            font: `12.5px ${MONO}`,
+            gridTemplateColumns: '84px 1fr',
+            rowGap: 10,
+            columnGap: 14,
+            font: '12.5px var(--font-ui)',
             alignItems: 'center'
           }}
         >
@@ -206,7 +209,7 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
           {start.inPlace ? (
             <>
               <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Folder</span>
-              <span title={project.repoPath} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span title={project.repoPath} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: MONO }}>
                 {project.repoPath}
                 {headHere ? <span style={{ color: 'var(--t3)' }}> · on {headHere}</span> : null}
               </span>
@@ -283,10 +286,10 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
                   style={{ ...FIELD, padding: '2px 0', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--bd-4)' }}
                 />
               ) : (
-                <span style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wtPath}</span>
+                <span title={wtPath} style={{ color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: MONO, fontSize: 12 }}>{wtPath}</span>
               )}
               <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Setup</span>
-              <span style={{ color: 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ color: 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: MONO, fontSize: 12 }}>
                 {start.existingWorktree ? 'skipped - that worktree is set up already' : startRepos(state, task).map((p) => p.setupCmd).filter(Boolean).join(' · ') || '—'}
               </span>
             </>
@@ -310,8 +313,15 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
             gap: 6
           }}
         >
-          <div style={{ font: '12px var(--font-ui)', color: 'var(--t3)' }}>
-            First message to {agentName} <span style={{ color: 'var(--t4)' }}>— prefilled from the task</span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, font: '12px var(--font-ui)', color: 'var(--t3)' }}>
+            <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t2)' }}>First message to {agentName}</span>
+            <span style={{ color: 'var(--t4)' }}>prefilled from the task</span>
+            <span style={{ flex: 1 }} />
+            {start.message !== template ? (
+              <HoverSpan onClick={() => dispatch({ type: 'SET_START_MESSAGE', message: template })} style={{ cursor: 'pointer', color: 'var(--t3)' }} hover={{ color: 'var(--t1)' }}>
+                Reset
+              </HoverSpan>
+            ) : null}
           </div>
           <textarea
             value={start.message}
@@ -342,6 +352,20 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
             }}
           />
           <Images />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, font: '11.5px var(--font-ui)', color: 'var(--t4)' }}>
+            <span>Goes with it:</span>
+            {[
+              'its title and description',
+              ...(task.criteria?.length ? [`${task.criteria.length} acceptance criteri${task.criteria.length === 1 ? 'on' : 'a'} to verify`] : []),
+              ...(taskNotes.length ? [`${taskNotes.length} note${taskNotes.length === 1 ? '' : 's'}`] : []),
+              ...(start.images.length ? [`${start.images.length} image${start.images.length === 1 ? '' : 's'}`] : []),
+              ...(start.planFirst && canPlanFirst(start.agentKind) ? ['plan first, then wait for you'] : [])
+            ].map((t) => (
+              <span key={t} style={{ padding: '1px 7px', borderRadius: 10, background: 'color-mix(in srgb, var(--ov) 6%, transparent)', color: 'var(--t3)' }}>
+                {t}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <ModalFooter style={{ marginTop: 16 }}>
@@ -709,25 +733,26 @@ function ModelField(): React.JSX.Element {
   const isLocal = runsLocal(start.agentKind, start.model)
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-      <Combo
-        value={start.model}
-        onChange={set}
-        placeholder="default"
-        style={FIELD}
-        items={() => [
-          { label: 'Default', sub: "the agent's own", checked: !start.model.trim(), onClick: () => set('') },
-          ...options.map((m, i) => ({ label: m, checked: m === start.model.trim(), separatorBefore: i === 0, onClick: () => set(m) })),
+      <ModelPicker
+        value={start.model.trim()}
+        items={[
+          { label: 'Default', desc: "the agent's own choice", checked: !start.model.trim(), onClick: () => set('') },
+          ...options.map((m, i) => ({ label: m, desc: MODEL_INFO[m], checked: m === start.model.trim(), separatorBefore: i === 0, onClick: () => set(m) })),
           ...usable.map((m, i) => ({
             label: m.name,
-            sub: `${i === 0 ? 'on this machine · ' : ''}${PROVIDER_LABEL[m.provider]}${m.size ? ` · ${formatBytes(m.size)}` : ''}`,
+            desc: `${i === 0 ? 'on this machine · ' : ''}${PROVIDER_LABEL[m.provider]}${m.size ? ` · ${formatBytes(m.size)}` : ''}`,
             checked: localModelId(m) === start.model.trim(),
             separatorBefore: i === 0,
             onClick: () => set(localModelId(m))
           })),
+          // (One set before - in a project's settings, or an older version - stays pickable.)
+          ...(start.model.trim() && !options.includes(start.model.trim()) && !usable.some((m) => localModelId(m) === start.model.trim()) ? [{ label: start.model.trim(), desc: 'set before', checked: true, separatorBefore: true, onClick: () => {} }] : []),
           ...(!supports.length && local.length
-            ? [{ label: `${local.length} model${local.length === 1 ? '' : 's'} on this machine`, sub: 'Aider or Codex can run them', separatorBefore: true, disabled: true, onClick: () => {} }]
+            ? [{ label: `${local.length} model${local.length === 1 ? '' : 's'} on this machine`, desc: 'Aider or Codex can run them', separatorBefore: true, disabled: true, onClick: () => {} }]
             : [])
         ]}
+        label={!start.model.trim() ? 'Default' : (usable.find((m) => localModelId(m) === start.model.trim())?.name ?? start.model.trim())}
+        sub={!start.model.trim() ? "the agent's own choice" : MODEL_INFO[start.model.trim()]}
       />
       {isLocal ? (
         <span title="Runs on this machine - free, private, offline" style={{ flex: 'none', font: '11px var(--font-mono)', color: 'var(--c-green)' }}>
@@ -735,10 +760,16 @@ function ModelField(): React.JSX.Element {
         </span>
       ) : null}
       {canPlanFirst(start.agentKind) ? (
-        <label title="It plans first and waits for your go-ahead before changing anything (plan mode)" style={{ display: 'flex', alignItems: 'center', gap: 5, font: '12px var(--font-ui)', color: 'var(--t2)', cursor: 'pointer', flex: 'none' }}>
-          <input type="checkbox" checked={start.planFirst} onChange={(e) => dispatch({ type: 'SET_START_OPTIONS', patch: { planFirst: e.target.checked } })} />
+        <span
+          onClick={() => dispatch({ type: 'SET_START_OPTIONS', patch: { planFirst: !start.planFirst } })}
+          title="It plans first and waits for your go-ahead before changing anything (plan mode)"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px', borderRadius: 13, cursor: 'pointer', flex: 'none', font: '12px var(--font-ui)', color: start.planFirst ? 'var(--c-blue)' : 'var(--t3)', border: `1px solid ${start.planFirst ? 'color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'var(--bd-3)'}`, background: start.planFirst ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'transparent' }}
+        >
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+            <path d="M3 3.5h8M3 7h8M3 10.5h5" />
+          </svg>
           Plan first
-        </label>
+        </span>
       ) : null}
     </span>
   )
@@ -875,5 +906,27 @@ function BranchField({ task, project, branches, free }: { task: Task; project: P
         ...(remote.length ? [{ label: 'Only on origin', heading: true, onClick: () => {} }, ...remote.map(item)] : [])
       ]}
     />
+  )
+}
+
+/** A model picked from a list - the agent's own models, and the ones on this machine; nothing typed in. */
+function ModelPicker({ items, label, sub }: { value: string; items: MenuItem[]; label: string; sub?: string }): React.JSX.Element {
+  const [menu, setMenu] = useState<MenuAnchor | null>(null)
+  const [hover, hoverProps] = useHover()
+  return (
+    <>
+      <span
+        role="button"
+        aria-haspopup="listbox"
+        {...hoverProps}
+        onClick={(e) => setMenu(menu ? null : { el: e.currentTarget })}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px 0 10px', borderRadius: 6, border: `1px solid ${hover || menu ? 'var(--bd-5)' : 'var(--bd-3)'}`, background: 'var(--bg-panel)', cursor: 'pointer', minWidth: 0, maxWidth: 340 }}
+      >
+        <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap' }}>{label}</span>
+        {sub ? <span style={{ font: '12px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{sub}</span> : null}
+        <Chevron style={{ color: 'var(--t3)' }} />
+      </span>
+      {menu ? <Menu anchor={menu} width={340} items={items} onClose={() => setMenu(null)} /> : null}
+    </>
   )
 }

@@ -71,3 +71,11 @@ describe('Codex conversations', () => {
     ])
   })
 })
+
+describe('questions the agent asks', () => {
+  it('keeps AskUserQuestion’s questions and options', () => {
+    const p = newConversation('claude')
+    claudeLine(p, assistant('m1', [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: { questions: [{ question: 'Which storage?', header: 'Storage', multiSelect: false, options: [{ label: 'SQLite', description: 'local' }, { label: 'Postgres', description: 'server' }] }] } }]))
+    expect(p.items[0]).toMatchObject({ kind: 'tool', status: 'running', questions: [{ question: 'Which storage?', header: 'Storage', options: [{ label: 'SQLite' }, { label: 'Postgres' }] }] })
+  })
+})

@@ -24,6 +24,8 @@ export interface MenuItem {
   dot?: string
   /** Quiet text on the right (a task key), in place of a shortcut. */
   sub?: string
+  /** A line under the label that says what it is (wraps; the item grows to fit). */
+  desc?: string
   /** A glyph before the label (what kind of thing it opens), in its color. */
   glyph?: string
   glyphColor?: string
@@ -249,9 +251,10 @@ export function Menu({
             onMouseLeave={() => setActive((a) => (a === i ? -1 : a))}
             onClick={() => pick(i)}
             style={{
-              height: 28,
+              height: item.desc ? undefined : 28,
+              minHeight: 28,
               flex: 'none',
-              padding: '0 10px',
+              padding: item.desc ? '6px 10px 7px' : '0 10px',
               borderRadius: 7,
               display: 'flex',
               alignItems: 'center',
@@ -268,7 +271,14 @@ export function Menu({
             ) : null}
             {item.dot ? <span style={{ width: 6, height: 6, borderRadius: '50%', background: item.dot, flex: 'none', marginRight: -8 }} /> : null}
             {item.glyph ? <span style={{ width: 12, flex: 'none', textAlign: 'center', font: '11px var(--font-mono)', color: item.glyphColor ?? C.shortcut, marginRight: -2 }}>{item.glyph}</span> : null}
-            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+            {item.desc ? (
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+                <span style={{ font: '12px/1.4 var(--font-ui)', color: C.shortcut }}>{item.desc}</span>
+              </span>
+            ) : (
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+            )}
             {item.sub ? <span style={{ font: "11px var(--font-mono)", color: C.shortcut, whiteSpace: 'nowrap' }}>{item.sub}</span> : null}
             {item.shortcut ? <span style={{ font: "11.5px var(--font-mono)", color: C.shortcut, whiteSpace: 'nowrap' }}>{item.shortcut}</span> : null}
           </div>

@@ -514,6 +514,14 @@ export interface SatelliteSpec {
   title?: string
 }
 
+/** A question an agent asks you, with the answers it offers. */
+export interface AgentQuestion {
+  question: string
+  header: string
+  options: { label: string; description: string }[]
+  multiSelect: boolean
+}
+
 /** One entry of an agent's conversation, as the conversation view shows it (read from its session log). */
 export type ConvItem =
   | { kind: 'user'; id: string; at: number; text: string; images: number }
@@ -536,6 +544,8 @@ export type ConvItem =
       output: string | null
       /** An edit's lines: removed with "-", added with "+" (cut short). */
       diff: string | null
+      /** The agent asking you (Claude Code's AskUserQuestion): its questions and their options. */
+      questions?: AgentQuestion[]
     }
   | { kind: 'plan'; id: string; at: number; text: string }
   | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }

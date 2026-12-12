@@ -97,6 +97,18 @@ export const MODEL_SUGGESTIONS: Partial<Record<AgentKind, string[]>> = {
   gemini: ['gemini-2.5-pro', 'gemini-2.5-flash']
 }
 
+/** What each suggested model is good for (the Start modal's picker). */
+export const MODEL_INFO: Record<string, string> = {
+  opus: 'the most capable - for hard, open-ended work',
+  sonnet: 'fast and capable - a good default',
+  haiku: 'the fastest and cheapest - for small, clear changes',
+  'gpt-5-codex': 'tuned for coding',
+  'gpt-5': 'general purpose',
+  'gpt-5-mini': 'fast and cheap',
+  'gemini-2.5-pro': 'the most capable',
+  'gemini-2.5-flash': 'fast and cheap'
+}
+
 /** Agents that can be told to plan first and wait for a go-ahead. */
 export function canPlanFirst(kind: AgentKind | null | undefined): boolean {
   return kind === 'claude'
