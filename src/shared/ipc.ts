@@ -152,6 +152,8 @@ export const IPC = {
   prFull: 'pr:full',
   prOptions: 'pr:options',
   prAct: 'pr:act',
+  prCheckLog: 'pr:checkLog',
+  prDiff: 'pr:diff',
   quickCancel: 'quickAgent:cancel',
   satOpen: 'sat:open',
   satClose: 'sat:close',

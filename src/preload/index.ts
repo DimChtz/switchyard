@@ -77,7 +77,7 @@ import type {
   RewindResult,
   Task,
   UpdateState,
-  WorktreeStatus, AgentInsight, Conversation, SatelliteSpec, PrFull, PrAction } from '@shared/types'
+  WorktreeStatus, AgentInsight, Conversation, SatelliteSpec, PrFull, PrAction, PrCheckLog } from '@shared/types'
 
 // In development, every call to the main process is timed (window.api.perf, and slow ones logged).
 const DEV = !!process.env['ELECTRON_RENDERER_URL']
@@ -314,6 +314,8 @@ const api = {
     prFull: (cwd: string, ref: string): Promise<PrFull> => invoke(IPC.prFull, cwd, ref),
     prOptions: (cwd: string): Promise<{ people: string[]; labels: { name: string; color: string }[] }> => invoke(IPC.prOptions, cwd),
     prAct: (cwd: string, ref: string, action: PrAction): Promise<void> => invoke(IPC.prAct, cwd, ref, action),
+    prCheckLog: (cwd: string, runId: string, jobId: string | null): Promise<PrCheckLog> => invoke(IPC.prCheckLog, cwd, runId, jobId),
+    prDiff: (cwd: string, ref: string): Promise<FileDiff[]> => invoke(IPC.prDiff, cwd, ref),
     /** A file as the last commit has it - null when it isn't in that commit or isn't text. */
     headText: (worktreePath: string, path: string): Promise<string | null> => invoke(IPC.gitHeadText, worktreePath, path),
     syncState: (worktreePath: string): Promise<SyncState | null> => invoke(IPC.gitSyncState, worktreePath),

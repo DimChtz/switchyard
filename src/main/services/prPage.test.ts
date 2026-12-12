@@ -37,3 +37,63 @@ describe('a pull request, as its tab shows it', () => {
     expect(pr.lineComments[0]).toMatchObject({ author: 'bob', path: 'a.ts', line: 3, replyTo: null })
   })
 })
+
+describe('threads, events and logs', async () => {
+  const { toExtras, parseFailedLog } = await import('./prPage')
+  it('reads the review threads (by their first comment) and the events from GraphQL', () => {
+    const x = toExtras({
+      data: {
+        repository: {
+          pullRequest: {
+            reviewThreads: { nodes: [{ id: 'T1', isResolved: true, comments: { nodes: [{ databaseId: 101 }] } }] },
+            timelineItems: {
+              nodes: [
+                { __typename: 'HeadRefForcePushedEvent', createdAt: '2026-01-01T00:00:00Z', actor: { login: 'dim' }, beforeCommit: { abbreviatedOid: 'aaa' }, afterCommit: { abbreviatedOid: 'bbb' } },
+                { __typename: 'ReviewRequestedEvent', createdAt: '2026-01-01T00:00:00Z', actor: { login: 'dim' }, requestedReviewer: { login: 'sam' } },
+                { __typename: 'SomethingElse' }
+              ]
+            }
+          }
+        }
+      }
+    })
+    expect(x.threads).toEqual({ 101: { id: 'T1', resolved: true } })
+    expect(x.events.map((e) => [e.kind, e.detail])).toEqual([
+      ['force', 'aaa → bbb'],
+      ['requested', 'sam']
+    ])
+  })
+  it('reads a failed log: the step, the text without timestamps, the errors marked', () => {
+    const tab = String.fromCharCode(9)
+    const log = parseFailedLog(['job' + tab + 'Run tests' + tab + '2026-12-12T10:00:00.0000000Z ok 1', 'job' + tab + 'Run tests' + tab + '2026-12-12T10:00:00.0000000Z AssertionError: expected 3 to be 1', 'job' + tab + 'Run tests' + tab + '2026-12-12T10:00:00.0000000Z ##[group]setup'].join(String.fromCharCode(10)))
+    expect(log.lines).toEqual([
+      { step: 'Run tests', text: 'ok 1', error: false },
+      { step: 'Run tests', text: 'AssertionError: expected 3 to be 1', error: true }
+    ])
+    expect(log.skipped).toBe(0)
+  })
+})
+
+describe('the files, checks and issues GraphQL adds', async () => {
+  const { toExtras, reactionsOf } = await import('./prPage')
+  it("reads files' changes and viewed marks, required checks, each commit's checks, the issues it closes", () => {
+    const x = toExtras({
+      data: {
+        viewer: { login: 'me' },
+        repository: {
+          pullRequest: {
+            id: 'PR_1',
+            files: { nodes: [{ path: 'a.ts', changeType: 'ADDED', viewerViewedState: 'VIEWED' }, { path: 'b.ts', changeType: 'MODIFIED', viewerViewedState: 'UNVIEWED' }] },
+            closingIssuesReferences: { nodes: [{ number: 3, title: 'Bug', state: 'OPEN', url: 'u' }] },
+            all: { nodes: [{ commit: { oid: 'c1', statusCheckRollup: { state: 'FAILURE' } } }, { commit: { oid: 'c2', statusCheckRollup: null } }] },
+            last: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ name: 'lint', isRequired: true }, { name: 'docs', isRequired: false }] } } } }] }
+          }
+        }
+      }
+    })
+    expect(x).toMatchObject({ nodeId: 'PR_1', viewer: 'me', fileMeta: { 'a.ts': { status: 'A', viewed: true }, 'b.ts': { status: 'M', viewed: false } }, commitChecks: { c1: 'fail', c2: null }, required: ['lint'], issues: [{ number: 3 }] })
+  })
+  it('reads reactions', () => {
+    expect(reactionsOf([{ content: 'THUMBS_UP', users: { totalCount: 2 } }, { content: 'EYES', users: { totalCount: 0 } }])).toEqual([{ emoji: '👍', count: 2 }])
+  })
+})

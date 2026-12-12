@@ -718,6 +718,11 @@ async function parentOf(worktreePath: string, sha: string): Promise<string> {
   return ok ? `${sha}^` : EMPTY_TREE
 }
 
+/** A diff's text (git's, or gh pr diff's), one FileDiff per file. */
+export function parseDiffText(raw: string): FileDiff[] {
+  return parseDiff(raw, () => false)
+}
+
 /** `git diff`'s output, one FileDiff per file. */
 function parseDiff(raw: string, uncommitted: (path: string) => boolean): FileDiff[] {
   const out: FileDiff[] = []

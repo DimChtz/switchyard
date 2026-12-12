@@ -23,7 +23,7 @@ import * as hooks from './services/hooks'
 import * as transcript from './services/transcript'
 import { conversationFor, insightFor } from './services/agentInsightTask'
 import { cancelQuick, runQuick, type QuickRun } from './services/quickAgent'
-import { prAct, prFull, prOptions } from './services/prPage'
+import { prAct, prCheckLog, prDiff, prFull, prOptions } from './services/prPage'
 import { forkClaudeSession, handoffFile, handoffReady } from './services/agentHandoff'
 import * as notes from './services/notes'
 import * as attachments from './services/attachments'
@@ -343,6 +343,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.prFull, (_e, cwd: string, ref: string) => prFull(cwd, ref))
   ipcMain.handle(IPC.prOptions, (_e, cwd: string) => prOptions(cwd))
   ipcMain.handle(IPC.prAct, (_e, cwd: string, ref: string, a: PrAction) => prAct(cwd, ref, a))
+  ipcMain.handle(IPC.prDiff, (_e, cwd: string, ref: string) => prDiff(cwd, ref))
+  ipcMain.handle(IPC.prCheckLog, (_e, cwd: string, runId: string, jobId: string | null) => prCheckLog(cwd, runId, jobId))
   ipcMain.handle(IPC.agentsForkSession, (_e, transcript: string, cwd: string) => forkClaudeSession(transcript, cwd))
   ipcMain.handle(IPC.agentsHandoffFile, (_e, taskId: string) => handoffFile(taskId))
   ipcMain.handle(IPC.agentsHandoffReady, (_e, path: string) => handoffReady(path))

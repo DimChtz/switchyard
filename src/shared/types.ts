@@ -1061,9 +1061,29 @@ export interface PrFull {
   reviewers: { login: string; state: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED' | 'PENDING' | 'DISMISSED' }[]
   assignees: string[]
   labels: { name: string; color: string }[]
-  checks: { name: string; workflow: string | null; state: PrCheck['state']; url: string | null; startedAt: number | null; completedAt: number | null; runId: string | null }[]
-  comments: { id: string; author: string; body: string; at: number }[]
+  checks: { name: string; workflow: string | null; state: PrCheck['state']; url: string | null; startedAt: number | null; completedAt: number | null; runId: string | null; jobId: string | null; required: boolean }[]
+  comments: { id: string; author: string; body: string; at: number; reactions: { emoji: string; count: number }[] }[]
   lineComments: { id: number; author: string; body: string; at: number; path: string; line: number | null; replyTo: number | null; url: string | null }[]
+  /** The review threads (by their first comment's id): GitHub's id for resolving, and whether they are. */
+  threads: Record<number, { id: string; resolved: boolean }>
+  /** Merging once it's ready (GitHub's auto-merge), when that's on. */
+  autoMerge: { method: string; by: string | null } | null
+  /** Its commits, oldest first. */
+  commitList: { oid: string; headline: string; at: number; author: string }[]
+  /** Every review submitted (approvals, change requests, review comments' summaries). */
+  reviewList: { author: string; state: string; body: string; at: number }[]
+  /** GitHub's id for it (marking files viewed). */
+  nodeId: string | null
+  /** Who's looking (gh's account) - a pull request of yours can't be approved by you. */
+  viewer: string | null
+  /** Each file's change (A/M/D/R) and whether you've marked it viewed. */
+  fileMeta: Record<string, { status: 'A' | 'M' | 'D' | 'R'; viewed: boolean }>
+  /** Each commit's checks, by its oid. */
+  commitChecks: Record<string, PrCheck['state'] | null>
+  /** The issues it closes when merged. */
+  issues: { number: number; title: string; state: string; url: string }[]
+  /** What happened to it besides comments and commits. */
+  events: { kind: 'force' | 'ready' | 'draft' | 'requested' | 'merged' | 'closed' | 'reopened'; at: number; actor: string; detail: string | null }[]
   files: { path: string; additions: number; deletions: number }[]
   additions: number
   deletions: number
@@ -1072,9 +1092,16 @@ export interface PrFull {
   at: number
 }
 
+/** A failing check's log, its failing steps' last lines. */
+export interface PrCheckLog {
+  lines: { step: string; text: string; error: boolean }[]
+  /** Lines left out before these. */
+  skipped: number
+}
+
 /** What can be done to a pull request from its tab. */
 export type PrAction =
-  | { kind: 'merge'; method: 'squash' | 'merge' | 'rebase' }
+  | { kind: 'merge'; method: 'squash' | 'merge' | 'rebase'; subject?: string; body?: string; deleteBranch?: boolean }
   | { kind: 'ready' }
   | { kind: 'updateBranch' }
   | { kind: 'rerun'; runIds: string[] }
@@ -1085,6 +1112,14 @@ export type PrAction =
   | { kind: 'label'; name: string; add: boolean }
   | { kind: 'close' }
   | { kind: 'reopen' }
+  | { kind: 'review'; event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT'; body: string; comments: { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string }[] }
+  | { kind: 'rerunJob'; jobId: string }
+  | { kind: 'edit'; title?: string; body?: string }
+  | { kind: 'draft' }
+  | { kind: 'viewed'; prId: string; path: string; viewed: boolean }
+  | { kind: 'auto'; method: 'squash' | 'merge' | 'rebase' }
+  | { kind: 'autoOff' }
+  | { kind: 'resolve'; threadId: string; resolved: boolean }
 
 /** A file as the editor opens it. */
 export interface FileDoc {
