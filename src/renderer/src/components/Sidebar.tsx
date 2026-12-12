@@ -22,6 +22,7 @@ import { todoProgress } from '../screens/workspace/terminal/AgentInsightView'
 import { openToSide, TASK_DRAG_TYPE } from '../lib/taskSplit'
 import { columnName } from '../lib/boardPrefs'
 import { TaskHoverCard } from './TaskHoverCard'
+import { ActivityStrip, useActivityShown } from './ActivityStrip'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
   projects: (
@@ -91,6 +92,12 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
       <path d="M1.5 10.4h11M3.2 12.4h7.6" />
       <path d="M3.6 10.4a3.4 3.4 0 0 1 6.8 0" />
       <path d="M7 3.2v1.4M2.8 5.4l1 1M11.2 5.4l-1 1" />
+    </>
+  ),
+  ask: (
+    <>
+      <circle cx="6.2" cy="6.2" r="4.4" />
+      <path d="m9.4 9.4 3 3M5 5.1a1.3 1.3 0 0 1 2.5.5c0 .8-1.2 1-1.2 1.8M6.3 8.4v.05" />
     </>
   ),
   notes: (
@@ -240,6 +247,7 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
   const projects = useAppSelector((s) => s.projects)
   const projectName = useAppSelector((s) => s.projects.find((p) => p.id === task.projectId)?.name ?? '')
   const column = useAppSelector((s) => columnName(prefsFor(s, task.projectId), task.col))
+  const stripShown = useActivityShown(taskId)
   const forkedFrom = useAppSelector((s) => (task.forkedFrom ? (s.tasks.find((t) => t.id === task.forkedFrom)?.key ?? null) : null))
   const stats = useRealDiffStats([task], projects)[task.id]
   const insight = useAgentInsight(task)
@@ -310,6 +318,11 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
         </span>
         <MetaLine items={agentMeta} />
         <MetaLine items={workMeta} />
+        {stripShown ? (
+          <span style={{ display: 'block', marginTop: 3 }}>
+            <ActivityStrip taskId={taskId} height={2} />
+          </span>
+        ) : null}
       </span>
       {ctx.menu}
     </div>
@@ -366,7 +379,8 @@ function useNav(): NavItem[] {
     nav('inbox', 'Inbox', 'inbox', { badge: inboxCount || undefined }),
     nav('summary', 'Summary', 'summary', { dot: summaryUnseen(activity, prefs, Date.now()) ? 'Today’s summary is ready' : undefined }),
     nav('map', 'Map', 'map'),
-    nav('processes', 'Processes', 'processes')
+    nav('processes', 'Processes', 'processes'),
+    nav('ask', 'Ask the repo', 'ask')
   ]
 }
 
@@ -865,6 +879,7 @@ function ProfileButton(): React.JSX.Element {
     { label: 'Agents', glyph: '◆', glyphColor: 'var(--c-blue)', onClick: () => runCommand('nav-agents') },
     { label: 'Daily summary', glyph: '☼', glyphColor: 'var(--c-amber)', onClick: () => runCommand('nav-summary') },
     { label: 'Open projects folder', glyph: '▢', glyphColor: 'var(--t2)', separatorBefore: true, onClick: () => window.api.repos.cloneDir().then((d) => window.api.sys.reveal(d)).catch(() => {}) },
+    { label: 'Floating agents window', glyph: '▤', glyphColor: 'var(--t2)', shortcut: shortcut('mini-window') || undefined, onClick: () => runCommand('mini-window') },
     { label: 'Keyboard shortcuts', glyph: '⌨', glyphColor: 'var(--t2)', onClick: () => runCommand('keyboard-shortcuts') },
     { label: 'Check for updates…', glyph: '↻', glyphColor: 'var(--t2)', onClick: () => runCommand('check-updates') },
     { label: 'Git identity…', glyph: '@', glyphColor: 'var(--t3)', onClick: () => dispatch({ type: 'OPEN_SETTINGS', section: 'general' }) }

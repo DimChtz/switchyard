@@ -13,6 +13,7 @@ import type { DiffLine, FileDiff, Prefs, ReviewComment } from '@shared/types'
 import { useChanges } from './ChangesContext'
 import { TextWithImages, imageInput } from '../../../lib/textImages'
 import { useFilesMaybe } from '../files/FilesContext'
+import { REF_DRAG_TYPE } from '../../../lib/dropPaths'
 import './diff.css'
 
 /**
@@ -397,7 +398,19 @@ export function DiffTab({ path, gid }: { path: string; gid: string }): React.JSX
   const hunkRow = (i: number): React.JSX.Element => {
     const h = hunkLabel(lines[i].text)
     return (
-      <div className="sy-hunk" data-hunk={i}>
+      <div
+        className="sy-hunk"
+        data-hunk={i}
+        // Dragged onto the agent's message box: this change goes with the message.
+        draggable
+        onDragStart={(e) => {
+          const body: string[] = []
+          for (let k = i + 1; k < lines.length && lines[k].kind !== '@'; k++) body.push(`${lines[k].kind}${lines[k].text}`)
+          e.dataTransfer.effectAllowed = 'copy'
+          const fence = '```'
+          e.dataTransfer.setData(REF_DRAG_TYPE, JSON.stringify({ label: `${path.split('/').pop()} ${h.where}`, text: `This change in ${path} (${h.where}):\n${fence}diff\n${body.join('\n')}\n${fence}` }))
+        }}
+      >
         {hunkPick(i)}
         <span style={{ whiteSpace: 'nowrap' }}>{h.where}</span>
         {h.context ? <span className="ctx">{h.context}</span> : null}

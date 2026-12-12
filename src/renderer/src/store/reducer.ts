@@ -210,7 +210,8 @@ function reduce(state: AppState, action: Action): AppState {
     case 'COMMIT_ADD_TASK': {
       const title = state.newTaskTitle.trim()
       if (!title || !state.projectId) return { ...state, addingTask: false, newTaskTitle: '', newTaskAfter: null }
-      const project = state.projects.find((p) => p.id === state.projectId)!
+      const project = state.projects.find((p) => p.id === state.projectId)
+      if (!project) return { ...state, addingTask: false, newTaskTitle: '', newTaskAfter: null }
       const key = nextTaskKey(state.tasks, project, state.keyHigh)
       const after = state.tasks.find((t) => t.id === state.newTaskAfter && t.col !== 'done')
       const task: Task = {
@@ -605,7 +606,8 @@ function reduce(state: AppState, action: Action): AppState {
     }
 
     case 'MESSAGE_AGENT':
-      return withToast(state, action.toast)
+      // (Sent from the message box: no toast - you see it go.)
+      return action.toast ? withToast(state, action.toast) : state
 
     case 'AGENT_STATUS': {
       const { update } = action

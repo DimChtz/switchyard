@@ -107,6 +107,7 @@ export const DEFAULT_PREFS: Prefs = {
   autoArchiveDays: 0,
   doneShown: 0,
   cardDensity: 'detailed',
+  activityStrips: true,
   cardShow: { branch: true, diff: true, cost: true, pr: true, activity: true, age: false },
   boardStaleDays: 0,
   columnSort: 'manual',

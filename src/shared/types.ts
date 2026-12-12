@@ -2,7 +2,7 @@ import type { KeyBinding } from './keybindings'
 
 export type AgentStatus = 'working' | 'waiting' | 'failed' | 'done' | 'paused' | null
 
-export type ViewName = 'dashboard' | 'board' | 'agents' | 'worktrees' | 'workspace' | 'settings' | 'notes' | 'usage' | 'team' | 'inbox' | 'summary' | 'map' | 'prs' | 'processes'
+export type ViewName = 'dashboard' | 'board' | 'agents' | 'worktrees' | 'workspace' | 'settings' | 'notes' | 'usage' | 'team' | 'inbox' | 'summary' | 'map' | 'prs' | 'processes' | 'ask'
 
 /** The board's columns. Parked: set aside - kept as it is (worktree, branch), its agent paused, out of the other tasks' sight. */
 export type BoardColumn = 'backlog' | 'ready' | 'progress' | 'review' | 'done' | 'parked'
@@ -503,6 +503,52 @@ export interface AgentInsight {
   artifacts: { url: string; title: string; at: number }[]
 }
 
+/** A window beside the main one: a task popped out, its Preview or a browser tab, or the small agents window. */
+export interface SatelliteSpec {
+  kind: 'task' | 'preview' | 'web' | 'mini'
+  taskId?: string
+  /** The browser tab's id (web). */
+  tabId?: string
+  /** The page it shows (web). */
+  url?: string
+  title?: string
+}
+
+/** One entry of an agent's conversation, as the conversation view shows it (read from its session log). */
+export type ConvItem =
+  | { kind: 'user'; id: string; at: number; text: string; images: number }
+  | { kind: 'assistant'; id: string; at: number; text: string }
+  | {
+      kind: 'tool'
+      id: string
+      at: number
+      name: string
+      /** "Editing Card.tsx", "Running npm test" */
+      what: string
+      /** The file it read or changed (as the agent wrote it). */
+      file: string | null
+      added: number
+      removed: number
+      /** A command it ran, or the search it made. */
+      command: string | null
+      status: 'running' | 'ok' | 'error'
+      /** The result, cut short. */
+      output: string | null
+      /** An edit's lines: removed with "-", added with "+" (cut short). */
+      diff: string | null
+    }
+  | { kind: 'plan'; id: string; at: number; text: string }
+  | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }
+  | { kind: 'compact'; id: string; at: number }
+
+export interface Conversation {
+  kind: 'claude' | 'codex'
+  /** The last entries (at most a few hundred), oldest first. */
+  items: ConvItem[]
+  /** How many there are in all (more than `items` when the start was left out). */
+  total: number
+}
+
 /** What a Claude Code session's transcript says it did. */
 export interface TranscriptSummary {
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number }
@@ -786,6 +832,8 @@ export interface Prefs {
   /** Done shows its latest this many (0: all). */
   doneShown: number
   cardDensity: 'detailed' | 'compact'
+  /** A thin timeline under each task in the sidebar and on its card: working, waiting for you, stopped. */
+  activityStrips: boolean
   /** What a detailed card shows. */
   cardShow: { branch: boolean; diff: boolean; cost: boolean; pr: boolean; activity: boolean; age: boolean }
   /** A card that hasn't moved in this many days is marked (0: never). */
@@ -991,6 +1039,52 @@ export interface PrDetails extends PullRequest {
   /** When this was read. */
   at: number
 }
+
+/** A pull request as its tab shows it: everything worth seeing on GitHub's page, without the rest. */
+export interface PrFull {
+  number: number
+  title: string
+  url: string
+  state: 'OPEN' | 'CLOSED' | 'MERGED'
+  isDraft: boolean
+  author: string
+  head: string
+  base: string
+  body: string
+  createdAt: number
+  updatedAt: number
+  /** MERGEABLE / CONFLICTING / UNKNOWN */
+  mergeable: string
+  /** CLEAN, BLOCKED, BEHIND, DIRTY, UNSTABLE, DRAFT, HAS_HOOKS, UNKNOWN */
+  mergeState: string
+  reviewDecision: string | null
+  reviewers: { login: string; state: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED' | 'PENDING' | 'DISMISSED' }[]
+  assignees: string[]
+  labels: { name: string; color: string }[]
+  checks: { name: string; workflow: string | null; state: PrCheck['state']; url: string | null; startedAt: number | null; completedAt: number | null; runId: string | null }[]
+  comments: { id: string; author: string; body: string; at: number }[]
+  lineComments: { id: number; author: string; body: string; at: number; path: string; line: number | null; replyTo: number | null; url: string | null }[]
+  files: { path: string; additions: number; deletions: number }[]
+  additions: number
+  deletions: number
+  commits: number
+  /** When this was read. */
+  at: number
+}
+
+/** What can be done to a pull request from its tab. */
+export type PrAction =
+  | { kind: 'merge'; method: 'squash' | 'merge' | 'rebase' }
+  | { kind: 'ready' }
+  | { kind: 'updateBranch' }
+  | { kind: 'rerun'; runIds: string[] }
+  | { kind: 'comment'; body: string }
+  | { kind: 'reply'; commentId: number; body: string }
+  | { kind: 'reviewer'; login: string; add: boolean }
+  | { kind: 'assignee'; login: string; add: boolean }
+  | { kind: 'label'; name: string; add: boolean }
+  | { kind: 'close' }
+  | { kind: 'reopen' }
 
 /** A file as the editor opens it. */
 export interface FileDoc {

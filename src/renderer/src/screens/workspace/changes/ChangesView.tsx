@@ -217,7 +217,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
           </div>
         ) : null}
         {uncommitted.length > 0 && !commitScope && !ch.sync ? (
-          <div style={{ margin: '0 10px 10px', border: '1px solid color-mix(in srgb, var(--c-amber) 35%, transparent)', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ margin: '4px 10px 14px', border: '1px solid color-mix(in srgb, var(--c-amber) 35%, transparent)', borderRadius: 9, padding: '12px 12px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 8, font: '12px var(--font-mono)', color: 'var(--c-amber)' }}>
               <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{plural(uncommitted.length, 'uncommitted file')}</span>
               {picked.length < uncommitted.length || someLines ? <span style={{ color: 'var(--t3)' }}>{picked.length} picked{someLines ? ' (some lines)' : ''}</span> : null}
@@ -233,7 +233,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
               placeholder={commitMessageFor(task)}
               style={{ background: 'var(--bg-panel-3)', fontSize: 12 }}
             />
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
               <Button
                 variant="primary"
                 disabled={ch.committing || picked.length === 0}
@@ -243,25 +243,13 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
               >
                 {ch.committing ? 'Committing…' : picked.length === uncommitted.length && !someLines ? 'Commit all' : someLines ? 'Commit picked lines' : `Commit ${plural(picked.length, 'file')}`}
               </Button>
-              {task.branch ? (
-                <Button disabled={ch.committing || picked.length === 0} onClick={() => ch.commit(true)} title={`Commit, then push ${task.branch} (${keyLabel('⌘↵')} in the message)`}>
-                  & Push
-                </Button>
-              ) : null}
               <Button
-                disabled={ch.committing || picked.length === 0 || someLines}
-                onClick={() => ch.stash()}
-                title={someLines ? 'Stash takes whole files - tick files, not lines' : picked.length < uncommitted.length ? 'Put the ticked files aside, uncommitted (the message box names it)' : 'Put the uncommitted changes aside (the message box names it) - bring them back from Stashed'}
-              >
-                Stash
-              </Button>
-              <Button
-                disabled={ch.committing || picked.length === 0 || someLines}
+                disabled={ch.committing || picked.length === 0}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect()
                   setStashMenu({ x: r.left, y: r.bottom + 4 })
                 }}
-                title="More ways to stash"
+                title={task.branch ? 'Commit and push, or stash' : 'Stash'}
                 style={{ padding: '0 6px' }}
               >
                 ▾
@@ -384,8 +372,9 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
         <Menu
           anchor={stashMenu}
           items={[
-            { label: 'Stash (put aside)', onClick: () => ch.stash() },
-            { label: 'Stash and keep the changes', onClick: () => ch.stash(true) }
+            ...(task.branch ? [{ label: 'Commit & push', shortcut: keyLabel('⌘↵'), onClick: () => ch.commit(true) }] : []),
+            { label: 'Stash (put aside)', separatorBefore: !!task.branch, disabled: someLines, onClick: () => ch.stash() },
+            { label: 'Stash and keep the changes', disabled: someLines, onClick: () => ch.stash(true) }
           ]}
           onClose={() => setStashMenu(null)}
         />

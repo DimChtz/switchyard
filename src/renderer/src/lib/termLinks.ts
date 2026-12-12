@@ -63,3 +63,22 @@ export function inCheckout(path: string, cwd: string, root: string, home: string
   const same = windows ? full.toLowerCase().startsWith(base.toLowerCase() + '/') : full.startsWith(base + '/')
   return same ? full.slice(base.length + 1) : null
 }
+
+export interface RefMatch {
+  start: number
+  end: number
+  kind: 'commit' | 'number'
+  value: string
+}
+
+/** Commits ("a1b2c3d", 7-40 hex with a letter and a digit) and "#123"s in a line of output. */
+export function refMatches(text: string): RefMatch[] {
+  const out: RefMatch[] = []
+  for (const m of text.matchAll(/(?<![\w#/.:-])([0-9a-f]{7,40})(?![\w/.-])/g)) {
+    const v = m[1]
+    if (!/[a-f]/.test(v) || !/\d/.test(v)) continue
+    out.push({ start: m.index ?? 0, end: (m.index ?? 0) + v.length, kind: 'commit', value: v })
+  }
+  for (const m of text.matchAll(/(?<![\w&#/])#(\d{1,6})(?!\w)/g)) out.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, kind: 'number', value: m[1] })
+  return out.sort((a, b) => a.start - b.start)
+}

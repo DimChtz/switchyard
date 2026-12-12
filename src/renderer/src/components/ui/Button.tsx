@@ -48,8 +48,9 @@ export function Button({
     const bg = disabled ? 'var(--bd-3)' : tone === 'danger' ? (on ? 'var(--c-red-soft)' : 'var(--c-red)') : on ? 'var(--t-max)' : 'var(--t1)'
     look = { background: bg, color: disabled ? 'var(--t3)' : 'var(--bg-app)', border: '1px solid transparent', fontWeight: 500 }
   } else if (variant === 'secondary') {
-    const border = tone === 'warn' ? toneColor! : on ? (tone === 'danger' ? 'var(--c-red)' : 'var(--bd-5)') : 'var(--bd-3)'
-    look = { background: 'transparent', color: toneColor ?? (on ? 'var(--t1)' : 'var(--t2)'), border: `1px solid ${border}`, opacity: disabled ? 0.45 : 1 }
+    // (A faint fill, so it reads as big as a filled one - not just its label inside a hairline.)
+    const border = tone === 'warn' ? toneColor! : on ? (tone === 'danger' ? 'var(--c-red)' : 'var(--bd-5)') : 'var(--bd-4)'
+    look = { background: on ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'color-mix(in srgb, var(--ov) 3.5%, transparent)', color: toneColor ?? (on ? 'var(--t1)' : 'var(--t2)'), border: `1px solid ${border}`, opacity: disabled ? 0.45 : 1 }
   } else {
     look = { background: 'transparent', color: toneColor ?? (on ? 'var(--t1)' : 'var(--t3)'), border: '1px solid transparent', opacity: disabled ? 0.45 : 1 }
   }
@@ -64,7 +65,7 @@ export function Button({
       {...hoverProps}
       style={{
         height: h,
-        padding: variant === 'ghost' ? '0 6px' : small ? '0 10px' : variant === 'primary' && size === 'lg' ? '0 14px' : '0 12px',
+        padding: variant === 'ghost' ? '0 6px' : small ? '0 10px' : '0 12px',
         borderRadius: size === 'xs' ? 6 : 7,
         display: 'inline-flex',
         alignItems: 'center',

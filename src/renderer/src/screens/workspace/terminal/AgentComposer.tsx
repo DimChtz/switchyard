@@ -1,0 +1,612 @@
+import React, { useMemo, useRef, useState } from 'react'
+import { Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
+import { useHover } from '../../../lib/useHover'
+import { useAgentInsight, contextShare, CONTEXT_WARN, tokens } from '../../../lib/agentInsight'
+import { compactNow } from '../../../lib/agentSessions'
+import { agentSessionId, canPlanFirst, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
+import { toggleVoice, useVoice } from '../../../lib/voice/voice'
+import { voiceOptions } from '../../../components/VoiceInput'
+import type { Task } from '@shared/types'
+import { useAppSelector, useDispatch, useGetState } from '../../../store/AppStore'
+import { addChips, draftOf, editQueued, history, isIdle, messageOf, sendOrQueue, setDraft, useDraft, useQueue, type Chip } from '../../../lib/composer'
+import { agentShort } from '../../../lib/derive'
+import { FILE_DRAG_TYPE, REF_DRAG_TYPE } from '../../../lib/dropPaths'
+import { TASK_DRAG_TYPE } from '../../../lib/taskSplit'
+import { matchPath } from '../../../lib/fuzzy'
+import { taskRoot } from '../../../lib/multiRepo'
+import { useFilesMaybe } from '../files/FilesContext'
+import { relIn } from './ConversationView'
+
+
+/** The agents' own slash commands (the ones worth offering). */
+const SLASH: Record<string, [string, string][]> = {
+  claude: [
+    ['/compact', 'compact the conversation, keeping a summary'],
+    ['/clear', 'start the conversation over'],
+    ['/context', 'what fills its context window'],
+    ['/cost', 'what this session cost'],
+    ['/model', 'switch model'],
+    ['/review', 'review the changes'],
+    ['/rewind', 'go back to an earlier point'],
+    ['/memory', 'edit its memory files'],
+    ['/init', 'write a CLAUDE.md for the project'],
+    ['/agents', 'manage subagents'],
+    ['/mcp', 'MCP servers'],
+    ['/permissions', 'what it may do without asking'],
+    ['/todos', 'its to-do list'],
+    ['/status', 'version, model, account'],
+    ['/export', 'export the conversation']
+  ],
+  codex: [
+    ['/compact', 'compact the conversation'],
+    ['/new', 'start a new conversation'],
+    ['/model', 'switch model'],
+    ['/approvals', 'what it may do without asking'],
+    ['/review', 'review the changes'],
+    ['/diff', 'show the changes'],
+    ['/undo', 'undo its last turn'],
+    ['/status', 'session settings'],
+    ['/init', 'write an AGENTS.md for the project']
+  ]
+}
+
+type Suggest = { kind: 'file' | 'slash'; at: number; query: string }
+
+const IMAGE = /\.(png|jpe?g|gif|webp)$/i
+
+/** The task's chip for a dropped path (inside its folder: relative, as the agent's @mention). */
+export function agentFileChip(task: Task, path: string): Omit<Chip, 'id'> {
+  const rel = relIn(taskRoot(task), path) ?? path
+  const name = rel.split(/[\\/]/).pop() ?? rel
+  if (IMAGE.test(path)) return { kind: 'image', label: name, text: path }
+  return { kind: 'file', label: name, text: task.agentKind === 'claude' && !/\s/.test(rel) ? `@${rel}` : rel }
+}
+
+/** Things dropped on the box (or on the agent's tab): files, a task, something from the app, text. True when it took them. */
+export function dropOnAgent(task: Task, e: React.DragEvent | DragEvent, getTask: (id: string) => Task | undefined): boolean {
+  const dt = e.dataTransfer
+  if (!dt) return false
+  const chips: Omit<Chip, 'id'>[] = []
+  const ours = dt.getData(FILE_DRAG_TYPE)
+  if (ours) {
+    try {
+      for (const p of JSON.parse(ours) as string[]) chips.push(agentFileChip(task, p))
+    } catch {
+      // (Not paths.)
+    }
+  }
+  const taskId = dt.getData(TASK_DRAG_TYPE)
+  if (taskId) {
+    const t = getTask(taskId)
+    if (t)
+      chips.push({
+        kind: 'task',
+        label: `${t.key} · ${t.title}`,
+        text: `For reference - task ${t.key} ("${t.title}")${t.worktreePath ? ` works in ${t.worktreePath}${t.branch ? ` on branch ${t.branch}` : ''}` : ''}. Look at what it did there before answering.`
+      })
+  }
+  const ref = dt.getData(REF_DRAG_TYPE)
+  if (ref) {
+    try {
+      const r = JSON.parse(ref) as { label: string; text: string }
+      chips.push({ kind: 'ref', label: r.label, text: r.text })
+    } catch {
+      // (Not ours.)
+    }
+  }
+  if (!ours && dt.files?.length) for (const f of [...dt.files]) chips.push(agentFileChip(task, window.api.fs.pathForFile(f)))
+  if (!chips.length && !taskId) {
+    const text = dt.getData('text/plain')
+    if (text?.includes('\n')) chips.push({ kind: 'snippet', label: `${text.split('\n').length} lines`, text: `\`\`\`\n${text}\n\`\`\`` })
+    else if (text?.trim()) return false
+  }
+  const real = chips.filter((c) => c.text)
+  if (!real.length) return false
+  e.preventDefault()
+  addChips(task.id, real)
+  return true
+}
+
+/**
+ * The message box under the agent - always there. @ for a file, / for its commands, ↑ for what you sent
+ * before; paste or drop images, files, a task, code. While the agent works, Enter queues the message
+ * for when its turn ends (Ctrl+Enter sends it now).
+ */
+export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  const files = useFilesMaybe()
+  const draft = useDraft(task.id)
+  const queue = useQueue(task.id)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [suggest, setSuggest] = useState<Suggest | null>(null)
+  const [pick, setPick] = useState(0)
+  const [hist, setHist] = useState<number | null>(null)
+  const [over, setOver] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const [focused, setFocused] = useState(false)
+  const agent = agentShort(task.agentKind) || 'the agent'
+  const busy = !isIdle(task)
+  const text = draft.text
+
+  const setText = (t: string): void => setDraft(task.id, (d) => ({ ...d, text: t }))
+
+  const options = useMemo((): { label: string; sub: string; insert: string }[] => {
+    if (!suggest) return []
+    if (suggest.kind === 'slash') {
+      const own = (files?.entries ?? []).filter((e) => !e.isDir && /^\.claude\/commands\/.+\.md$/.test(e.path)).map((e) => [`/${e.path.slice(16, -3).replace(/\//g, ':')}`, 'project command'] as [string, string])
+      return [...own, ...(SLASH[task.agentKind ?? ''] ?? [])].filter(([c]) => c.slice(1).toLowerCase().startsWith(suggest.query.toLowerCase())).slice(0, 8).map(([c, sub]) => ({ label: c, sub, insert: `${c} ` }))
+    }
+    const list = (files?.entries ?? []).filter((e) => !e.isDir && !e.ignored)
+    const scored = list.flatMap((e) => {
+      const m = matchPath(suggest.query, e.path)
+      return m ? [{ e, s: m.score }] : []
+    })
+    scored.sort((a, b) => b.s - a.s || a.e.path.length - b.e.path.length)
+    return scored.slice(0, 8).map(({ e }) => ({ label: e.path.split('/').pop() ?? e.path, sub: e.path, insert: `@${e.path} ` }))
+  }, [suggest, files?.entries, task.agentKind])
+
+  /** What the caret is in: "@que" or (at the start) "/com". */
+  const look = (value: string, caret: number): void => {
+    const before = value.slice(0, caret)
+    const at = before.match(/(^|\s)@([^\s@]*)$/)
+    const slash = before.match(/^\/([\w:-]*)$/)
+    if (at) setSuggest({ kind: 'file', at: caret - at[2].length - 1, query: at[2] })
+    else if (slash) setSuggest({ kind: 'slash', at: 0, query: slash[1] })
+    else setSuggest(null)
+    setPick(0)
+  }
+
+  const choose = (i: number): void => {
+    const o = options[i]
+    const el = ref.current
+    if (!o || !suggest || !el) return
+    const caret = el.selectionStart ?? text.length
+    const next = text.slice(0, suggest.at) + o.insert + text.slice(caret)
+    setText(next)
+    setSuggest(null)
+    const pos = suggest.at + o.insert.length
+    setTimeout(() => {
+      el.focus()
+      el.setSelectionRange(pos, pos)
+    }, 0)
+  }
+
+  const send = (force = false): void => {
+    const msg = messageOf(draftOf(task.id))
+    if (!msg.trim()) return
+    sendOrQueue(task, msg, dispatch, force)
+    setDraft(task.id, (d) => ({ text: '', chips: [], plan: d.plan }))
+    setHist(null)
+    setSuggest(null)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+    e.stopPropagation()
+    if (suggest && options.length) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setPick((p) => (p + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length)
+        return
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault()
+        choose(pick)
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setSuggest(null)
+        return
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      send(e.ctrlKey || e.metaKey)
+      return
+    }
+    // ↑ at the start (or an empty box): what you sent before.
+    const el = e.currentTarget
+    if ((e.key === 'ArrowUp' && el.selectionStart === 0 && el.selectionEnd === 0) || (e.key === 'ArrowDown' && hist !== null && el.selectionStart === text.length)) {
+      const h = history()
+      if (!h.length) return
+      e.preventDefault()
+      const next = e.key === 'ArrowUp' ? Math.min((hist ?? -1) + 1, h.length - 1) : (hist ?? 0) - 1
+      setHist(next < 0 ? null : next)
+      setText(next < 0 ? '' : h[next])
+      return
+    }
+    if (e.key === 'Escape') {
+      el.blur()
+      // (Back to the agent's terminal, when it shows.)
+      document.querySelector<HTMLTextAreaElement>(`[data-ws-tab="agent"] .xterm-helper-textarea`)?.focus()
+    }
+  }
+
+  const removeChip = (id: string): void => setDraft(task.id, (d) => ({ ...d, chips: d.chips.filter((c) => c.id !== id) }))
+  const rows = Math.min(10, Math.max(1, text.split('\n').length))
+
+  return (
+    <div
+      onDragOver={(e) => {
+        const t = e.dataTransfer.types
+        if (t.includes('Files') || t.includes(FILE_DRAG_TYPE) || t.includes(TASK_DRAG_TYPE) || t.includes(REF_DRAG_TYPE) || t.includes('text/plain')) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.dataTransfer.dropEffect = 'copy'
+          setOver(true)
+        }
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        setOver(false)
+        if (dropOnAgent(task, e, (id) => getState().tasks.find((t) => t.id === id))) e.stopPropagation()
+      }}
+      style={{ flex: 'none', padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}
+    >
+      {queue.length ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {queue.map((q, i) => (
+            <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px 5px 10px', borderRadius: 8, border: '1px dashed var(--bd-4)', font: '12px var(--font-ui)', color: 'var(--t2)' }}>
+              <span style={{ font: '10.5px var(--font-mono)', color: 'var(--c-amber)', flex: 'none' }}>{i === 0 ? `queued · sends when ${agent}'s turn ends` : 'then'}</span>
+              {editing?.id === q.id ? (
+                <input
+                  autoFocus
+                  value={editing.text}
+                  onChange={(e) => setEditing({ id: q.id, text: e.target.value })}
+                  onKeyDown={(e) => {
+                    e.stopPropagation()
+                    if (e.key === 'Enter') {
+                      editQueued(task.id, q.id, editing.text)
+                      setEditing(null)
+                    }
+                    if (e.key === 'Escape') setEditing(null)
+                  }}
+                  onBlur={() => {
+                    editQueued(task.id, q.id, editing.text)
+                    setEditing(null)
+                  }}
+                  style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: 'var(--t1)', font: '12px var(--font-ui)' }}
+                />
+              ) : (
+                <span onClick={() => setEditing({ id: q.id, text: q.text })} title="Click to edit" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'text' }}>
+                  {q.text}
+                </span>
+              )}
+              <ChipButton
+                title="Send it now"
+                onClick={() => {
+                  editQueued(task.id, q.id, null)
+                  sendOrQueue(task, q.text, dispatch, true)
+                }}
+              >
+                send now
+              </ChipButton>
+              <ChipButton title="Drop it" onClick={() => editQueued(task.id, q.id, null)}>
+                ✕
+              </ChipButton>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          padding: '10px 8px 8px 12px',
+          borderRadius: 10,
+          border: `1px solid ${over ? 'var(--c-blue)' : 'var(--bd-3)'}`,
+          background: over ? 'color-mix(in srgb, var(--c-blue) 6%, var(--bg-panel))' : 'var(--bg-panel)',
+          boxShadow: '0 1px 0 color-mix(in srgb, var(--sh) 20%, transparent)'
+        }}
+      >
+        {draft.chips.length ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {draft.chips.map((c) => (
+              <span key={c.id} title={c.text} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: 260, height: 22, padding: '0 4px 0 8px', borderRadius: 6, background: 'color-mix(in srgb, var(--ov) 7%, transparent)', border: '1px solid var(--bd-3)', font: '11.5px var(--font-ui)', color: 'var(--t1)' }}>
+                <span style={{ color: c.kind === 'task' ? 'var(--c-blue)' : c.kind === 'image' ? 'var(--c-green)' : 'var(--t3)', font: '11px var(--font-mono)' }}>{c.kind === 'task' ? '◆' : c.kind === 'image' ? '▣' : c.kind === 'snippet' || c.kind === 'ref' ? '‹›' : '@'}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
+                <span onClick={() => removeChip(c.id)} style={{ cursor: 'pointer', color: 'var(--t4)', padding: '0 3px' }}>
+                  ✕
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <textarea
+          ref={ref}
+          data-composer={task.id}
+          value={text}
+          rows={rows}
+          placeholder={busy ? `Message ${agent} - it gets it when this turn ends` : `Message ${agent}…`}
+          onChange={(e) => {
+            setText(e.target.value)
+            setHist(null)
+            look(e.target.value, e.target.selectionStart ?? e.target.value.length)
+          }}
+          onKeyDown={onKeyDown}
+          onPaste={async (e) => {
+            const imgs = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+            if (!imgs.length) return
+            e.preventDefault()
+            addChips(task.id, await keepImages(imgs))
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false)
+            setTimeout(() => setSuggest(null), 150)
+          }}
+          style={{ width: '100%', resize: 'none', background: 'transparent', border: 'none', outline: 'none', color: 'var(--t1)', font: '13px/1.55 var(--font-ui)', padding: '2px 2px 0', maxHeight: 240, boxSizing: 'border-box' }}
+        />
+        <ComposerToolbar
+          task={task}
+          busy={busy}
+          canSend={!!text.trim() || draft.chips.length > 0}
+          plan={!!draft.plan}
+          onPlan={() => setDraft(task.id, (d) => ({ ...d, plan: !d.plan }))}
+          onInsert={(s) => {
+            const el = ref.current
+            const at = el?.selectionStart ?? text.length
+            const next = text.slice(0, at) + s + text.slice(el?.selectionEnd ?? at)
+            setText(next)
+            setTimeout(() => {
+              el?.focus()
+              el?.setSelectionRange(at + s.length, at + s.length)
+              if (el) look(next, at + s.length)
+            }, 0)
+          }}
+          onSend={() => send(false)}
+          files={(files?.entries ?? []).length > 0}
+          focused={focused}
+        />
+      </div>
+      {suggest && options.length ? (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: '100%', marginBottom: -4, maxHeight: 260, overflowY: 'auto', background: 'var(--bg-menu)', border: '1px solid var(--bd-4)', borderRadius: 9, boxShadow: '0 10px 30px color-mix(in srgb, var(--sh) 45%, transparent)', padding: 4, zIndex: 20 }}>
+          {options.map((o, i) => (
+            <div
+              key={o.label + o.sub}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                choose(i)
+              }}
+              onMouseEnter={() => setPick(i)}
+              style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '5px 9px', borderRadius: 6, background: i === pick ? 'color-mix(in srgb, var(--ov) 9%, transparent)' : 'transparent', cursor: 'pointer' }}
+            >
+              <span style={{ font: suggest.kind === 'slash' ? '12.5px var(--font-mono)' : '12.5px var(--font-ui)', color: 'var(--t1)', flex: 'none' }}>{o.label}</span>
+              <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{o.sub}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function ChipButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <span onClick={onClick} title={title} style={{ flex: 'none', cursor: 'pointer', font: '11px var(--font-ui)', color: 'var(--t3)', padding: '1px 5px', borderRadius: 4 }}>
+      {children}
+    </span>
+  )
+}
+
+/** Pasted or picked images, kept where the agent can open them: chips for the message. */
+async function keepImages(files: File[]): Promise<Omit<Chip, 'id'>[]> {
+  const out: Omit<Chip, 'id'>[] = []
+  for (const f of files) {
+    let p = window.api.fs.pathForFile(f)
+    if (!p || !IMAGE.test(p)) {
+      const data = await new Promise<string>((ok) => {
+        const r = new FileReader()
+        r.onload = () => ok(String(r.result))
+        r.readAsDataURL(f)
+      })
+      p = await window.api.attachments.save(data)
+    }
+    out.push({ kind: 'image', label: p.split(/[\\/]/).pop() ?? 'image', text: p })
+  }
+  return out
+}
+
+function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <span style={{ font: '10px var(--font-mono)', color: 'var(--t4)' }}>{children}</span>
+}
+
+/**
+ * The message box's toolbar: attach (files, images, a file or another task to mention), the agent's
+ * commands, plan first, its model; on the right how full its context is (click: compact), voice, stop
+ * (while it works), and send - or queue.
+ */
+function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, files, focused }: { task: Task; busy: boolean; canSend: boolean; plan: boolean; onPlan: () => void; onInsert: (s: string) => void; onSend: () => void; files: boolean; focused: boolean }): React.JSX.Element {
+  const dispatch = useDispatch()
+  const getState = useGetState()
+  const prefs = useAppSelector((s) => s.prefs)
+  const insight = useAgentInsight(task)
+  const voice = useVoice()
+  const picker = useRef<HTMLInputElement>(null)
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null)
+  const agent = agentShort(task.agentKind) || 'the agent'
+  const working = task.st === 'working'
+  const share = contextShare(insight)
+  const model = insight?.context?.model ?? task.model ?? null
+  const models = MODEL_SUGGESTIONS[task.agentKind ?? 'claude'] ?? []
+  const show = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]): void => setMenu({ anchor: { el: e.currentTarget }, items })
+
+  const attachItems = (): MenuItem[] => {
+    const others = getState()
+      .tasks.filter((t) => t.id !== task.id && t.projectId === task.projectId && !t.archivedAt && !t.scratch && t.worktreePath && t.col !== 'done')
+      .slice(0, 8)
+    return [
+      { label: 'Files or images…', glyph: '⎘', onClick: () => picker.current?.click() },
+      ...(files ? [{ label: 'Mention a file', glyph: '@', shortcut: '@', onClick: () => onInsert('@') }] : []),
+      ...(others.length ? [{ label: 'Point it at another task', heading: true, separatorBefore: true, onClick: () => {} }] : []),
+      ...others.map((t) => ({
+        label: t.title,
+        sub: t.key,
+        glyph: '◆',
+        glyphColor: 'var(--c-blue)',
+        onClick: () => addChips(task.id, [{ kind: 'task', label: `${t.key} · ${t.title}`, text: `For reference - task ${t.key} ("${t.title}") works in ${t.worktreePath}${t.branch ? ` on branch ${t.branch}` : ''}. Look at what it did there before answering.` }])
+      }))
+    ]
+  }
+  const commandItems = (): MenuItem[] => (SLASH[task.agentKind ?? ''] ?? []).map(([c, sub]) => ({ label: c, sub, onClick: () => onInsert(`${c} `) }))
+  const modelItems = (): MenuItem[] =>
+    models.map((m) => ({
+      label: m,
+      checked: !!model && model.includes(m),
+      onClick: () => sendOrQueue(task, `/model ${m}`, dispatch, true)
+    }))
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={async (e) => {
+          const list = [...(e.target.files ?? [])]
+          e.target.value = ''
+          const imgs = list.filter((f) => IMAGE.test(f.name))
+          const rest = list.filter((f) => !IMAGE.test(f.name))
+          addChips(task.id, [...(await keepImages(imgs)), ...rest.map((f) => agentFileChip(task, window.api.fs.pathForFile(f)))])
+        }}
+      />
+      <ToolButton title="Attach files or images, mention a file or another task" onClick={(e) => show(e, attachItems())}>
+        <path d="M7 2.5v9M2.5 7h9" />
+      </ToolButton>
+      {SLASH[task.agentKind ?? ''] ? (
+        <ToolButton title={`${agent}'s commands`} onClick={(e) => show(e, commandItems())}>
+          <path d="M9 2.5 5 11.5" />
+        </ToolButton>
+      ) : null}
+      {canPlanFirst(task.agentKind) ? (
+        <Pill on={plan} onClick={onPlan} title={plan ? 'This message asks it to plan first and wait for your go-ahead - click to turn off' : 'Ask it to plan first and wait for your go-ahead before changing files'}>
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 3.5h8M3 7h8M3 10.5h5" />
+          </svg>
+          Plan first
+        </Pill>
+      ) : null}
+      {models.length ? (
+        <Pill onClick={(e) => show(e, modelItems())} title={`${agent}'s model - pick another (sends /model)`}>
+          {model ? shortModel(model) : 'default model'}
+          <span style={{ fontSize: 8, opacity: 0.7 }}>▼</span>
+        </Pill>
+      ) : null}
+      {/* While typing: the keys, as much as fits between the two sides. */}
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'clip', padding: '0 6px', font: '10.5px var(--font-ui)', color: 'var(--t5)', opacity: focused ? 1 : 0, transition: 'opacity .15s', textAlign: 'right' }}>
+        <Kbd>Enter</Kbd> {busy ? 'queue' : 'send'} · {busy ? <><Kbd>Ctrl+Enter</Kbd> now · </> : null}<Kbd>Shift+Enter</Kbd> new line · <Kbd>↑</Kbd> earlier
+      </span>
+      {share !== null ? (
+        <span
+          onClick={() => compactNow(task, dispatch)}
+          title={`Context ${Math.round(share * 100)}% full (${tokens(insight!.context!.used)} of ${tokens(insight!.context!.window!)}) - click to have ${agent} compact it now`}
+          style={{ display: 'flex', alignItems: 'center', gap: 5, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', font: '10.5px var(--font-mono)', color: share >= CONTEXT_WARN ? 'var(--c-red)' : share >= 0.6 ? 'var(--c-amber)' : 'var(--t4)' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14">
+            <circle cx="7" cy="7" r="5.2" fill="none" stroke="var(--bd-4)" strokeWidth="1.6" />
+            <circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray={`${share * 32.7} 32.7`} transform="rotate(-90 7 7)" strokeLinecap="round" />
+          </svg>
+          {Math.round(share * 100)}%
+        </span>
+      ) : null}
+      <ToolButton
+        title={voice.phase === 'idle' ? 'Dictate the message' : 'Stop and type it in'}
+        active={voice.phase !== 'idle'}
+        onClick={() => {
+          document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(task.id)}"]`)?.focus()
+          if (voice.phase !== 'transcribing') setTimeout(() => toggleVoice(voiceOptions(prefs, dispatch)), 0)
+        }}
+      >
+        <rect x="5" y="1.8" width="4" height="7" rx="2" />
+        <path d="M2.8 6.6a4.2 4.2 0 0 0 8.4 0M7 10.8v1.6" />
+      </ToolButton>
+      {working ? (
+        <ToolButton title={`Stop ${agent} (Esc in its terminal) - it stops what it's doing and waits for you`} onClick={() => window.api.pty.write(agentSessionId(task.id), '\x1b')}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="currentColor" stroke="none" />
+        </ToolButton>
+      ) : null}
+      <button
+        onClick={onSend}
+        disabled={!canSend}
+        title={busy ? 'Queue it for when the turn ends (Ctrl+Enter sends it now)' : 'Send (Enter)'}
+        style={{
+          flex: 'none',
+          height: 26,
+          minWidth: 26,
+          padding: busy ? '0 10px 0 8px' : 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 5,
+          borderRadius: 7,
+          border: 'none',
+          cursor: canSend ? 'pointer' : 'default',
+          font: '500 12px var(--font-ui)',
+          color: canSend ? 'var(--bg-app)' : 'var(--t4)',
+          background: canSend ? (busy ? 'var(--c-amber)' : 'var(--t1)') : 'color-mix(in srgb, var(--ov) 8%, transparent)'
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          {busy ? <path d="M7 3.5V7l2.3 1.6M12 7A5 5 0 1 1 2 7a5 5 0 0 1 10 0z" /> : <path d="M7 11.5v-9M3 6.5l4-4 4 4" />}
+        </svg>
+        {busy ? 'Queue' : null}
+      </button>
+      {menu ? <Menu anchor={menu.anchor} items={menu.items} width={280} onClose={() => setMenu(null)} /> : null}
+    </div>
+  )
+}
+
+/** "claude-opus-5-5-20261101" → "opus 5.5" */
+function shortModel(m: string): string {
+  const c = /claude-(\w+)-(\d+)-(\d+)/.exec(m)
+  return c ? `${c[1]} ${c[2]}.${c[3]}` : m.replace(/^claude-/, '').replace(/-\d{8}$/, '')
+}
+
+function ToolButton({ title, onClick, active, children }: { title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void; active?: boolean; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span
+      {...hoverProps}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      style={{ width: 26, height: 26, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 7, cursor: 'pointer', color: active ? 'var(--c-red)' : hover ? 'var(--t1)' : 'var(--t3)', background: hover ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent' }}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </span>
+  )
+}
+
+function Pill({ on, title, onClick, children }: { on?: boolean; title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span
+      {...hoverProps}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      style={{
+        height: 24,
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '0 9px',
+        borderRadius: 12,
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+        font: '11.5px var(--font-ui)',
+        color: on ? 'var(--c-blue)' : hover ? 'var(--t1)' : 'var(--t3)',
+        border: `1px solid ${on ? 'color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'var(--bd-3)'}`,
+        background: on ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
+      }}
+    >
+      {children}
+    </span>
+  )
+}

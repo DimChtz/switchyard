@@ -1,6 +1,12 @@
 import { ForkTaskHost } from './components/ForkTaskModal'
 import { openWeb, setWebHost } from './lib/webTabs'
+import { wsOpen } from './lib/wsStore'
 import { useContextWatch } from './lib/agentInsight'
+import { useComposerQueue } from './lib/composer'
+import { useAutoReviewLayout } from './lib/wsPresets'
+import { useStatusRecorder } from './lib/statusHistory'
+import { setQuickState } from './lib/quickAgent'
+import { SplitTaskHost } from './components/SplitTaskModal'
 import { useTaskSplit, workspacePanes } from './lib/taskSplit'
 import { PerfArea, PerfOverlay } from './lib/perf'
 import React, { useEffect, Suspense, lazy } from 'react'
@@ -55,7 +61,8 @@ const VIEW_NAME: Partial<Record<string, string>> = {
   summary: 'the Summary',
   map: 'the Map',
   prs: 'Pull requests',
-  processes: 'Processes'
+  processes: 'Processes',
+  ask: 'Ask the repo'
 }
 
 function isTyping(): boolean {
@@ -81,6 +88,7 @@ const Summary = React.memo(lazy(() => import('./screens/Summary').then((m) => ({
 const RepoMap = React.memo(lazy(() => import('./screens/RepoMap').then((m) => ({ default: m.RepoMap }))))
 const PullRequests = React.memo(lazy(() => import('./screens/PullRequests').then((m) => ({ default: m.PullRequests }))))
 const Processes = React.memo(lazy(() => import('./screens/Processes').then((m) => ({ default: m.Processes }))))
+const AskRepo = React.memo(lazy(() => import('./screens/AskRepo').then((m) => ({ default: m.AskRepo }))))
 
 function Shell(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
@@ -98,6 +106,21 @@ function Shell(): React.JSX.Element {
   }, [getState])
   // Contexts filling up: read in the background for every agent that runs (the Inbox's warnings).
   useContextWatch()
+  useComposerQueue()
+  useAutoReviewLayout()
+  useStatusRecorder()
+  useEffect(() => setQuickState(getState), [getState])
+  // A window beside this one, back in: what it showed opens here.
+  useEffect(
+    () =>
+      window.api.sys.satellite.onDock((spec) => {
+        if (!spec.taskId) return
+        dispatch({ type: 'OPEN_TASK', taskId: spec.taskId })
+        if (spec.kind === 'preview') wsOpen(spec.taskId, 'preview')
+        if (spec.kind === 'web' && spec.url) openWeb(spec.url, spec.taskId)
+      }),
+    [dispatch]
+  )
 
   // Agent spending past an alert or a project's budget (Settings → Agents → Spending).
   useSpendAlerts(state.prefs, (a) => {
@@ -336,6 +359,7 @@ function Shell(): React.JSX.Element {
           {state.view === 'map' ? <RepoMap /> : null}
           {state.view === 'prs' ? <PullRequests /> : null}
           {state.view === 'processes' ? <Processes /> : null}
+          {state.view === 'ask' ? <AskRepo /> : null}
           </ErrorBoundary>
           </Suspense>
           </PerfArea>
@@ -363,6 +387,7 @@ function Shell(): React.JSX.Element {
       <PluginInstallDialog />
       <ConfirmHost />
       <ForkTaskHost />
+      <SplitTaskHost />
       <TextContextMenu />
       <Toast />
       <ImageViewer />

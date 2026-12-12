@@ -271,7 +271,12 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
             ))}
           </div>
         ))}
-        {!withItems.length ? (
+        {!withItems.length && !ql && !task ? (
+          <div style={{ padding: '40px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 6 }}>
+            <div style={{ font: '500 13px var(--font-ui)', color: 'var(--t2)' }}>No notes yet</div>
+            <div style={{ font: '12px/1.55 var(--font-ui)', color: 'var(--t4)', textWrap: 'pretty' } as React.CSSProperties}>The ones you write show up here, newest first - pinned on top.</div>
+          </div>
+        ) : !withItems.length ? (
           <div style={{ padding: '14px 10px', font: '12.5px/1.55 var(--font-ui)', color: T3, textWrap: 'pretty' } as React.CSSProperties}>
             {ql
               ? `No notes match “${query}”.`

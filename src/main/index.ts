@@ -1,4 +1,5 @@
 import { mainWindow, setMainWindow } from './services/windows'
+import { closeSatellites, registerSatelliteIpc, satellites, showsTerminals } from './services/satellites'
 import { closeCaptureWith, registerCapture } from './services/capture'
 import { app, dialog, screen, session, shell, BrowserWindow, type WebContents } from 'electron'
 import { join } from 'path'
@@ -12,7 +13,7 @@ import { catchCrashes, log } from './services/log'
 import { loadShellPath } from './services/shellEnv'
 import { initUserSettings, watchProjectSettings, watchUserSettings } from './services/settings'
 import { startupTheme, watchThemes } from './services/themes'
-import { killAll as killAllPty, runningAgents } from './services/pty'
+import { killAll as killAllPty, runningAgents, setOutputTargets } from './services/pty'
 import { SMOKE, runSmoke, smokeDataFolder } from './smoke'
 import { deliver, parseArgs, registerCli } from './cli'
 
@@ -105,6 +106,8 @@ function createWindow(): BrowserWindow {
   })
 
   setMainWindow(mainWindow)
+  // The windows beside it go with it.
+  mainWindow.on('closed', closeSatellites)
   closeCaptureWith(mainWindow)
 
   // Quitting stops every agent - check first (a setting in General).
@@ -265,6 +268,15 @@ function start(): void {
     watchProjectSettings(getProjects())
     buildMenu()
     registerIpcHandlers()
+    registerSatelliteIpc()
+    // Terminals' output: to their own window and any other showing them (a task popped out).
+    setOutputTargets((sender) => {
+      const out = new Set([sender])
+      const m = mainWindow()
+      if (m) out.add(m.webContents)
+      for (const w of satellites()) if (showsTerminals(w)) out.add(w.webContents)
+      return [...out]
+    })
     registerCli()
     // Quick capture: its global shortcut, and the box it opens.
     registerCapture()

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { EditorView } from '@codemirror/view'
+import type { Extension } from '@codemirror/state'
+import { REF_DRAG_TYPE } from '../../../lib/dropPaths'
 import { codeTheme } from '../../../lib/codeTheme'
 import { editorBasicSetup, editorExtensions } from '../../../lib/editorPrefs'
 import { languageFor } from '../../../lib/fileLang'
@@ -126,7 +128,7 @@ export function FileEditor({ path, visible }: { path: string; visible: boolean }
   // Everything CodeMirror reconfigures on when it changes (by identity): made once per real change, or a
   // re-render (a toast, an agent's output) would reconfigure it and drop the syntax highlighting till re-parsed.
   const allExtensions = useMemo(
-    () => [...languageFor(path), changeGutter, ...extensions, ...(blameExt ? [blameExt] : []), ...(inlineExt ? [inlineExt] : [])],
+    () => [...languageFor(path), changeGutter, dragToAgent(path), ...extensions, ...(blameExt ? [blameExt] : []), ...(inlineExt ? [inlineExt] : [])],
     [path, extensions, blameExt, inlineExt]
   )
   const setupKey = [prefs.editorLineNumbers, prefs.editorActiveLine, prefs.editorBracketMatching, prefs.editorTabSize].join('|')
@@ -429,4 +431,20 @@ function ImagePreview({ file, taskId }: { file: string; taskId: string }): React
       </span>
     </div>
   )
+}
+
+/** A selection dragged out of the editor (onto the agent's message box): the code with its file and lines. */
+function dragToAgent(path: string): Extension {
+  return EditorView.domEventHandlers({
+    dragstart: (e, view) => {
+      const sel = view.state.selection.main
+      if (sel.empty || !e.dataTransfer) return false
+      const from = view.state.doc.lineAt(sel.from).number
+      const to = view.state.doc.lineAt(sel.to).number
+      const where = from === to ? `line ${from}` : `lines ${from}-${to}`
+      const fence = '```'
+      e.dataTransfer.setData(REF_DRAG_TYPE, JSON.stringify({ label: `${path.split('/').pop()} ${from === to ? from : `${from}-${to}`}`, text: `${path}, ${where}:\n${fence}\n${view.state.sliceDoc(sel.from, sel.to)}\n${fence}` }))
+      return false
+    }
+  })
 }

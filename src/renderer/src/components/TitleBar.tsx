@@ -23,7 +23,8 @@ const VIEW_TITLE: Record<string, string> = {
   summary: 'Summary',
   map: 'Map',
   prs: 'Pull requests',
-  processes: 'Processes'
+  processes: 'Processes',
+  ask: 'Ask the repo'
 }
 
 function TitleBarImpl({ menus, run }: { menus: MenuModel[]; run: (id: string) => void }): React.JSX.Element {

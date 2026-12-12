@@ -226,10 +226,10 @@ function PreviewPane({ task, project, cwd, sessionId }: { task: Task; project: P
       <Centered text={`No dev command set for ${project.name}.`}>
         {suggested ? (
           <>
-            <Button variant="primary" size="lg" onClick={useSuggested}>
+            <Hint>Found in the project - you can change it any time in Project settings.</Hint>
+            <Button variant="primary" size="lg" onClick={useSuggested} style={{ marginTop: 4 }}>
               Use {suggested}
             </Button>
-            <Hint>Detected from the project. You can change it later in Project settings.</Hint>
           </>
         ) : (
           <Hint>Set one in Project settings{inParens('project-settings')}.</Hint>
@@ -243,10 +243,12 @@ function PreviewPane({ task, project, cwd, sessionId }: { task: Task; project: P
   if (state === 'idle') {
     return (
       <Centered text="No dev server running for this worktree.">
-        <Button variant="primary" size="lg" onClick={start}>
+        <Hint>
+          Runs <code style={{ font: '11.5px var(--font-mono)', color: 'var(--t2)' }}>{project.devCmd}</code> on a free port (PORT is set for it) and shows it here.
+        </Hint>
+        <Button variant="primary" size="lg" onClick={start} style={{ marginTop: 4 }}>
           Start dev server
         </Button>
-        <Hint>{project.devCmd} · on a free port (PORT is set for it)</Hint>
       </Centered>
     )
   }
@@ -389,17 +391,30 @@ function NavArrow({ label, title, enabled, onClick }: { label: string; title: st
   )
 }
 
+/** The Preview with nothing to show yet: a picture of what it's for, what's missing, and the one thing to do. */
 function Centered({ text, children }: { text: string; children?: React.ReactNode }): React.JSX.Element {
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-      <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)' }}>{text}</div>
-      {children}
+    <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', padding: 24 }}>
+      <div style={{ margin: 'auto', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14 }}>
+        <svg width="44" height="36" viewBox="0 0 44 36" fill="none" stroke="var(--t4)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="1.5" y="1.5" width="41" height="33" rx="5" />
+          <path d="M1.5 9.5h41" />
+          <circle cx="6.5" cy="5.5" r="1" fill="var(--t4)" stroke="none" />
+          <circle cx="10.5" cy="5.5" r="1" fill="var(--t4)" stroke="none" />
+          <circle cx="14.5" cy="5.5" r="1" fill="var(--t4)" stroke="none" />
+          <path d="M17 17.5l-4 4 4 4M27 17.5l4 4-4 4M23.5 16l-3 11" stroke="var(--c-green)" />
+        </svg>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <div style={{ font: '500 13.5px/1.45 var(--font-ui)', color: 'var(--t1)', textWrap: 'balance' } as React.CSSProperties}>{text}</div>
+          {children}
+        </div>
+      </div>
     </div>
   )
 }
 
 function Hint({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div style={{ font: "12px var(--font-mono)", color: 'var(--t4)' }}>{children}</div>
+  return <div style={{ font: '12px/1.55 var(--font-ui)', color: 'var(--t4)', textWrap: 'pretty' } as React.CSSProperties}>{children}</div>
 }
 
 function PreviewWebview({

@@ -1,5 +1,11 @@
-import { hostOf, isWebTab, openBlankWeb, useWebPages, webPage } from '../../lib/webTabs'
+import { hostOf, isWebTab, openBlankWeb, openWeb, useWebPages, webPage } from '../../lib/webTabs'
 import { WebTab } from './WebTab'
+import { PR_PREFIX, PrTab, isPrTab } from './PrTab'
+import { addChips } from '../../lib/composer'
+import { applyPreset } from '../../lib/wsPresets'
+import { openSatellite, popOutTask } from '../../lib/satellites'
+import { agentFileChip } from './terminal/AgentComposer'
+import { showsConversation } from './terminal/TerminalTabs'
 import { useRenderCount } from '../../lib/perf'
 import React, { useEffect, useState } from 'react'
 import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../store/AppStore'
@@ -113,6 +119,20 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
   }, [firstDiff, changes?.files, task.id])
   // Ctrl+Shift+F.
   useWorkspaceRequest('search', task.id, () => files?.openSearch())
+  // A layout preset: built from what the task has (its first changed file, its terminals).
+  useWorkspaceRequest('layout', task.id, ({ preset, fresh }) =>
+    applyPreset(
+      task.id,
+      preset,
+      {
+        firstDiff: changes?.ordered[0]?.path ?? null,
+        shells: shells.map((s) => `shell:${s.id}`),
+        tests: !!task.lastTest,
+        newShell: () => `shell:${addShell(task.id, { taskRoot: root })}`
+      },
+      fresh
+    )
+  )
 
   const groups = groupsOf(layout.root)
   const focused = groups.find((g) => g.g === layout.focus)
@@ -157,6 +177,12 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       return { label: title, ic: '¶', icColor: n?.pinned ? 'var(--c-pin)' : 'var(--t2)', tip: n ? `${title} · ${linkOf(n, getState().tasks, state.projects).label}` : title }
     }
     if (id === 'timeline') return { label: 'Timeline', ic: '↺', icColor: 'var(--t2)', tip: 'The agent’s turns - and undoing them' }
+    if (isPrTab(id)) {
+      const url = id.slice(PR_PREFIX.length)
+      const n = url.split('/').pop()
+      const pr = [task.pr, ...Object.values(task.repoPrs ?? {})].find((p) => p?.url === url)
+      return { label: `#${n}`, sub: 'pull request', ic: '⇅', icColor: pr?.state === 'MERGED' ? 'var(--c-green)' : pr?.state === 'CLOSED' ? 'var(--c-red)' : 'var(--c-blue)', tip: url }
+    }
     if (isWebTab(id)) {
       const page = webPage(id)
       return { label: page.title || (page.url ? hostOf(page.url) : 'New tab'), ic: '◍', icColor: 'var(--c-blue)', tip: page.url || 'An empty browser tab' }
@@ -177,6 +203,7 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
     if (id.startsWith('note:')) return <NoteTab id={id.slice(5)} onOpen={(n) => wsOpen(task.id, `note:${n}`, gid)} />
     if (id === 'timeline') return <WorkspaceTimeline task={task} active={visible} />
     if (isWebTab(id)) return <WebTab tabId={id} task={task} visible={visible} />
+    if (isPrTab(id)) return <PrTab tabId={id} task={task} visible={visible} />
     return null
   }
 
@@ -210,6 +237,23 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       const url = webPage(id).url
       items.push({ label: 'Open in Your Browser', separatorBefore: true, onClick: () => window.api.sys.openExternal(url) }, { label: 'Copy Address', onClick: () => window.api.sys.copy(url) })
     }
+    if (isPrTab(id)) {
+      const url = id.slice(PR_PREFIX.length)
+      items.push({ label: 'Open on GitHub', separatorBefore: true, onClick: () => openWeb(url, task.id) }, { label: 'Open in Your Browser', onClick: () => window.api.sys.openExternal(url) }, { label: 'Copy Link', onClick: () => window.api.sys.copy(url) })
+    }
+    // Onto another screen: the Preview or a page on its own, or the whole task.
+    if (id === 'preview' || (isWebTab(id) && webPage(id).url)) {
+      items.push({
+        label: 'Move to New Window',
+        separatorBefore: true,
+        onClick: () => {
+          const url = isWebTab(id) ? webPage(id).url : undefined
+          close(id, gid)
+          openSatellite({ kind: id === 'preview' ? 'preview' : 'web', taskId: task.id, tabId: url ? `web:${url}` : undefined, url, title: `${task.key} · ${id === 'preview' ? 'Preview' : (webPage(id).title ?? url)}` })
+        }
+      })
+    }
+    if (!task.scratch) items.push({ label: 'Open Task in New Window', separatorBefore: !(id === 'preview' || isWebTab(id)), onClick: () => popOutTask(task, dispatch) })
     if (files && (id.startsWith('file:') || id.startsWith('diff:'))) {
       const path = id.slice(5)
       items.push(
@@ -288,7 +332,14 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
         addItems={addItems}
         tabMenu={tabMenu}
         splitEmpty={(gid: string, zone: Exclude<Zone, 'center'>) => addShell(task.id, { taskRoot: root, beside: { gid, zone } })}
-        typePaths={(id, paths) => pastePathsInto(id === 'agent' ? agentSessionId(task.id) : id.slice(6), paths)}
+        typePaths={(id, paths) => {
+          // Onto the agent's conversation: they go with your next message (its message box); onto its terminal, typed in.
+          if (id === 'agent' && task.agentKind && !task.scratch && showsConversation()) {
+            addChips(task.id, paths.map((p) => agentFileChip(task, p)))
+            return true
+          }
+          return pastePathsInto(id === 'agent' ? agentSessionId(task.id) : id.slice(6), paths)
+        }}
         rename={{
           id: renaming?.id ?? '',
           value: renaming?.value ?? null,

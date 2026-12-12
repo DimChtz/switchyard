@@ -1,6 +1,9 @@
 /** What the explorer's rows carry when dragged: their absolute paths, as JSON. */
 export const FILE_DRAG_TYPE = 'application/x-switchyard-files'
 
+/** Something from the app for an agent's message - a change, a selection with its file and lines: `{ label, text }` as JSON. */
+export const REF_DRAG_TYPE = 'application/x-switchyard-ref'
+
 /** How a shell wants a path written. */
 export type PathStyle = 'win' | 'posix' | 'msys' | 'wsl'
 

@@ -33,6 +33,7 @@ import { isStarted } from '@shared/scratch'
 import { dueForArchive } from '../lib/boardPrefs'
 import { knowTasks } from '../lib/stack'
 import { prepareWorktree, preparedList } from '../lib/worktreePrep'
+import { sharedState, useSatellitesOpen } from '../lib/satellites'
 
 interface Ctx {
   state: AppState
@@ -44,13 +45,13 @@ interface Ctx {
  * changes itself, so a change re-renders only what subscribed (useAppStore: everything; useAppSelector:
  * when its slice changed) - not the whole tree under the provider.
  */
-interface Bus {
+export interface Bus {
   get: () => AppState
   subscribe: (cb: () => void) => () => void
   dispatch: React.Dispatch<Action>
 }
 
-const StoreContext = createContext<Bus | null>(null)
+export const StoreContext = createContext<Bus | null>(null)
 
 /** Tasks finishing because their pull requests merged: one after another (see below). */
 let autoFinish: Promise<unknown> = Promise.resolve()
@@ -891,6 +892,16 @@ ${u.ask}` : ''}`, task.id, actions)
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __syDispatch: typeof dispatch }).__syDispatch = dispatch
   }, [dispatch])
+
+  // Windows beside this one (a task popped out, the agents window): their actions are done here, and they
+  // get what they show - the shared part of the state - as it changes (only while one is open).
+  useEffect(() => window.api.sys.satellite.onDispatch((a) => dispatch(a as Action)), [dispatch])
+  const satOpen = useSatellitesOpen()
+  useEffect(() => {
+    if (!satOpen) return
+    const t = setTimeout(() => window.api.sys.satellite.publish(sharedState(stateRef.current)), 40)
+    return () => clearTimeout(t)
+  }, [satOpen, state.projects, state.tasks, state.prefs, state.keybindings, state.notes, state.base, state.keyHigh, state.board])
 
   // Told after the change is committed (before paint), so subscribers render with it.
   const listeners = useRef(new Set<() => void>())

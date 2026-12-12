@@ -17,6 +17,7 @@ import { errText } from './errors'
 import { menuShortcut } from './shortcuts'
 import { defaultScope } from './quickOpen'
 import { requestWorkspace } from './workspaceBus'
+import { isMiniOpen, popOutTask, toggleMini } from './satellites'
 import { addShell, showInWorkspace, wsOpen, wsShowView } from './wsStore'
 import { toggleSidebar } from './sidebarMini'
 import { splitFocused } from '../screens/workspace/layout/LayoutButtons'
@@ -134,9 +135,11 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           { id: 'nav-map', label: 'Map', key: k('nav-map'), enabled: state.projects.length > 0 },
           { id: 'nav-prs', label: 'Pull requests', key: k('nav-prs'), enabled: state.projects.length > 0 },
           { id: 'nav-processes', label: 'Processes', key: k('nav-processes') },
+          { id: 'nav-ask', label: 'Ask the repo', key: k('nav-ask'), enabled: state.projects.length > 0 },
           { id: 'notifications', label: 'Notifications', key: k('notifications') },
           { id: 'next-blocked', label: 'Next blocked agent', key: k('next-blocked') },
           { id: 'toggle-zen', label: state.zen ? 'Leave Zen mode' : 'Zen mode', key: k('toggle-zen') },
+          { id: 'mini-window', label: isMiniOpen() ? 'Close the agents window' : 'Floating agents window', key: k('mini-window') },
           { id: 'toggle-sidebar', label: 'Toggle sidebar', key: k('toggle-sidebar') },
           SEP,
           { id: 'task-to-side', label: 'Open the previous task to the side', key: k('task-to-side'), enabled: state.view === 'workspace' },
@@ -261,6 +264,11 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
         case 'open-plugins-folder':
           window.api.plugins.openFolder().catch((err: unknown) => dispatch({ type: 'TOAST', text: errText(err) }))
           return
+        case 'mini-window':
+          return toggleMini()
+        case 'task-new-window':
+          if (state.view === 'workspace' && task && !task.scratch && task.worktreePath) popOutTask(task, dispatch)
+          return
         case 'toggle-zen':
           return dispatch({ type: 'SET_ZEN', on: !state.zen })
         case 'toggle-sidebar':
@@ -308,6 +316,8 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           return dispatch({ type: 'NAV', view: 'prs' })
         case 'nav-processes':
           return dispatch({ type: 'NAV', view: 'processes' })
+        case 'nav-ask':
+          return dispatch({ type: 'NAV', view: 'ask' })
         case 'notifications':
           return toggleNoticeCenter()
         case 'open-logs':
@@ -371,6 +381,11 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
         case 'ws-new-terminal':
           if (state.view === 'workspace' && task) addShell(task.id, { taskRoot: taskRoot(task) ?? undefined })
           return
+        case 'ws-layout-build':
+        case 'ws-layout-review':
+        case 'ws-layout-debug':
+          if (state.view === 'workspace' && task) requestWorkspace('layout', task.id, { preset: id.slice(10) as 'build' | 'review' | 'debug' })
+          return
         case 'ws-browser':
           if (state.view === 'workspace' && task) openBlankWeb(task.id)
           return
@@ -390,9 +405,12 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           return requestWorkspace('search', state.taskId, {})
         case 'ws-message':
           if (state.view !== 'workspace') return
-          if (state.taskId) wsOpen(state.taskId, 'agent')
-          // Typing goes straight into the agent's terminal.
-          setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-ws-tab="agent"] .xterm-helper-textarea')?.focus(), 0)
+          if (state.taskId) {
+            wsOpen(state.taskId, 'agent')
+            // Its message box (the conversation's) - or its terminal's input.
+            const id = state.taskId
+            setTimeout(() => (document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(id)}"]`) ?? document.querySelector<HTMLTextAreaElement>('[data-ws-tab="agent"] .xterm-helper-textarea'))?.focus(), 0)
+          }
           return
         case 'agent-approve':
         case 'agent-deny':

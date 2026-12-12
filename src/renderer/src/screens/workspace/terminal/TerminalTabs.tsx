@@ -1,18 +1,114 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/AppStore'
 import { agentShort } from '../../../lib/derive'
+import { statusColor, statusLabel } from '../../../lib/status'
 import { TerminalView } from '../../../components/TerminalView'
 import { AGENTS } from '@shared/constants'
 import { agentSessionId, projectEnv, setupSessionId, startAgent, testsSessionId } from '../../../lib/agentControl'
-import { Button, Menu, confirm, type MenuAnchor, type MenuItem } from '../../../components/ui'
+import { Button, IconButton, Menu, confirm, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import type { Action } from '../../../store/types'
 import { taskRoot } from '../../../lib/multiRepo'
 import { useShells } from '../../../lib/wsStore'
 import { prefsFor } from '../../../lib/projectPrefs'
 import { errText } from '../../../lib/errors'
 import type { AgentKind, PtyInfo, Project, Task } from '@shared/types'
+import { ConversationView } from './ConversationView'
+import { AgentComposer } from './AgentComposer'
+import { hasConversation } from '../../../lib/conversation'
 
-/** The agent's session as a tab: its real terminal, or a way to start it again. */
+const VIEW_KEY = 'sy.agentView'
+
+/** Whether agent tabs show the conversation (else the terminal). */
+export const showsConversation = (): boolean => localStorage.getItem(VIEW_KEY) === 'conv'
+const viewListeners = new Set<(v: 'term' | 'conv') => void>()
+
+/** The agent tab shows its terminal or its conversation - the last one picked, for every task. */
+function useAgentView(): ['term' | 'conv', (v: 'term' | 'conv') => void] {
+  const [view, set] = useState<'term' | 'conv'>(() => (localStorage.getItem(VIEW_KEY) === 'conv' ? 'conv' : 'term'))
+  useEffect(() => {
+    viewListeners.add(set)
+    return () => {
+      viewListeners.delete(set)
+    }
+  }, [])
+  return [
+    view,
+    (v) => {
+      localStorage.setItem(VIEW_KEY, v)
+      viewListeners.forEach((f) => f(v))
+    }
+  ]
+}
+
+/** Terminal | Conversation, in the tab's header. */
+function ViewToggle({ view, onChange, compact }: { view: 'term' | 'conv'; onChange: (v: 'term' | 'conv') => void; compact: boolean }): React.JSX.Element {
+  const seg = (v: 'term' | 'conv', label: string, icon: React.ReactNode, tip: string): React.JSX.Element => (
+    <span
+      onClick={() => onChange(v)}
+      title={compact ? `${label} - ${tip}` : tip}
+      style={{ display: 'flex', alignItems: 'center', height: 20, padding: compact ? '0 6px' : '0 10px', borderRadius: 5, cursor: 'pointer', font: '11.5px var(--font-ui)', color: view === v ? 'var(--t1)' : 'var(--t3)', background: view === v ? 'color-mix(in srgb, var(--ov) 10%, transparent)' : 'transparent' }}
+    >
+      {compact ? (
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+          {icon}
+        </svg>
+      ) : (
+        label
+      )}
+    </span>
+  )
+  return (
+    <div style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 7, border: '1px solid var(--bd-2)', flex: 'none' }}>
+      {seg('term', 'Terminal', <><rect x="1.5" y="2.2" width="11" height="9.6" rx="1.4" /><path d="m4.2 5.6 1.8 1.4-1.8 1.4M7.4 9h2.4" /></>, 'The agent as it runs - its own screen')}
+      {seg('conv', 'Conversation', <path d="M2 3.2h10a.8.8 0 0 1 .8.8v5.2a.8.8 0 0 1-.8.8H6.4L3.6 12.4V10H2a.8.8 0 0 1-.8-.8V4a.8.8 0 0 1 .8-.8zM4 5.8h6M4 7.8h4" />, 'What was said and done, formatted - tool calls on a line each')}
+    </div>
+  )
+}
+
+/**
+ * The agent tab's header: how its agent stands (running, stopped, exited), what to do when it isn't
+ * running (resume it, a new session), and Terminal | Conversation.
+ */
+function AgentHeader({ task, session, view, onView, onResume, resumeLabel, danger }: { task: Task; session: PtyInfo | null; view: 'term' | 'conv'; onView: (v: 'term' | 'conv') => void; onResume: () => void; resumeLabel: string; danger: boolean }): React.JSX.Element {
+  const running = !!session?.running
+  // (Narrow - beside other groups: shorter labels, the switch as icons.)
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(600)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const compact = width < 560
+  const name = AGENTS.find((a) => a.kind === task.agentKind)?.name ?? agentShort(task.agentKind)
+  const state = running ? statusLabel(task) || 'running' : session ? (session.exitCode === 0 ? 'exited' : `exited with code ${session.exitCode}`) : 'not running'
+  const color = running ? statusColor(task.st) : danger ? 'var(--c-red)' : 'var(--t4)'
+  return (
+    <div ref={ref} style={{ flex: 'none', height: 36, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px 0 14px', borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-app)', minWidth: 0 }}>
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flex: 'none' }} />
+      <span title={running ? undefined : `${name} · ${state} - a message resumes it`} style={{ flex: 1, font: '12.5px var(--font-ui)', color: 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+        {compact ? agentShort(task.agentKind) : name}
+        <span style={{ color: danger && !running ? 'var(--c-red)' : 'var(--t4)' }}> · {state}</span>
+        {!running && width > 760 ? <span style={{ color: 'var(--t4)' }}> - a message resumes it</span> : null}
+      </span>
+      {!running ? (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <NewSessionButton task={task} running={false} icon />
+          <IconButton title={resumeLabel} onClick={onResume} style={{ color: danger ? 'var(--c-red)' : 'var(--c-green)' }}>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              {danger || session ? <path d="M11.5 7a4.5 4.5 0 1 1-1.3-3.2M11.5 2.5v2.8H8.7" /> : <path d="M4.5 2.8v8.4L11 7z" fill="currentColor" />}
+            </svg>
+          </IconButton>
+        </span>
+      ) : null}
+      {hasConversation(task) ? <ViewToggle view={view} onChange={onView} compact={compact} /> : null}
+    </div>
+  )
+}
+
+/** The agent's session as a tab: its real terminal (or its conversation), with a header and a message box. */
 export function AgentTab({ task, visible }: { task: Task; visible: boolean }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const project = state.projects.find((p) => p.id === task.projectId)
@@ -21,6 +117,8 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
   // The agent is started by the launch flow (or Resume/Restart), never just
   // by opening this - so this only attaches to a session that exists.
   const [session, setSession] = useState<PtyInfo | null | 'loading'>('loading')
+  const [view, setView] = useAgentView()
+  const conv = view === 'conv' && hasConversation(task)
 
   useEffect(() => {
     let cancelled = false
@@ -46,42 +144,34 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
   if (session === 'loading') return <div style={{ flex: 1, minHeight: 0 }} />
   // The scratchpad: any agent, started here and now (none yet, or the last one exited).
   if (task.scratch && (!session || !session.running)) return <ScratchAgents task={task} project={project} ended={session ? (session.exitCode ?? 0) : null} />
-  if (session)
+  if (!agentDef || (!session && !task.worktreePath))
     return (
-      <>
-        <TerminalView key={sessionId} sessionId={sessionId} cwd={taskRoot(task) ?? ''} attachOnly autoFocus={visible} />
-        {!session.running ? (
-          <AgentBar
-            text={session.exitCode === 0 ? `${agentShort(task.agentKind)} exited.` : `${agentShort(task.agentKind)} exited with code ${session.exitCode}.`}
-            action={session.exitCode === 0 ? `Restart ${agentShort(task.agentKind)}` : 'Send failure back'}
-            hint={session.exitCode === 0 ? '' : 'R'}
-            danger={session.exitCode !== 0}
-            onClick={() => dispatch(session.exitCode === 0 ? { type: 'RESUME_TASK', taskId: task.id } : { type: 'ANSWER_TASK', taskId: task.id, answer: 'retry' })}
-            // Its conversation may be what fails (gone, broken): a new one, from the work so far.
-            extra={<NewSessionButton task={task} running={false} />}
-          />
-        ) : null}
-      </>
-    )
-  if (task.worktreePath && agentDef)
-    return (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 20, textAlign: 'center' }}>
-        <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)' }}>{agentDef.name} isn't running for this task.</div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Button variant="primary" size="lg" onClick={() => dispatch({ type: 'RESUME_TASK', taskId: task.id })}>
-            Resume {agentDef.name}
-          </Button>
-          <NewSessionButton task={task} running={false} size="lg" />
-        </div>
-        <div style={{ font: '12px var(--font-ui)', color: 'var(--t4)', maxWidth: 440, textWrap: 'pretty' } as React.CSSProperties}>
-          {agentDef.resumeArgs ? 'Resume reopens its previous conversation in this worktree.' : "Resume starts a new session with the task's first message."} A new session starts over in conversation, not in code: it picks up from the work already here - or with another agent.
-        </div>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t4)', fontSize: 13, padding: 20, textAlign: 'center' }}>
+        {task.worktreePath ? 'No agent on this task.' : 'This task has no worktree yet.'}
       </div>
     )
+  // Exited with an error: the failure goes back to it; else it's resumed.
+  const failed = !!session && !session.running && session.exitCode !== 0
+  const resume = (): void => dispatch(failed ? { type: 'ANSWER_TASK', taskId: task.id, answer: 'retry' } : { type: 'RESUME_TASK', taskId: task.id })
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t4)', fontSize: 13, padding: 20, textAlign: 'center' }}>
-      {task.worktreePath ? 'No agent on this task.' : 'This task has no worktree yet.'}
-    </div>
+    <>
+      {task.scratch ? null : <AgentHeader task={task} session={session} view={view} onView={setView} onResume={resume} resumeLabel={failed ? 'Send failure back' : session ? `Restart ${agentDef.name}` : `Resume ${agentDef.name}`} danger={failed} />}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        {session ? <TerminalView key={sessionId} sessionId={sessionId} cwd={taskRoot(task) ?? ''} attachOnly autoFocus={visible && !conv} /> : null}
+        {conv ? (
+          <ConversationView task={task} onShowTerminal={() => setView('term')} />
+        ) : !session ? (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center' }}>
+            <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)' }}>{agentDef.name} isn&apos;t running for this task.</div>
+            <div style={{ font: '12px/1.55 var(--font-ui)', color: 'var(--t4)', maxWidth: 440, textWrap: 'pretty' } as React.CSSProperties}>
+              {agentDef.resumeArgs ? 'Resume (above) reopens its previous conversation in this worktree' : "Resume (above) starts a new session with the task's first message"} - or write to it below. A new session starts over in conversation, not in code: it picks up from the work already here, or with another agent.
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {/* (In the terminal, the agent has its own input - the box is for the conversation, or to resume it.) */}
+      {task.scratch || (session?.running && !conv) ? null : <AgentComposer task={task} />}
+    </>
   )
 }
 
@@ -195,42 +285,26 @@ export function newSessionItems(task: Task, agents: typeof AGENTS, dispatch: (a:
 }
 
 /** "New session ▾": the menu of newSessionItems, under a button. */
-export function NewSessionButton({ task, running, size = 'sm' }: { task: Task; running: boolean; size?: 'sm' | 'lg' }): React.JSX.Element | null {
+export function NewSessionButton({ task, running, size = 'sm', label = 'New session…', icon }: { task: Task; running: boolean; size?: 'sm' | 'lg'; label?: string; icon?: boolean }): React.JSX.Element | null {
   const { state, dispatch } = useAppStore()
   const [menu, setMenu] = useState<MenuAnchor | null>(null)
   if (!task.worktreePath) return null
   const agents = AGENTS.filter((a) => !state.prefs.agentsOff.includes(a.kind))
   return (
     <>
-      <Button size={size} title="Start the agent over in a new conversation - this one, or another agent" onClick={(e) => setMenu((m) => (m ? null : { el: e.currentTarget }))}>
-        New session…
-      </Button>
+      {icon ? (
+        <IconButton title="New session… - start the agent over in a new conversation (this one, or another agent)" onClick={(e) => setMenu((m) => (m ? null : { el: e.currentTarget }))}>
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 3.2h10a.8.8 0 0 1 .8.8v5.2a.8.8 0 0 1-.8.8H6.4L3.6 12.4V10H2a.8.8 0 0 1-.8-.8V4a.8.8 0 0 1 .8-.8zM7 5v3M5.5 6.5h3" />
+          </svg>
+        </IconButton>
+      ) : (
+        <Button size={size} title="Start the agent over in a new conversation - this one, or another agent" onClick={(e) => setMenu((m) => (m ? null : { el: e.currentTarget }))}>
+          {label}
+        </Button>
+      )}
       {menu ? <Menu anchor={menu} width={290} items={newSessionItems(task, agents, dispatch, running)} onClose={() => setMenu(null)} /> : null}
     </>
   )
 }
 
-function AgentBar({ text, action, hint, danger, onClick, extra }: { text: string; action: string; hint: string; danger: boolean; onClick: () => void; extra?: React.ReactNode }): React.JSX.Element {
-  return (
-    <div
-      style={{
-        flex: 'none',
-        margin: '0 16px 12px',
-        border: `1px solid ${danger ? 'color-mix(in srgb, var(--c-red) 40%, transparent)' : 'var(--bd-3)'}`,
-        borderRadius: 8,
-        background: danger ? 'color-mix(in srgb, var(--c-red) 6%, transparent)' : 'var(--bg-panel-3)',
-        padding: '8px 12px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12
-      }}
-    >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: danger ? 'var(--c-red)' : 'var(--t4)', flex: 'none' }} />
-      <span style={{ flex: 1, font: '13px var(--font-ui)', color: 'var(--t1)' }}>{text}</span>
-      {extra}
-      <Button variant="primary" size="sm" hint={hint} onClick={onClick}>
-        {action}
-      </Button>
-    </div>
-  )
-}

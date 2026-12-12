@@ -124,6 +124,7 @@ export function Board(): React.JSX.Element | null {
       {!all.length && !state.addingTask ? (
         <EmptyState
           title={`${project.name}'s board is empty`}
+          scene="board"
           actions={
             <>
               <Button variant="primary" size="sm" hint={shortcut('new-task')} onClick={() => dispatch({ type: 'BEGIN_ADD_TASK' })}>

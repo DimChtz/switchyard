@@ -742,6 +742,8 @@ export function Worktrees(): React.JSX.Element {
           {worktrees.length === 0 ? (
             <EmptyState
               title="No worktrees yet"
+              scene="worktrees"
+              hint={state.projects.length ? 'On the board: select a card and press S - it gets its own worktree' : undefined}
               actions={
                 state.projects.length ? (
                   <Button size="sm" onClick={() => dispatch({ type: 'NAV', view: 'board', projectId: state.projectId ?? state.projects[0].id })}>

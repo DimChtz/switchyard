@@ -77,7 +77,7 @@ import type {
   RewindResult,
   Task,
   UpdateState,
-  WorktreeStatus, AgentInsight } from '@shared/types'
+  WorktreeStatus, AgentInsight, Conversation, SatelliteSpec, PrFull, PrAction } from '@shared/types'
 
 // In development, every call to the main process is timed (window.api.perf, and slow ones logged).
 const DEV = !!process.env['ELECTRON_RENDERER_URL']
@@ -308,6 +308,12 @@ const api = {
     /** A file's link on origin's website (at the branch, or the commit for a permalink), and why it might not open yet. */
     remoteFileUrl: (repoPath: string, rel: string, opts: { permalink: boolean; lines?: [number, number] | null }): Promise<{ url: string; warning: string | null }> => invoke(IPC.gitRemoteFileUrl, repoPath, rel, opts),
     remoteCommitUrl: (repoPath: string, sha: string): Promise<string | null> => invoke(IPC.gitRemoteCommitUrl, repoPath, sha),
+    peekCommit: (repoPath: string, sha: string): Promise<{ sha: string; subject: string; author: string; when: string; files: { path: string; added: number; deleted: number }[] } | null> => invoke(IPC.gitPeekCommit, repoPath, sha),
+    remoteIssueUrl: (repoPath: string, n: number): Promise<string | null> => invoke(IPC.gitRemoteIssueUrl, repoPath, n),
+    /** A pull request's tab: all of it, people and labels to add, and what's done to it. */
+    prFull: (cwd: string, ref: string): Promise<PrFull> => invoke(IPC.prFull, cwd, ref),
+    prOptions: (cwd: string): Promise<{ people: string[]; labels: { name: string; color: string }[] }> => invoke(IPC.prOptions, cwd),
+    prAct: (cwd: string, ref: string, action: PrAction): Promise<void> => invoke(IPC.prAct, cwd, ref, action),
     /** A file as the last commit has it - null when it isn't in that commit or isn't text. */
     headText: (worktreePath: string, path: string): Promise<string | null> => invoke(IPC.gitHeadText, worktreePath, path),
     syncState: (worktreePath: string): Promise<SyncState | null> => invoke(IPC.gitSyncState, worktreePath),
@@ -484,6 +490,40 @@ const api = {
     micAccess: (): Promise<boolean> => invoke(IPC.sysMicAccess),
     /** A notification's button was clicked (see notify's `actions`). */
     /** A browser tab's page opened a link in a new tab. */
+    /** Windows beside the main one (a task popped out, the agents window): open one, close one, and the state and actions between them. */
+    satellite: {
+      open: (spec: SatelliteSpec): void => ipcRenderer.send(IPC.satOpen, spec),
+      close: (spec: SatelliteSpec): void => ipcRenderer.send(IPC.satClose, spec),
+      /** (Main window) its state, for them. */
+      publish: (state: unknown): void => ipcRenderer.send(IPC.satState, state),
+      /** (A satellite) the state now, then each change. */
+      hello: (): Promise<unknown> => invoke(IPC.satHello),
+      onState: (cb: (state: unknown) => void): (() => void) => {
+        const handler = (_e: Electron.IpcRendererEvent, state: unknown): void => cb(state)
+        ipcRenderer.on(IPC.satState, handler)
+        return () => ipcRenderer.removeListener(IPC.satState, handler)
+      },
+      /** (A satellite) an action for the main window; `focus` brings it to the front. */
+      dispatch: (action: unknown, focus?: boolean): void => ipcRenderer.send(IPC.satDispatch, action, focus),
+      /** (Main window) the satellites' actions. */
+      onDispatch: (cb: (action: unknown) => void): (() => void) => {
+        const handler = (_e: Electron.IpcRendererEvent, action: unknown): void => cb(action)
+        ipcRenderer.on(IPC.satDispatch, handler)
+        return () => ipcRenderer.removeListener(IPC.satDispatch, handler)
+      },
+      /** (A satellite) back into the main window - and this one closes. */
+      dock: (spec: SatelliteSpec): void => ipcRenderer.send(IPC.satDock, spec),
+      onDock: (cb: (spec: SatelliteSpec) => void): (() => void) => {
+        const handler = (_e: Electron.IpcRendererEvent, spec: SatelliteSpec): void => cb(spec)
+        ipcRenderer.on(IPC.satDock, handler)
+        return () => ipcRenderer.removeListener(IPC.satDock, handler)
+      },
+      onClosed: (cb: (spec: SatelliteSpec) => void): (() => void) => {
+        const handler = (_e: Electron.IpcRendererEvent, spec: SatelliteSpec): void => cb(spec)
+        ipcRenderer.on(IPC.satClosed, handler)
+        return () => ipcRenderer.removeListener(IPC.satClosed, handler)
+      }
+    },
     onWebOpenTab: (cb: (url: string) => void): (() => void) => {
       const handler = (_e: Electron.IpcRendererEvent, url: string): void => cb(url)
       ipcRenderer.on(IPC.webOpenTab, handler)
@@ -727,6 +767,15 @@ const api = {
     transcript: (path: string): Promise<TranscriptSummary> => invoke(IPC.agentsTranscript, path),
     /** The task's agent's to-dos, plan, context window and artifacts (Claude Code, Codex); null otherwise. */
     insight: (taskId: string): Promise<AgentInsight | null> => invoke(IPC.agentsInsight, taskId),
+    conversation: (taskId: string): Promise<Conversation | null> => invoke(IPC.agentsConversation, taskId),
+    /** A quick read-only run (draft a task, split one, Ask the repo): its answer, and what it's doing as it goes. */
+    quick: (r: { id: string; kind: 'claude' | 'codex'; cwd: string; prompt: string; model?: string | null; resume?: string | null }): Promise<{ text: string; session: string | null; error: string | null }> => invoke(IPC.quickRun, r),
+    quickCancel: (id: string): void => ipcRenderer.send(IPC.quickCancel, id),
+    onQuickProgress: (cb: (id: string, what: string) => void): (() => void) => {
+      const handler = (_e: Electron.IpcRendererEvent, id: string, what: string): void => cb(id, what)
+      ipcRenderer.on('quickAgent:progress', handler)
+      return () => ipcRenderer.removeListener('quickAgent:progress', handler)
+    },
     /** Copies a Claude Code transcript to a forked task's folder (for --resume … --fork-session there); the copy's path. */
     forkSession: (transcript: string, cwd: string): Promise<string> => invoke(IPC.agentsForkSession, transcript, cwd),
     /** Where the task's agent writes its handoff for a fresh session (any earlier one removed). */

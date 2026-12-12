@@ -7,6 +7,7 @@ import { errText } from '../lib/errors'
 import { plural } from '../lib/summary'
 import { prefsFor } from '../lib/projectPrefs'
 import { Button, Segmented, confirm, PAGE_META, PAGE_TITLE, pagePadding } from '../components/ui'
+import { openPr } from './workspace/PrTab'
 import { EmptyState } from '../components/EmptyState'
 import type { OpenPr, Project, Task } from '@shared/types'
 
@@ -106,6 +107,7 @@ export function PullRequests(): React.JSX.Element {
       {!projects.length ? (
         <EmptyState
           title="No projects yet"
+          scene="prs"
           actions={
             <Button variant="primary" size="sm" onClick={() => dispatch({ type: 'OPEN_ADD_PROJECT' })}>
               Add a project
@@ -115,7 +117,15 @@ export function PullRequests(): React.JSX.Element {
           Every open pull request across your projects shows up here, with its checks, reviews and conflicts, linked to the task it came from.
         </EmptyState>
       ) : at && filter === 'all' && onGithub.length && !total ? (
-        <EmptyState title="No open pull requests">
+        <EmptyState
+          title="No open pull requests"
+          scene="prs"
+          actions={
+            <Button size="sm" onClick={() => dispatch({ type: 'NAV', view: 'board', projectId: state.projectId ?? state.projects[0]?.id ?? null })}>
+              Open the board
+            </Button>
+          }
+        >
           Open one from a task when it&apos;s ready (Open PR, in its header) - it shows up here with its checks and reviews, and you can merge it from here.
         </EmptyState>
       ) : null}
@@ -217,9 +227,21 @@ function PrRow({ pr, task, onOpenTask, onMerge }: { pr: OpenPr; task: Task | und
       </div>
       <div style={{ display: 'flex', gap: 6, opacity: hover ? 1 : 0.6 }}>
         {task ? (
-          <Button size="xs" onClick={onOpenTask}>
-            Open task
-          </Button>
+          <>
+            <Button
+              size="xs"
+              onClick={() => {
+                onOpenTask?.()
+                openPr(pr.url, task.id)
+              }}
+              title="Its checks, reviews, comments and merge - in a tab of its task"
+            >
+              Details
+            </Button>
+            <Button size="xs" onClick={onOpenTask}>
+              Open task
+            </Button>
+          </>
         ) : null}
         <Button size="xs" onClick={() => window.api.sys.openExternal(pr.url)}>
           GitHub ↗

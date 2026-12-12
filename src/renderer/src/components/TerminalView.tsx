@@ -18,7 +18,10 @@ import { tokenValue } from '../lib/theme'
 import { FILE_DRAG_TYPE, pathStyleFor, pathsForTerminal } from '../lib/dropPaths'
 import type { ILink, ITheme } from '@xterm/xterm'
 import { useFilesMaybe } from '../screens/workspace/files/FilesContext'
-import { inCheckout, pathMatches } from '../lib/termLinks'
+import { inCheckout, pathMatches, refMatches } from '../lib/termLinks'
+import { LinkPeek, type Peek } from './LinkPeek'
+import { openPr } from '../screens/workspace/PrTab'
+import { leaveTip, showTip } from './ui'
 import { registerTerminal } from '../lib/voice/voice'
 import { taskFromOutput } from '../lib/terminalTask'
 import type { FileEntry } from '@shared/types'
@@ -178,11 +181,15 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
       // Web addresses open with Ctrl/⌘+click (a plain click selects, as in VS Code): in a browser tab of the
       // open task's workspace - with Shift too, in your browser.
       term.loadAddon(
-        new WebLinksAddon((e, uri) => {
-          if (!(e.ctrlKey || e.metaKey) || !/^https?:\/\//i.test(uri)) return
-          if (e.shiftKey) window.api.sys.openExternal(uri)
-          else openWeb(uri)
-        })
+        new WebLinksAddon(
+          (e, uri) => {
+            if (!(e.ctrlKey || e.metaKey) || !/^https?:\/\//i.test(uri)) return
+            if (e.shiftKey) window.api.sys.openExternal(uri)
+            else openWeb(uri)
+          },
+          // Hovered: what it is (a preview), before the click.
+          { hover: (_e, uri) => /^https?:\/\//i.test(uri) && showTip(container, <LinkPeek peek={{ kind: 'url', url: uri }} />, { maxWidth: 540 }), leave: () => leaveTip(container) }
+        )
       )
       // A file of the task in the output ("src/app.ts:42:7") opens there with Ctrl/⌘+click.
       term.registerLinkProvider({
@@ -205,7 +212,38 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
               decorations: { underline: true, pointerCursor: true },
               activate: (e) => {
                 if (e.ctrlKey || e.metaKey) filesRef.current?.jumpTo(rel, Math.max(0, (m.line ?? 1) - 1), Math.max(0, (m.col ?? 1) - 1), 0)
-              }
+              },
+              hover: () => showTip(container, <LinkPeek peek={{ kind: 'file', abs: f.abs(rel), rel, line: m.line }} />, { maxWidth: 560 }),
+              leave: () => leaveTip(container)
+            })
+          }
+          done(links.length ? links : undefined)
+        }
+      })
+      // A commit ("a1b2c3d") or a pull request / issue ("#123") of the task's repository: a preview on hover, its page with Ctrl/⌘+click.
+      term.registerLinkProvider({
+        provideLinks(y, done) {
+          const f = filesRef.current
+          const row = term.buffer.active.getLine(y - 1)
+          const repo = f?.task.worktreePath
+          if (!row || !repo) return done(undefined)
+          const text = row.translateToString(true)
+          const links: ILink[] = []
+          for (const m of refMatches(text)) {
+            const peek: Peek = m.kind === 'commit' ? { kind: 'commit', sha: m.value, repo } : { kind: 'number', n: Number(m.value), repo, task: f.task }
+            links.push({
+              range: { start: { x: m.start + 1, y }, end: { x: m.end, y } },
+              text: text.slice(m.start, m.end),
+              decorations: { underline: false, pointerCursor: true },
+              activate: (e) => {
+                if (!(e.ctrlKey || e.metaKey)) return
+                const t = f.task
+                const own = m.kind === 'number' ? [t.pr, ...Object.values(t.repoPrs ?? {})].find((p) => p?.number === Number(m.value))?.url : undefined
+                const url = own ? Promise.resolve(own) : m.kind === 'commit' ? window.api.git.remoteCommitUrl(repo, m.value) : window.api.git.remoteIssueUrl(repo, Number(m.value))
+                url.then((u) => u && (e.shiftKey ? window.api.sys.openExternal(u) : own ? openPr(u, t.id) : openWeb(u, t.id))).catch(() => {})
+              },
+              hover: () => showTip(container, <LinkPeek peek={peek} />, { maxWidth: 540 }),
+              leave: () => leaveTip(container)
             })
           }
           done(links.length ? links : undefined)

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { draftTask, useDrafting } from '../lib/quickAgent'
+import { DraftingLine } from './DraftingLine'
 import { createPortal } from 'react-dom'
-import { useAppStore } from '../store/AppStore'
+import { useAppStore, useGetState } from '../store/AppStore'
 import { COLUMN_LABEL } from '@shared/constants'
 import { keyLabel } from '../lib/keys'
 import { checklistItems } from '../lib/mdEdit'
@@ -95,6 +97,16 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
   const latest = useRef({ title, desc })
   latest.current = { title, desc }
   const project = state.projects.find((p) => p.id === task.projectId)
+  const getState = useGetState()
+  const drafting = useDrafting(task.id)
+  // Written up by an agent while this is open: its title and description come in - unless you've changed them here.
+  const seen = useRef({ title: task.title, desc: task.desc ?? '' })
+  useEffect(() => {
+    const was = seen.current
+    if (task.title !== was.title && latest.current.title === was.title) setTitle(task.title)
+    if ((task.desc ?? '') !== was.desc && latest.current.desc === was.desc) setDesc(task.desc ?? '')
+    seen.current = { title: task.title, desc: task.desc ?? '' }
+  }, [task.title, task.desc])
 
   // Closing keeps what was written (Esc, a click outside, Done); Discard doesn't.
   const close = useCallback(
@@ -160,6 +172,20 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
             {task.issue ? ` · #${task.issue.number}` : ''}
           </span>
           <span style={{ flex: 1 }} />
+          {!task.worktreePath && project?.repoPath && !drafting ? (
+            <Button
+              size="sm"
+              title="Have the agent read the code and write this task up - a description, acceptance criteria, the files it touches (what you wrote here goes in as the starting point)"
+              onClick={() => {
+                const { title: t, desc: d } = latest.current
+                dispatch({ type: 'RENAME_TASK', taskId: task.id, title: t })
+                dispatch({ type: 'SET_TASK_DESC', id: task.id, desc: d })
+                void draftTask(task.id, getState, dispatch)
+              }}
+            >
+              ✦ Write it up
+            </Button>
+          ) : null}
           <span style={{ color: 'var(--t4)' }}>esc</span>
           <HoverBox
             onClick={() => close()}
@@ -186,6 +212,11 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
             placeholder="Task title"
             style={{ width: '100%', boxSizing: 'border-box', background: 'transparent', border: 'none', outline: 'none', color: 'var(--t1)', font: '600 22px/1.3 var(--font-ui)', letterSpacing: '-0.01em', padding: 0, flex: 'none' }}
           />
+          {drafting ? (
+            <div style={{ padding: '8px 12px', borderRadius: 8, background: 'color-mix(in srgb, var(--c-blue) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--c-blue) 25%, transparent)' }}>
+              <DraftingLine taskId={task.id} />
+            </div>
+          ) : null}
           <StackRow
             task={task}
             open={(id) => {

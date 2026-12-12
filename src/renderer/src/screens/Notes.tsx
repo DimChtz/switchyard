@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { NewNoteButton, NotesList, NoteTab, notesCommand } from '../components/notes/NotesPane'
 import { HoverBox } from '../components/notes/NoteEditor'
-import { Menu, type MenuAnchor, type MenuItem, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
+import { Button, Menu, type MenuAnchor, type MenuItem, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
+import { EmptyScene } from '../components/EmptyScenes'
+import { useHover } from '../lib/useHover'
+import { timeAgo } from '../lib/status'
 import { exportNotes, importNotes, noteMenuItems, noteTitle } from '../lib/notes'
 import { shortcut } from '../lib/shortcuts'
 import { EditorArea, type TabMeta } from './workspace/layout/EditorArea'
@@ -78,6 +81,7 @@ export function Notes(): React.JSX.Element {
           tabMenu={tabMenu}
           splitEmpty={() => {}}
           typePaths={() => false}
+          empty={<NotesEmpty />}
         />
       </div>
     </div>
@@ -125,5 +129,79 @@ function TransferButton(): React.JSX.Element {
         />
       ) : null}
     </>
+  )
+}
+
+/** The notes' editor area with nothing open: what notes are for and how to start (none yet), or the latest ones to pick from. */
+function NotesEmpty(): React.JSX.Element {
+  const { state, dispatch } = useAppStore()
+  const [menu, setMenu] = useState<MenuAnchor | null>(null)
+  const notes = [...state.notes].sort((a, b) => b.updatedAt - a.updatedAt)
+  const openNote = (id: string | null): void => {
+    if (id) dispatch({ type: 'OPEN_NOTE', id })
+  }
+  const tip = (k: string, text: string): React.JSX.Element => (
+    <div key={k} style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+      <span style={{ flex: 'none', minWidth: 74, font: '11.5px var(--font-mono)', color: 'var(--t2)' }}>{k}</span>
+      <span style={{ font: '12.5px/1.5 var(--font-ui)', color: 'var(--t3)' }}>{text}</span>
+    </div>
+  )
+  return (
+    <div style={{ margin: 'auto', width: 380, maxWidth: '100%', padding: '32px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 16 }}>
+      <EmptyScene name="notes" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ font: '500 15px var(--font-ui)', color: 'var(--t1)' }}>{notes.length ? 'Pick a note, or start a new one' : 'Your notes live here'}</div>
+        <div style={{ font: '13px/1.55 var(--font-ui)', color: 'var(--t3)', textWrap: 'pretty' } as React.CSSProperties}>
+          {notes.length
+            ? 'Notes open as tabs - side by side, too: drag a tab to the edge.'
+            : 'Plans, decisions, snippets - in Markdown, kept as files. Link a note to a task and its agent reads it when it starts.'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button variant="primary" hint={shortcut('notes-new')} onClick={() => notesCommand('new')}>
+          New note
+        </Button>
+        {notes.length ? null : <Button onClick={(e) => setMenu({ el: e.currentTarget })}>Import…</Button>}
+      </div>
+      {notes.length ? (
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 1, marginTop: 4, textAlign: 'left' }}>
+          <div style={{ font: '500 11px var(--font-mono)', letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t4)', padding: '0 10px 4px' }}>Recent</div>
+          {notes.slice(0, 5).map((n) => (
+            <RecentNote key={n.id} title={noteTitle(n) || 'Untitled'} at={n.updatedAt} onClick={() => openNote(n.id)} />
+          ))}
+        </div>
+      ) : (
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6, paddingTop: 16, borderTop: '1px solid var(--bd-2)', textAlign: 'left' }}>
+          {tip('[[title]]', 'links another note')}
+          {tip(state.tasks.find((t) => !t.scratch)?.key ?? 'ABC-12', "a task's key links the task")}
+          {tip('/', 'searches every note')}
+        </div>
+      )}
+      {menu ? (
+        <Menu
+          anchor={menu}
+          items={[
+            { label: 'Markdown files…', sub: '.md .txt', onClick: () => importNotes(dispatch, 'files').then(openNote) },
+            { label: 'A folder or Obsidian vault…', sub: 'Notion, Bear', onClick: () => importNotes(dispatch, 'folder').then(openNote) }
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function RecentNote({ title, at, onClick }: { title: string; at: number; onClick: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div
+      {...hoverProps}
+      onClick={onClick}
+      style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30, padding: '0 10px', borderRadius: 7, cursor: 'pointer', background: hover ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent' }}
+    >
+      <span style={{ color: 'var(--t4)', font: '12px var(--font-mono)' }}>¶</span>
+      <span style={{ flex: 1, minWidth: 0, font: '13px var(--font-ui)', color: hover ? 'var(--t1)' : 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+      <span style={{ font: '11px var(--font-mono)', color: 'var(--t5)' }}>{timeAgo(at)}</span>
+    </div>
   )
 }

@@ -62,6 +62,8 @@ export interface EditorAreaProps {
   splitEmpty: (gid: string, zone: Exclude<Zone, 'center'>) => void
   /** A file dropped on a terminal: its path typed in (true when it was). */
   typePaths: (id: TabId, paths: string[]) => boolean
+  /** What an empty group shows instead of the list of what can open there (the Notes screen's own). */
+  empty?: React.ReactNode
   /** Renaming a shell (double-click on its tab). */
   rename?: { id: TabId; start: (id: TabId) => void; value: string | null; onChange: (v: string) => void; onDone: (save: boolean) => void }
 }
@@ -196,6 +198,7 @@ export function EditorArea(p: EditorAreaProps): React.JSX.Element {
           onZoneDrop={(e) => onDropOn(b.group.g, hoverZone?.g === b.group.g && hoverZone.z !== 'bar' ? hoverZone.z : 'center', null, e)}
           onAdd={(el) => showMenu(el, p.addItems(b.group.g))}
           addItems={b.group.tabs.length ? [] : p.addItems(b.group.g)}
+          empty={p.empty}
           onSplit={(zone) => split(b.group.g, zone)}
           onMax={() => set((l) => toggleMax(l, b.group.g))}
           onCloseGroup={() => set((l) => closeGroup(l, b.group.g))}
@@ -306,6 +309,7 @@ interface FrameProps {
   onZoneDrop: (e: React.DragEvent) => void
   onAdd: (el: HTMLElement) => void
   addItems: AddItem[]
+  empty?: React.ReactNode
   onSplit: (zone: 'right' | 'bottom') => void
   onMax: () => void
   onCloseGroup: () => void
@@ -410,7 +414,7 @@ function GroupFrame(f: FrameProps): React.JSX.Element {
         ) : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {!tabs.length ? <EmptyGroup items={f.addItems} /> : null}
+        {!tabs.length ? (f.empty ? <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'auto' }}>{f.empty}</div> : <EmptyGroup items={f.addItems} />) : null}
         {f.dragging ? (
           // Over the content (terminals and editors would take the drop otherwise).
           <div onDragOver={f.onZoneOver} onDragLeave={f.onZoneLeave} onDrop={f.onZoneDrop} style={{ position: 'absolute', inset: 0, zIndex: 6 }}>

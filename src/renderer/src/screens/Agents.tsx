@@ -276,6 +276,7 @@ export function Agents(): React.JSX.Element {
       {empty && state.agentFilter === 'all' && !state.tasks.some((t) => t.agentKind && !t.scratch) ? (
         <EmptyState
           title="No agents yet"
+          scene="agents"
           actions={
             state.projects.length ? (
               <Button variant="primary" size="sm" onClick={() => dispatch({ type: 'NAV', view: 'board', projectId: state.projectId ?? state.projects[0].id })}>

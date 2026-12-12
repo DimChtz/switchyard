@@ -2,6 +2,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { QuickCapture } from './components/QuickCapture'
+import SatelliteApp from './SatelliteApp'
+import { thisSatellite } from './lib/satellites'
 // Geist and Geist Mono ship with the app: no network, the same look offline.
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
@@ -26,7 +28,7 @@ window.api.prefs
   .finally(() =>
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <React.StrictMode>
-        <ErrorBoundary what="Switchyard">{capture ? <QuickCapture /> : <App />}</ErrorBoundary>
+        <ErrorBoundary what="Switchyard">{capture ? <QuickCapture /> : thisSatellite ? <SatelliteApp spec={thisSatellite} /> : <App />}</ErrorBoundary>
       </React.StrictMode>
     )
   )

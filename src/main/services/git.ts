@@ -1201,7 +1201,7 @@ export async function remoteInfo(repoPath: string): Promise<RemoteInfo | null> {
   return { url, github: m ? `https://github.com/${m[1]}` : null }
 }
 
-async function gh(args: string[], cwd: string): Promise<string> {
+export async function gh(args: string[], cwd: string): Promise<string> {
   const { stdout } = await execFileP('gh', args, { cwd: await existingDir(cwd), windowsHide: true, timeout: 60_000, maxBuffer: 32 * 1024 * 1024, env: gitEnv({ GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' }) })
   return stdout.trim()
 }
@@ -1760,4 +1760,32 @@ export async function copySuggestions(repoPath: string): Promise<string[]> {
   } catch {
     return []
   }
+}
+
+/** A commit at a glance (a link's preview): its subject, author, when, and the files it changed. */
+export async function peekCommit(repoPath: string, sha: string): Promise<{ sha: string; subject: string; author: string; when: string; files: { path: string; added: number; deleted: number }[] } | null> {
+  if (!/^[0-9a-f]{7,40}$/i.test(sha)) return null
+  const raw = await gitAt(repoPath)
+    .raw(['show', '--no-color', '--numstat', '--format=%H%x1f%an%x1f%ar%x1f%s', sha, '--'])
+    .catch(() => null)
+  if (!raw) return null
+  const [head, ...rest] = raw.split('\n')
+  const [full, author, when, subject] = head.split('\x1f')
+  if (!full || !subject) return null
+  const files = rest.flatMap((l) => {
+    const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(l)
+    return m ? [{ path: m[3], added: m[1] === '-' ? 0 : Number(m[1]), deleted: m[2] === '-' ? 0 : Number(m[2]) }] : []
+  })
+  return { sha: full, subject, author, when, files }
+}
+
+/** An issue's (or pull request's) page on origin's website, by number. */
+export async function remoteIssueUrl(repoPath: string, n: number): Promise<string | null> {
+  const origin = await originFetchUrl(repoPath)
+  const web = origin ? repoWeb(origin) : null
+  if (!web) return null
+  if (web.kind === 'gitlab') return `${web.base}/-/issues/${n}`
+  if (web.kind === 'bitbucket') return `${web.base}/pull-requests/${n}`
+  // (GitHub sends /issues/N on to the pull request when it is one.)
+  return `${web.base}/issues/${n}`
 }

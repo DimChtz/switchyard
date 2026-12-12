@@ -38,6 +38,7 @@ export function setWebPage(tabId: string, patch: Partial<PageState>): void {
   const next = { ...cur, ...patch }
   if (next.url === cur.url && next.title === cur.title && pages.has(tabId)) return
   pages.set(tabId, next)
+  if (next.url && next.title && /^https?:/.test(next.url)) recordVisit(next.url, next.title)
   version++
   listeners.forEach((f) => f())
 }
@@ -89,4 +90,31 @@ export function openWeb(url: string, taskId?: string | null): void {
     return
   }
   wsOpen(id, WEB_PREFIX + url)
+}
+
+// Pages visited in browser tabs (the newest first), for the empty tab's "Recent".
+const HISTORY_KEY = 'sy.webHistory'
+const HISTORY_MAX = 30
+
+export function recentPages(): PageState[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => x && typeof x.url === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function recordVisit(url: string, title: string): void {
+  const key = url.replace(/#.*$/, '')
+  const next = [{ url, title }, ...recentPages().filter((p) => p.url.replace(/#.*$/, '') !== key)].slice(0, HISTORY_MAX)
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+  } catch {
+    // (Only the history.)
+  }
+}
+
+export function forgetRecentPages(): void {
+  localStorage.removeItem(HISTORY_KEY)
 }

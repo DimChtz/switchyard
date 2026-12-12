@@ -6,7 +6,7 @@ import { clock, statusColor, statusLabel, timeAgo, wakeAt } from '../lib/status'
 import { checksMessage, prSummary, reviewMessage } from '@shared/pr'
 import { agentShort } from '../lib/derive'
 import { WorkspaceBench } from './workspace/WorkspaceBench'
-import { IconButton, Menu, confirm, type MenuAnchor, type MenuItem } from '../components/ui'
+import { Button, IconButton, Menu, confirm, type MenuAnchor, type MenuItem } from '../components/ui'
 import { taskMenuItems } from '../lib/menus'
 import { attachRepo, commitMessageFor, discoverPr, finishGone, finishWithPr, mergeTask, openPullRequest, pushTask, recreateWorktree, reviewReady, taskDirty } from '../lib/taskActions'
 import { finishTask } from '../lib/finishTask'
@@ -27,6 +27,9 @@ import { dragWith } from './workspace/layout/EditorArea'
 import { ContextRing } from './workspace/terminal/AgentInsightView'
 import { showInWorkspace, wsOpen } from '../lib/wsStore'
 import { openWeb } from '../lib/webTabs'
+import { LayoutSwitch } from '../components/LayoutSwitch'
+import { openPr } from './workspace/PrTab'
+import { closeSatellite, openSatellite, usePoppedOut } from '../lib/satellites'
 
 /**
  * The open task's workspace - or two tasks side by side (alt-click a task, or "Open to the side"), each
@@ -103,7 +106,7 @@ export function Workspace(): React.JSX.Element | null {
             : {})
         }}
       >
-        <WorkspaceBody
+        <PoppedOrBody
           key={task.id}
           task={task}
           project={project}
@@ -194,7 +197,29 @@ interface PaneInfo {
   onClose: () => void
 }
 
-function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; pane?: PaneInfo }): React.JSX.Element {
+/** A task in a window of its own shows there: here, a way to it (or to bring it back). */
+function PoppedOrBody({ task, project, pane }: { task: Task; project: Project; pane?: PaneInfo }): React.JSX.Element {
+  const popped = usePoppedOut(task.id)
+  if (!popped) return <WorkspaceBody task={task} project={project} pane={pane} />
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center', padding: 24 }}>
+      <div style={{ font: '500 14px var(--font-ui)', color: 'var(--t1)' }}>
+        {task.key} is open in its own window
+      </div>
+      <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)', maxWidth: 420 }}>Its agent, terminals and files are there - on another screen, perhaps.</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button size="lg" onClick={() => openSatellite({ kind: 'task', taskId: task.id, title: `${task.key} · ${task.title}` })}>
+          Show that window
+        </Button>
+        <Button size="lg" variant="primary" onClick={() => closeSatellite({ kind: 'task', taskId: task.id })}>
+          Bring it back here
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; pane?: PaneInfo }): React.JSX.Element {
   useRenderCount('ws · WorkspaceBody')
   // (The slice it shows - other tasks' activity doesn't re-render it; the task list is read when needed.)
   const dispatch = useDispatch()
@@ -530,6 +555,7 @@ function WorkspaceBody({ task, project, pane }: { task: Task; project: Project; 
           </IconButton>
         </div>
         <div style={{ flex: 1, minWidth: 8 }} />
+        {task.scratch ? null : <LayoutSwitch taskId={task.id} />}
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, font: '11.5px var(--font-mono)', color: 'var(--t3)', whiteSpace: 'nowrap', minWidth: 0, flex: compact ? 'none' : '0 100 auto', overflow: 'hidden' }}>
           {/* (The branch is on the status bar's left, as VS Code's.) */}
           {!task.branch && task.inPlace ? (
@@ -828,8 +854,8 @@ function PrLink({ url, taskId, label }: { url: string; taskId: string; label: st
   return (
     <span
       {...hoverProps}
-      onClick={(e) => (e.shiftKey ? window.api.sys.openExternal(url) : openWeb(url, taskId))}
-      title={`${url} - opens in a tab here (Shift: in your browser)`}
+      onClick={(e) => (e.shiftKey ? window.api.sys.openExternal(url) : openPr(url, taskId))}
+      title={`${url} - its details in a tab here (Shift: GitHub, in your browser)`}
       style={{ font: '500 12px var(--font-ui)', color: 'var(--c-blue)', cursor: 'pointer', textDecoration: hover ? 'underline' : 'none', textUnderlineOffset: 3, flex: 'none' }}
     >
       {label} ↗

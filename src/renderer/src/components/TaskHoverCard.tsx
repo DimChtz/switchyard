@@ -5,6 +5,7 @@ import { clock, statusColor, statusLabel, timeAgo } from '../lib/status'
 import { agentShort } from '../lib/derive'
 import { CONTEXT_WARN, contextShare, tokens } from '../lib/agentInsight'
 import { todoProgress } from '../screens/workspace/terminal/AgentInsightView'
+import { ActivityStrip, ActivitySummary } from './ActivityStrip'
 
 /** A long path's last three parts. */
 function shortPath(p: string): string {
@@ -116,6 +117,13 @@ export function TaskHoverCard({ task, project, column, stats, insight, forkedFro
   if (forkedFrom) rows.push(['Forked from', mono(forkedFrom, 'var(--t2)')])
   const when = [task.startedAt ? `started ${timeAgo(task.startedAt)} ago` : null, task.lastActivityAt ? `active ${timeAgo(task.lastActivityAt)} ago` : null].filter(Boolean).join(' · ')
   if (when) rows.push(['Activity', <span key="w" style={{ color: 'var(--t2)' }}>{when}</span>])
+  rows.push([
+    'Last 4h',
+    <span key="h" style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 3 }}>
+      <ActivityStrip taskId={task.id} height={5} always />
+      <ActivitySummary taskId={task.id} />
+    </span>
+  ])
 
   return (
     <div style={{ whiteSpace: 'normal', width: 320, display: 'flex', flexDirection: 'column', gap: 8, padding: '2px 0' }}>

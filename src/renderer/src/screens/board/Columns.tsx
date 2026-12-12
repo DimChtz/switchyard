@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react'
 import { plural } from '../../lib/summary'
-import { useAppStore } from '../../store/AppStore'
+import { useGetState, useAppStore } from '../../store/AppStore'
+import { draftTask } from '../../lib/quickAgent'
+import { nextTaskKey } from '../../lib/derive'
 import { useHover } from '../../lib/useHover'
 import { COLUMN_LABEL } from '@shared/constants'
 import type { BoardColumn, Prefs, Project, Task } from '@shared/types'
@@ -282,33 +284,72 @@ export function LaneHead({ lane, folded, onToggle }: { lane: Lane; folded: boole
 
 function AddTaskInput(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
+  const getState = useGetState()
   const after = state.tasks.find((t) => t.id === state.newTaskAfter)
+  // The line as a task, then an agent reads the code and writes it up (description, criteria).
+  const writeUp = (): void => {
+    const s = getState()
+    const project = s.projects.find((p) => p.id === s.projectId)
+    if (!s.newTaskTitle.trim() || !project) return
+    // (Its key, as the board gives it - the store applies the add on its next render.)
+    const key = nextTaskKey(s.tasks, project, s.keyHigh)
+    dispatch({ type: 'COMMIT_ADD_TASK' })
+    void draftTask(key, getState, dispatch)
+  }
   return (
-    <input
-      autoFocus
-      value={state.newTaskTitle}
-      onChange={(e) => dispatch({ type: 'SET_NEW_TASK_TITLE', title: e.target.value })}
-      onKeyDown={(e) => {
-        // Keep ↵/esc from also reaching the global board shortcuts - ↵ there
-        // would open the Start modal for the card this just created.
-        e.stopPropagation()
-        if (e.key === 'Enter') dispatch({ type: 'COMMIT_ADD_TASK', describe: e.shiftKey })
-        if (e.key === 'Escape') dispatch({ type: 'CANCEL_ADD_TASK' })
-      }}
-      onBlur={() => dispatch({ type: 'COMMIT_ADD_TASK' })}
-      placeholder={`${after ? `Building on ${after.key} · ` : ''}Task title · ↵ add · ${keyLabel('⇧↵')} describe`}
-      style={{
-        height: 38,
-        flex: 'none',
-        boxSizing: 'border-box',
-        background: 'var(--bg-panel-3)',
-        border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)',
-        borderRadius: 8,
-        padding: '0 12px',
-        color: 'var(--t1)',
-        fontSize: 13,
-        outline: 'none'
-      }}
-    />
+    <div style={{ position: 'relative', flex: 'none' }}>
+      <input
+        autoFocus
+        value={state.newTaskTitle}
+        onChange={(e) => dispatch({ type: 'SET_NEW_TASK_TITLE', title: e.target.value })}
+        onKeyDown={(e) => {
+          // Keep ↵/esc from also reaching the global board shortcuts - ↵ there
+          // would open the Start modal for the card this just created.
+          e.stopPropagation()
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return writeUp()
+          if (e.key === 'Enter') dispatch({ type: 'COMMIT_ADD_TASK', describe: e.shiftKey })
+          if (e.key === 'Escape') dispatch({ type: 'CANCEL_ADD_TASK' })
+        }}
+        onBlur={() => dispatch({ type: 'COMMIT_ADD_TASK' })}
+        placeholder={`${after ? `Building on ${after.key} · ` : ''}Task title · ↵ add · ${keyLabel('⇧↵')} describe`}
+        style={{
+          width: '100%',
+          height: 38,
+          boxSizing: 'border-box',
+          background: 'var(--bg-panel-3)',
+          border: '1px solid color-mix(in srgb, var(--c-blue) 60%, transparent)',
+          borderRadius: 8,
+          padding: '0 104px 0 12px',
+          color: 'var(--t1)',
+          fontSize: 13,
+          outline: 'none'
+        }}
+      />
+      <span
+        // (Not taking the focus: the input would commit on blur first.)
+        onMouseDown={(e) => {
+          e.preventDefault()
+          writeUp()
+        }}
+        title={`Add it, and have the agent read the code and write it up - a description, acceptance criteria, the files it touches (${keyLabel('⌘↵')})`}
+        style={{
+          position: 'absolute',
+          right: 6,
+          top: 6,
+          height: 26,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          padding: '0 9px',
+          borderRadius: 6,
+          cursor: state.newTaskTitle.trim() ? 'pointer' : 'default',
+          font: '500 11.5px var(--font-ui)',
+          color: state.newTaskTitle.trim() ? 'var(--c-blue)' : 'var(--t5)',
+          background: state.newTaskTitle.trim() ? 'color-mix(in srgb, var(--c-blue) 12%, transparent)' : 'transparent'
+        }}
+      >
+        ✦ Write it up
+      </span>
+    </div>
   )
 }

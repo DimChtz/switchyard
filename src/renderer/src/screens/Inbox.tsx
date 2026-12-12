@@ -14,6 +14,7 @@ import { conflictMessage } from '../lib/conflicts'
 import { isMulti, repoDir } from '../lib/multiRepo'
 import { Button, PAGE_HEAD, PAGE_TITLE, PAGE_META, PANE_BOX } from '../components/ui'
 import { EmptyState } from '../components/EmptyState'
+import { shortcut } from '../lib/shortcuts'
 import type { Task } from '@shared/types'
 import { baseOf } from '../lib/stack'
 
@@ -207,7 +208,17 @@ export function Inbox(): React.JSX.Element {
       </div>
       {!items.length ? (
         <div style={{ flex: 1, display: 'flex' }}>
-          <EmptyState title="All clear" center hint="Ctrl+J jumps to the next agent that needs you, from anywhere">
+          <EmptyState
+            title="All clear"
+            center
+            scene="inbox"
+            hint="Ctrl+J jumps to the next agent that needs you, from anywhere"
+            actions={
+              <Button size="sm" hint={shortcut('nav-agents')} onClick={() => dispatch({ type: 'NAV', view: 'agents' })}>
+                See what agents are doing
+              </Button>
+            }
+          >
             Approvals, questions, failed tests, clashing changes and finished turns show up here - one list to work through, with the action for each.
           </EmptyState>
         </div>

@@ -1,7 +1,8 @@
 import * as store from './store'
 import { readInsight } from './agentInsight'
+import { readConversation } from './conversation'
 import { codexSessionsIn } from './codexUsage'
-import type { AgentInsight } from '@shared/types'
+import type { AgentInsight, Conversation } from '@shared/types'
 
 /** A Codex task's log, found once a minute (finding it reads the day folders). */
 const codexLogs = new Map<string, { path: string | null; at: number }>()
@@ -25,6 +26,18 @@ export async function insightFor(taskId: string): Promise<AgentInsight | null> {
   if (task.agentKind === 'codex' && task.worktreePath) {
     const path = await codexLog(taskId, task.worktreePath, (task.startedAt ?? task.createdAt) - 60_000)
     return path ? readInsight(path, 'codex') : null
+  }
+  return null
+}
+
+/** The task's agent's conversation - Claude Code from its transcript, Codex from its rollout log; null for the others. */
+export async function conversationFor(taskId: string): Promise<Conversation | null> {
+  const task = store.getTasks().find((t) => t.id === taskId)
+  if (!task) return null
+  if (task.agentKind === 'claude' && task.session?.transcript) return readConversation(task.session.transcript, 'claude')
+  if (task.agentKind === 'codex' && task.worktreePath) {
+    const path = await codexLog(taskId, task.worktreePath, (task.startedAt ?? task.createdAt) - 60_000)
+    return path ? readConversation(path, 'codex') : null
   }
   return null
 }

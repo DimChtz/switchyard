@@ -1,0 +1,283 @@
+import { promises as fs } from 'fs'
+import { basename } from 'path'
+import type { ConvItem, Conversation, InsightTodo } from '@shared/types'
+import { describeTool } from './transcript'
+
+/**
+ * An agent's conversation from its session log - Claude Code's transcript, Codex's rollout log - as
+ * the conversation view shows it: your messages, its answers, each tool call on a line (with its
+ * result), its plans and to-do lists. Logs only grow, so each read parses just what was added.
+ */
+
+const KEEP = 400
+const OUTPUT_MAX = 4000
+const DIFF_MAX = 80
+const FILE_TOOLS = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'NotebookRead'])
+
+interface Parsed {
+  kind: Conversation['kind']
+  offset: number
+  rest: string
+  items: ConvItem[]
+  total: number
+  /** Tool calls waiting for their result (tool_use / call id → the item). */
+  tools: Map<string, Extract<ConvItem, { kind: 'tool' }>>
+  seq: number
+}
+
+const cache = new Map<string, Parsed>()
+
+function fresh(kind: Parsed['kind']): Parsed {
+  return { kind, offset: 0, rest: '', items: [], total: 0, tools: new Map(), seq: 0 }
+}
+
+function push(p: Parsed, item: ConvItem): void {
+  p.items.push(item)
+  p.total++
+  if (p.items.length > KEEP * 1.5) p.items = p.items.slice(-KEEP)
+}
+
+const lines = (s: unknown): string[] => (typeof s === 'string' && s ? s.replace(/\r\n/g, '\n').split('\n') : [])
+
+function textOf(c: unknown): string {
+  if (typeof c === 'string') return c
+  if (Array.isArray(c)) return c.map((b) => (typeof b === 'string' ? b : typeof b?.text === 'string' ? b.text : '')).filter(Boolean).join('\n')
+  return ''
+}
+
+const cut = (s: string, n = OUTPUT_MAX): string => (s.length > n ? `${s.slice(0, n)}\n…` : s)
+
+/** An edit as -/+ lines (the first few). */
+function diffOf(before: string[], after: string[]): string | null {
+  const out = [...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]
+  if (!out.length) return null
+  return out.length > DIFF_MAX ? `${out.slice(0, DIFF_MAX).join('\n')}\n… ${out.length - DIFF_MAX} more lines` : out.join('\n')
+}
+
+/** A tool call as an entry: what it did, the file, the lines it changed, the command. */
+export function toolItem(id: string, at: number, name: string, input: Record<string, unknown>): Extract<ConvItem, { kind: 'tool' }> {
+  const s = (k: string): string => (typeof input[k] === 'string' ? (input[k] as string) : '')
+  // (A search's `path` is where it looked, not a file it read or changed.)
+  const file = FILE_TOOLS.has(name) ? s('file_path') || s('notebook_path') || s('path') || null : null
+  let added = 0
+  let removed = 0
+  let diff: string | null = null
+  if (name === 'Edit') {
+    const a = lines(s('old_string'))
+    const b = lines(s('new_string'))
+    removed = a.length
+    added = b.length
+    diff = diffOf(a, b)
+  } else if (name === 'MultiEdit' && Array.isArray(input.edits)) {
+    const a: string[] = []
+    const b: string[] = []
+    for (const e of input.edits as { old_string?: string; new_string?: string }[]) {
+      a.push(...lines(e.old_string))
+      b.push(...lines(e.new_string))
+    }
+    removed = a.length
+    added = b.length
+    diff = diffOf(a, b)
+  } else if (name === 'Write') {
+    const b = lines(s('content'))
+    added = b.length
+    diff = diffOf([], b)
+  }
+  const command = s('command') || s('pattern') || s('query') || s('url') || null
+  return { kind: 'tool', id, at, name, what: describeTool(name, input), file, added, removed, command, status: 'running', output: null, diff }
+}
+
+function todoStatus(s: unknown): InsightTodo['status'] {
+  return s === 'completed' || s === 'done' ? 'completed' : s === 'in_progress' || s === 'in-progress' || s === 'active' ? 'in_progress' : 'pending'
+}
+
+type Block = { type?: string; name?: string; id?: string; input?: Record<string, unknown>; tool_use_id?: string; content?: unknown; text?: string; is_error?: boolean }
+
+/** A user message's text as you typed it: a slash command's name, not its wrapping tags; Claude Code's own notes left out. */
+function userText(raw: string): string | null {
+  const cmd = raw.match(/<command-name>([^<]+)<\/command-name>/)
+  if (cmd) {
+    const args = raw.match(/<command-args>([^<]*)<\/command-args>/)?.[1]?.trim()
+    return `${cmd[1].trim()}${args ? ` ${args}` : ''}`
+  }
+  const t = raw.trim()
+  if (!t || t.startsWith('<') || t.startsWith('Caveat:') || t.startsWith('[Request interrupted')) return null
+  return t
+}
+
+/** One line of a Claude Code transcript. */
+export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
+  if (line.isSidechain || line.isMeta) return
+  const at = Date.parse(String(line.timestamp ?? '')) || 0
+  if (line.type === 'system' && line.subtype === 'compact_boundary') return push(p, { kind: 'compact', id: `c${p.seq++}`, at })
+  const msg = line.message as { id?: string; content?: unknown } | undefined
+  if (!msg) return
+  if (line.type === 'user') {
+    if (line.isCompactSummary) return
+    if (typeof msg.content === 'string') {
+      const text = userText(msg.content)
+      if (text) push(p, { kind: 'user', id: `u${p.seq++}`, at, text, images: 0 })
+      return
+    }
+    const blocks = (Array.isArray(msg.content) ? msg.content : []) as Block[]
+    const texts: string[] = []
+    let images = 0
+    for (const b of blocks) {
+      if (b.type === 'tool_result' && b.tool_use_id) {
+        const tool = p.tools.get(b.tool_use_id)
+        if (!tool) continue
+        p.tools.delete(b.tool_use_id)
+        tool.status = b.is_error ? 'error' : 'ok'
+        const out = textOf(b.content).trim()
+        tool.output = out ? cut(out) : null
+      } else if (b.type === 'text' && b.text) {
+        const t = userText(b.text)
+        if (t) texts.push(t)
+      } else if (b.type === 'image') images++
+    }
+    if (texts.length || images) push(p, { kind: 'user', id: `u${p.seq++}`, at, text: texts.join('\n'), images })
+    return
+  }
+  if (line.type !== 'assistant') return
+  for (const b of (Array.isArray(msg.content) ? msg.content : []) as Block[]) {
+    if (b.type === 'text' && b.text?.trim()) {
+      // A message's blocks come as separate lines: text right after text is one answer.
+      const last = p.items[p.items.length - 1]
+      if (last?.kind === 'assistant' && last.id === `a${msg.id}`) last.text += `\n\n${b.text.trim()}`
+      else push(p, { kind: 'assistant', id: `a${msg.id ?? p.seq++}`, at, text: b.text.trim() })
+    } else if (b.type === 'tool_use' && b.name) {
+      const input = b.input ?? {}
+      if (b.name === 'TodoWrite' && Array.isArray(input.todos)) {
+        push(p, { kind: 'todos', id: `t${b.id ?? p.seq++}`, at, todos: (input.todos as { content?: string; activeForm?: string; status?: string }[]).map((t) => ({ text: String(t.content ?? t.activeForm ?? ''), status: todoStatus(t.status) })) })
+        continue
+      }
+      if (b.name === 'ExitPlanMode' && typeof input.plan === 'string') {
+        push(p, { kind: 'plan', id: `p${b.id ?? p.seq++}`, at, text: input.plan })
+        continue
+      }
+      const item = toolItem(b.id ?? `x${p.seq++}`, at, b.name, input)
+      if (b.id) p.tools.set(b.id, item)
+      push(p, item)
+    }
+  }
+}
+
+/** "*** Update File: a.ts" … "+x" "-y" - Codex's apply_patch, as an entry. */
+function patchItem(id: string, at: number, patch: string): Extract<ConvItem, { kind: 'tool' }> {
+  const files = [...patch.matchAll(/\*\*\* (?:Update|Add|Delete) File: (.+)/g)].map((m) => m[1].trim())
+  const body = lines(patch).filter((l) => /^[+-]/.test(l) && !l.startsWith('+++') && !l.startsWith('---'))
+  const added = body.filter((l) => l.startsWith('+')).length
+  const removed = body.length - added
+  const file = files[0] ?? null
+  return {
+    kind: 'tool',
+    id,
+    at,
+    name: 'apply_patch',
+    what: files.length > 1 ? `Editing ${files.length} files` : `Editing ${file ? basename(file) : 'files'}`,
+    file,
+    added,
+    removed,
+    command: null,
+    status: 'running',
+    output: null,
+    diff: body.length ? (body.length > DIFF_MAX ? `${body.slice(0, DIFF_MAX).join('\n')}\n… ${body.length - DIFF_MAX} more lines` : body.join('\n')) : null
+  }
+}
+
+/** One line of a Codex rollout log. */
+export function codexLine(p: Parsed, line: Record<string, unknown>): void {
+  if (line.type !== 'response_item') return
+  const pl = (line.payload ?? {}) as Record<string, unknown>
+  const at = Date.parse(String(line.timestamp ?? '')) || 0
+  if (pl.type === 'message') {
+    const text = textOf(pl.content).trim()
+    if (pl.role === 'user') {
+      const t = userText(text)
+      if (t) push(p, { kind: 'user', id: `u${p.seq++}`, at, text: t, images: 0 })
+    } else if (pl.role === 'assistant' && text) push(p, { kind: 'assistant', id: `a${p.seq++}`, at, text })
+    return
+  }
+  const callId = String(pl.call_id ?? pl.id ?? `x${p.seq++}`)
+  if (pl.type === 'function_call' || pl.type === 'custom_tool_call' || pl.type === 'local_shell_call') {
+    const name = String(pl.name ?? (pl.type === 'local_shell_call' ? 'shell' : 'tool'))
+    let args: Record<string, unknown> = {}
+    const raw = typeof pl.arguments === 'string' ? pl.arguments : typeof pl.input === 'string' ? pl.input : null
+    if (raw) {
+      try {
+        args = JSON.parse(raw)
+      } catch {
+        args = { input: raw }
+      }
+    } else if (pl.action && typeof pl.action === 'object') args = pl.action as Record<string, unknown>
+    if (name === 'update_plan' && Array.isArray(args.plan)) {
+      push(p, { kind: 'todos', id: `t${callId}`, at, todos: (args.plan as { step?: string; status?: string }[]).map((s) => ({ text: String(s.step ?? ''), status: todoStatus(s.status) })) })
+      return
+    }
+    let item: Extract<ConvItem, { kind: 'tool' }>
+    if (name === 'apply_patch') item = patchItem(callId, at, String(args.input ?? args.patch ?? raw ?? ''))
+    else if (name === 'shell' || name === 'exec_command' || name === 'container.exec') {
+      const cmd = Array.isArray(args.command) ? (args.command as string[]).join(' ').replace(/^(bash|sh|powershell(\.exe)?|pwsh) (-lc|-c|-Command) /i, '') : String(args.command ?? args.cmd ?? '')
+      item = toolItem(callId, at, 'Bash', { command: cmd })
+    } else item = toolItem(callId, at, name, args)
+    p.tools.set(callId, item)
+    push(p, item)
+    return
+  }
+  if (pl.type === 'function_call_output' || pl.type === 'custom_tool_call_output') {
+    const tool = p.tools.get(callId)
+    if (!tool) return
+    p.tools.delete(callId)
+    let out = typeof pl.output === 'string' ? pl.output : textOf((pl.output as { content?: unknown } | undefined)?.content)
+    let failed = false
+    try {
+      const j = JSON.parse(out) as { output?: string; metadata?: { exit_code?: number } }
+      if (typeof j.output === 'string') out = j.output
+      failed = !!j.metadata?.exit_code
+    } catch {
+      // (Plain text.)
+    }
+    tool.status = failed ? 'error' : 'ok'
+    tool.output = out.trim() ? cut(out.trim()) : null
+  }
+}
+
+/** Parses what was added to the log since the last read. */
+export async function readConversation(path: string, kind: Parsed['kind']): Promise<Conversation | null> {
+  let p = cache.get(path)
+  const st = await fs.stat(path).catch(() => null)
+  if (!st) return null
+  if (!p || p.kind !== kind || st.size < p.offset) p = fresh(kind)
+  if (st.size > p.offset) {
+    const f = await fs.open(path, 'r')
+    try {
+      const buf = Buffer.alloc(st.size - p.offset)
+      await f.read(buf, 0, buf.length, p.offset)
+      p.offset = st.size
+      const all = (p.rest + buf.toString('utf-8')).split('\n')
+      p.rest = all.pop() ?? ''
+      for (const text of all) {
+        if (!text.trim()) continue
+        let line: Record<string, unknown>
+        try {
+          line = JSON.parse(text)
+        } catch {
+          continue
+        }
+        if (kind === 'claude') claudeLine(p, line)
+        else codexLine(p, line)
+      }
+    } finally {
+      await f.close()
+    }
+  }
+  cache.set(path, p)
+  // (A copy: the parser keeps changing its own.)
+  const items = p.items.slice(-KEEP).map((i) => ({ ...i }))
+  return { kind: p.kind, items, total: p.total }
+}
+
+/** For tests: a parser state to feed lines to. */
+export function newConversation(kind: Parsed['kind']): Parsed {
+  return fresh(kind)
+}

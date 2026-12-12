@@ -92,8 +92,10 @@ export function keyCommands(mac: boolean): KeyCommand[] {
     { id: 'nav-summary', title: 'Go to Summary', category: 'View', key: `${mod}+9` },
     { id: 'nav-map', title: 'Go to Map', category: 'View' },
     { id: 'nav-processes', title: 'Go to Processes', category: 'View' },
+    { id: 'nav-ask', title: 'Go to Ask the repo', category: 'View' },
     { id: 'notifications', title: 'Notifications', category: 'View', key: `${mod}+shift+j` },
     { id: 'toggle-zen', title: 'Zen mode', category: 'View', key: `${mod}+alt+z` },
+    { id: 'mini-window', title: 'Floating agents window (always on top)', category: 'View', key: `${mod}+alt+a` },
     // (Ctrl+B is the shell's own in a Windows/Linux terminal, and bold in an editor.)
     { id: 'toggle-sidebar', title: 'Toggle the sidebar', category: 'View', key: `${mod}+b`, when: mac ? '!inputFocus || terminalFocus' : '!inputFocus' },
     { id: 'next-blocked', title: 'Next blocked agent', category: 'View', key: `${mod}+j` },
@@ -113,6 +115,10 @@ export function keyCommands(mac: boolean): KeyCommand[] {
     { id: 'ws-split-down', title: 'Split editor down', category: 'Workspace', key: `${mod}+shift+\\`, when: mac ? 'workspace' : 'workspace && !terminalFocus' },
     { id: 'ws-new-terminal', title: 'New terminal', category: 'Workspace', when: 'workspace' },
     { id: 'ws-browser', title: 'New browser tab', category: 'Workspace', when: 'workspace' },
+    { id: 'task-new-window', title: 'Open this task in a new window', category: 'Workspace', when: 'workspace' },
+    { id: 'ws-layout-build', title: 'Layout: Build (agent and Preview)', category: 'Workspace', key: `${mod}+alt+1`, when: 'workspace' },
+    { id: 'ws-layout-review', title: 'Layout: Review (changes big, agent narrow)', category: 'Workspace', key: `${mod}+alt+2`, when: 'workspace' },
+    { id: 'ws-layout-debug', title: 'Layout: Debug (agent over terminals)', category: 'Workspace', key: `${mod}+alt+3`, when: 'workspace' },
     { id: 'task-fork', title: 'Fork this task (try another way from here)', category: 'Workspace', when: 'workspace' },
     { id: 'task-handoff', title: 'Fresh agent session from a handoff (context nearly full)', category: 'Workspace', when: 'workspace' },
     // Two tasks side by side.

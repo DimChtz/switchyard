@@ -1,4 +1,8 @@
 import type { Prefs, Project, Task } from '@shared/types'
+import { openPr } from '../screens/workspace/PrTab'
+import { draftTask, quickState } from './quickAgent'
+import { askSplit } from '../components/SplitTaskModal'
+import { popOutTask, thisSatellite } from './satellites'
 import type { Action } from '../store/types'
 import type { MenuItem } from '../components/ui'
 import { deleteTaskItems, removeProject } from './taskActions'
@@ -37,15 +41,17 @@ export function taskMenuItems(
   // The scratchpad: just the folder it's in.
   if (task.scratch) return [...(opts.inWorkspace ? [] : [{ label: 'Open scratchpad', onClick: () => dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId }) }]), ...folderItems(task.worktreePath ?? project?.repoPath ?? '', dispatch)]
   const startable = !task.worktreePath && (task.col === 'backlog' || task.col === 'ready')
+  const newWindow: MenuItem[] = task.worktreePath && !thisSatellite ? [{ label: 'Open in new window', onClick: () => popOutTask(task, dispatch) }] : []
   const open: MenuItem[] = opts.inWorkspace
-    ? []
+    ? newWindow
     : [
         task.worktreePath
           ? { label: 'Open workspace', onClick: () => dispatch({ type: 'OPEN_TASK', taskId: task.id }) }
           : startable
             ? { label: 'Start with agent…', shortcut: shortcut('start-task'), onClick: () => dispatch({ type: 'OPEN_START_MODAL', taskId: task.id }) }
             : { label: 'Open', onClick: () => dispatch({ type: 'OPEN_TASK', taskId: task.id }) },
-        ...(opts.beside && task.worktreePath ? [{ label: 'Open to the side', shortcut: 'Alt+Click', onClick: opts.beside }] : [])
+        ...(opts.beside && task.worktreePath ? [{ label: 'Open to the side', shortcut: 'Alt+Click', onClick: opts.beside }] : []),
+        ...newWindow
       ]
   const sleep: MenuItem[] = task.sleeping
     ? [
@@ -60,7 +66,18 @@ export function taskMenuItems(
       : []
   const links: MenuItem[] = [
     ...(task.issue ? [{ label: `Open issue #${task.issue.number}`, onClick: () => window.api.sys.openExternal(task.issue!.url) }] : []),
-    ...(task.pr ? [{ label: `Open PR #${task.pr.number ?? ''} in browser`, onClick: () => window.api.sys.openExternal(task.pr!.url) }] : [])
+    ...(task.pr
+      ? [
+          {
+            label: `Open PR #${task.pr.number ?? ''}`,
+            onClick: () => {
+              if (!opts.inWorkspace) dispatch({ type: 'OPEN_TASK', taskId: task.id })
+              openPr(task.pr!.url, task.id)
+            }
+          },
+          { label: `Open PR #${task.pr.number ?? ''} in browser`, onClick: () => window.api.sys.openExternal(task.pr!.url) }
+        ]
+      : [])
   ]
   const edits: MenuItem[] = [
     { label: task.pinnedAt ? 'Unpin' : 'Pin', onClick: () => dispatch({ type: 'PIN_TASK', taskId: task.id, pinned: !task.pinnedAt }) },
@@ -85,7 +102,14 @@ export function taskMenuItems(
         ]
       : []),
     // Another way from here: its work and conversation copied to a new task (beside it).
-    ...(task.col !== 'done' && !cantFork(task) ? [{ label: 'Fork…', onClick: () => askFork(task.id) }] : [])
+    ...(task.col !== 'done' && !cantFork(task) ? [{ label: 'Fork…', onClick: () => askFork(task.id) }] : []),
+    // Not started yet: an agent reads the code and writes it up, or splits it.
+    ...(!task.worktreePath && (task.col === 'backlog' || task.col === 'ready') && project?.repoPath
+      ? [
+          { label: 'Write it up with the agent', onClick: () => void draftTask(task.id, quickState, dispatch) },
+          { label: 'Split into smaller tasks…', onClick: () => askSplit(task.id) }
+        ]
+      : [])
   ]
   const copies: MenuItem[] = [
     { label: 'Copy key', onClick: () => window.api.sys.copy(task.key) },

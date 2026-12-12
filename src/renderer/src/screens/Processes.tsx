@@ -179,7 +179,7 @@ export function Processes(): React.JSX.Element {
         <>
           {snap && !sections.length && filter === 'ports' ? <Empty text="Nothing is listening on a port." /> : null}
           {snap && !sections.length && filter === 'all' ? (
-            <EmptyState title="Nothing running">
+            <EmptyState title="Nothing running" scene="processes" hint="In a task: + in the tab bar → New terminal, or a project command">
               Agents, shells, dev servers and test runs you start in tasks show up here, with the ports they listen on and the memory they use - and anything still running after its terminal closed, to stop.
             </EmptyState>
           ) : null}

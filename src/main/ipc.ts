@@ -21,7 +21,9 @@ import * as repos from './services/repos'
 import * as system from './services/system'
 import * as hooks from './services/hooks'
 import * as transcript from './services/transcript'
-import { insightFor } from './services/agentInsightTask'
+import { conversationFor, insightFor } from './services/agentInsightTask'
+import { cancelQuick, runQuick, type QuickRun } from './services/quickAgent'
+import { prAct, prFull, prOptions } from './services/prPage'
 import { forkClaudeSession, handoffFile, handoffReady } from './services/agentHandoff'
 import * as notes from './services/notes'
 import * as attachments from './services/attachments'
@@ -50,7 +52,7 @@ import type { PluginCommandContext } from '@shared/plugins'
 import { unwatchFolder, watchFolder } from './services/watch'
 import { detectProjectMeta } from './services/projectMeta'
 import type { TextSearchOptions } from '@shared/textSearch'
-import type { ActivityEvent, AgentKind, DiffLine, DiffOptions, DiffScope, MenuModel, MenuRole, NoteDraft, NotifyAction, Notice, Prefs, Project, PtySpawnOptions, ReviewComment, Task } from '@shared/types'
+import type { ActivityEvent, AgentKind, DiffLine, DiffOptions, DiffScope, MenuModel, MenuRole, NoteDraft, NotifyAction, Notice, Prefs, Project, PtySpawnOptions, ReviewComment, Task, PrAction } from '@shared/types'
 
 import type { Theme } from '@shared/themes'
 
@@ -231,6 +233,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.gitBlame, (_e, worktreePath: string, path: string) => git.blame(worktreePath, path))
   ipcMain.handle(IPC.gitRemoteFileUrl, (_e, repoPath: string, rel: string, opts: { permalink: boolean; lines?: [number, number] | null }) => git.remoteFileUrl(repoPath, rel, opts))
   ipcMain.handle(IPC.gitRemoteCommitUrl, (_e, repoPath: string, sha: string) => git.remoteCommitUrl(repoPath, sha))
+  ipcMain.handle(IPC.gitPeekCommit, (_e, repoPath: string, sha: string) => git.peekCommit(repoPath, sha))
+  ipcMain.handle(IPC.gitRemoteIssueUrl, (_e, repoPath: string, n: number) => git.remoteIssueUrl(repoPath, n))
   ipcMain.handle(IPC.gitHeadText, (_e, worktreePath: string, path: string) => git.headText(worktreePath, path))
   ipcMain.handle(IPC.gitSyncState, (_e, worktreePath: string) => git.syncState(worktreePath))
   ipcMain.handle(IPC.gitMarkResolved, (_e, worktreePath: string, path: string) => git.markResolved(worktreePath, path))
@@ -333,6 +337,12 @@ export function registerIpcHandlers(): void {
   team.start()
   ipcMain.handle(IPC.agentsTranscript, (_e, path: string) => transcript.summarize(path))
   ipcMain.handle(IPC.agentsInsight, (_e, taskId: string) => insightFor(taskId))
+  ipcMain.handle(IPC.agentsConversation, (_e, taskId: string) => conversationFor(taskId))
+  ipcMain.handle(IPC.quickRun, (e, r: QuickRun) => runQuick(r, e.sender))
+  ipcMain.on(IPC.quickCancel, (_e, id: string) => cancelQuick(id))
+  ipcMain.handle(IPC.prFull, (_e, cwd: string, ref: string) => prFull(cwd, ref))
+  ipcMain.handle(IPC.prOptions, (_e, cwd: string) => prOptions(cwd))
+  ipcMain.handle(IPC.prAct, (_e, cwd: string, ref: string, a: PrAction) => prAct(cwd, ref, a))
   ipcMain.handle(IPC.agentsForkSession, (_e, transcript: string, cwd: string) => forkClaudeSession(transcript, cwd))
   ipcMain.handle(IPC.agentsHandoffFile, (_e, taskId: string) => handoffFile(taskId))
   ipcMain.handle(IPC.agentsHandoffReady, (_e, path: string) => handoffReady(path))

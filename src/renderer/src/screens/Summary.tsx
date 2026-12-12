@@ -184,7 +184,7 @@ export function Summary(): React.JSX.Element {
         ) : null}
 
         {nothing && !summary.attention.length && !summary.review.length ? (
-          <EmptyState title="Nothing to sum up for this period">
+          <EmptyState title="Nothing to sum up for this period" scene="summary">
             The summary fills in as agents work: their turns, what they changed and said, what reached Review and what got merged. Try another period above.
           </EmptyState>
         ) : null}

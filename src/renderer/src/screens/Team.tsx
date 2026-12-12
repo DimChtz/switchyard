@@ -83,7 +83,7 @@ export function Team(): React.JSX.Element {
         <div style={{ ...PANE_BOX, background: 'var(--bg-app)', display: 'flex', flexDirection: 'column' }}>
           <div ref={feed} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {!shown.length ? (
-              <EmptyState title="No messages yet" center>
+              <EmptyState title="No messages yet" center scene="team" hint="Write to an agent below">
                 Agents with Switchyard&apos;s tools (Claude Code, Codex, OpenCode, Copilot CLI) can see who else is working and message each other; when two agents&apos; changes clash, Switchyard introduces them here. You can write to any of them below.
               </EmptyState>
             ) : (

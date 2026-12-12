@@ -169,9 +169,19 @@ export function spawn(sender: WebContents, opts: PtySpawnOptions): void {
     // process. It's replaced on the next spawn under the same id.
     session.exitCode = exitCode
     sendOut(opts.id, session)
-    if (!sender.isDestroyed()) sender.send('pty:exit', { id: opts.id, exitCode })
+    sendTo(sender, 'pty:exit', { id: opts.id, exitCode })
     events.emit('exit', opts.id, exitCode, sender)
   })
+}
+
+/** The windows a session's output goes to: its own, and any other showing terminals (a task popped out) - set at startup. */
+let targetsOf = (sender: WebContents): WebContents[] => [sender]
+export function setOutputTargets(fn: (sender: WebContents) => WebContents[]): void {
+  targetsOf = fn
+}
+
+function sendTo(sender: WebContents, channel: string, payload: unknown): void {
+  for (const w of targetsOf(sender)) if (!w.isDestroyed()) w.send(channel, payload)
 }
 
 function sendOut(id: string, s: Session): void {
@@ -179,7 +189,7 @@ function sendOut(id: string, s: Session): void {
   s.outTimer = null
   const data = s.outbox
   s.outbox = ''
-  if (data && !s.sender.isDestroyed()) s.sender.send('pty:data', { id, data })
+  if (data) sendTo(s.sender, 'pty:data', { id, data })
 }
 
 /** The window a session's output goes to. */

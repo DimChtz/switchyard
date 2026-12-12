@@ -9,6 +9,8 @@ import { useEffect, useRef } from 'react'
 export interface WorkspaceRequests {
   /** The search side bar, its box focused (Ctrl+Shift+F). */
   search: Record<string, never>
+  /** A layout preset (Build / Review / Debug); `fresh`: as the preset is, not as you left it. */
+  layout: { preset: 'build' | 'review' | 'debug'; fresh?: boolean }
 }
 type Kind = keyof WorkspaceRequests
 

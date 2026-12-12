@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { Task } from '@shared/types'
-import { hostOf, setWebPage, toWebUrl, webPage, webTabUrl } from '../../lib/webTabs'
+import { forgetRecentPages, hostOf, recentPages, setWebPage, toWebUrl, webPage, webTabUrl } from '../../lib/webTabs'
 import { useAgentInsight } from '../../lib/agentInsight'
 import { previewPortOf } from './WorkspacePreview'
+import { openPr } from './PrTab'
 
 /**
  * A browser tab: any web page beside the task's work - an artifact its agent published, its pull
@@ -136,38 +137,121 @@ export function WebTab({ tabId, task, visible }: { tabId: string; task: Task; vi
   )
 }
 
-/** What an empty tab offers: the task's pull request, its agent's artifacts, the dev server. */
+const KIND_LOOK: Record<string, { color: string; d: string; name: string }> = {
+  PR: { color: 'var(--c-blue)', d: 'M4 3.5v7M10 10.5V6.4A1.9 1.9 0 0 0 8.1 4.5H6.3M7.6 3.2 6.3 4.5l1.3 1.3', name: 'Pull request' },
+  Artifact: { color: 'var(--c-amber)', d: 'M3.5 2.5h5l2.5 2.5v6.5h-7.5zM8.5 2.5V5H11', name: 'Artifact' },
+  Preview: { color: 'var(--c-green)', d: 'M2 3h10v8H2zM2 5.2h10', name: 'Dev server' },
+  Issue: { color: 'var(--c-red)', d: 'M7 2.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zM7 4.6v2.8M7 9.3v.1', name: 'Issue' },
+  Recent: { color: 'var(--t3)', d: 'M7 2.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zM7 4.4V7l1.8 1.2', name: '' }
+}
+
+/**
+ * An empty browser tab: where to type (the address bar above), the task's own pages - its pull request,
+ * the artifacts its agent published, the dev server, its issue - and the pages visited lately.
+ */
 function StartPage({ task, onGo }: { task: Task; onGo: (url: string) => void }): React.JSX.Element {
   const insight = useAgentInsight(task)
   const port = previewPortOf(task.id)
+  const [recent, setRecent] = useState(recentPages)
   const links: { label: string; url: string; kind: string }[] = []
   if (task.pr?.url) links.push({ label: `Pull request #${task.pr.number ?? ''}`.trim(), url: task.pr.url, kind: 'PR' })
   for (const pr of Object.values(task.repoPrs ?? {})) if (pr?.url && pr.url !== task.pr?.url) links.push({ label: `Pull request #${pr.number ?? ''}`.trim(), url: pr.url, kind: 'PR' })
   for (const a of insight?.artifacts ?? []) links.push({ label: a.title || hostOf(a.url), url: a.url, kind: 'Artifact' })
-  if (port) links.push({ label: `Dev server · localhost:${port}`, url: `http://localhost:${port}`, kind: 'Preview' })
+  if (port) links.push({ label: `localhost:${port}`, url: `http://localhost:${port}`, kind: 'Preview' })
   if (task.issue?.url) links.push({ label: `Issue #${task.issue.number}`, url: task.issue.url, kind: 'Issue' })
+  const shown = recent.filter((r) => !links.some((l) => l.url === r.url)).slice(0, 6)
   return (
     <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: 'min(520px, 100%)', padding: '56px 24px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ font: '600 15px var(--font-ui)', color: 'var(--t1)', marginBottom: 4 }}>Open a page</div>
-        <div style={{ font: '12.5px/1.5 var(--font-ui)', color: 'var(--t3)', marginBottom: 14 }}>
-          Type an address or a search above. Links from the agent's terminal (Ctrl+click), its artifacts and the task's pull request open in tabs like this one.
+      <div style={{ width: 'min(540px, 100%)', padding: '48px 24px 40px', display: 'flex', flexDirection: 'column', gap: 32, boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <span style={{ width: 40, height: 40, borderRadius: 10, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-panel)', border: '1px solid var(--bd-2)' }}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--t3)" strokeWidth="1.3" aria-hidden>
+              <circle cx="10" cy="10" r="7.5" />
+              <path d="M2.5 10h15M10 2.5c2.2 2.1 3 4.7 3 7.5s-.8 5.4-3 7.5c-2.2-2.1-3-4.7-3-7.5s.8-5.4 3-7.5z" />
+            </svg>
+          </span>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+            <span style={{ font: '600 15px var(--font-ui)', color: 'var(--t1)' }}>New tab</span>
+            <span style={{ font: '12.5px/1.45 var(--font-ui)', color: 'var(--t3)' }}>Type an address or a search in the bar above.</span>
+          </span>
         </div>
-        {links.map((l) => (
-          <div
-            key={l.url}
-            onClick={() => onGo(l.url)}
-            title={l.url}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--bd-2)', cursor: 'pointer' }}
+
+        <Section title={`${task.key}'s pages`} count={links.length}>
+          {links.length ? (
+            links.map((l) => <PageRow key={l.url} kind={l.kind} title={l.label} sub={KIND_LOOK[l.kind]?.name ?? ''} url={l.url} onClick={() => (l.kind === 'PR' ? openPr(l.url, task.id) : onGo(l.url))} />)
+          ) : (
+            <div style={{ padding: '14px 16px', font: '12.5px/1.55 var(--font-ui)', color: 'var(--t4)' }}>Its pull request, the artifacts its agent publishes and its dev server show up here.</div>
+          )}
+        </Section>
+
+        {shown.length ? (
+          <Section
+            title="Recent"
+            action={
+              <span
+                onClick={() => {
+                  forgetRecentPages()
+                  setRecent([])
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                Clear
+              </span>
+            }
           >
-            <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', width: 58, flex: 'none' }}>{l.kind}</span>
-            <span style={{ flex: 1, minWidth: 0, font: '13px var(--font-ui)', color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
-            <span style={{ font: '11px var(--font-mono)', color: 'var(--t5)' }}>{hostOf(l.url)}</span>
-          </div>
-        ))}
+            {shown.map((r) => (
+              <PageRow key={r.url} kind="Recent" title={r.title} sub={hostOf(r.url)} url={r.url} onClick={() => onGo(r.url)} />
+            ))}
+          </Section>
+        ) : null}
+
+        <div style={{ font: '12px/1.6 var(--font-ui)', color: 'var(--t4)' }}>
+          Links you Ctrl+click in a terminal or the conversation open in tabs like this one - with Shift, in your browser. Sign-ins here stay here.
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** A titled list in a card. */
+function Section({ title, count, action, children }: { title: string; count?: number; action?: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 2px' }}>
+        <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t2)' }}>{title}</span>
+        {count ? <span style={{ font: '11px var(--font-mono)', color: 'var(--t5)' }}>{count}</span> : null}
+        <span style={{ flex: 1 }} />
+        {action ? <span style={{ font: '12px var(--font-ui)', color: 'var(--t4)' }}>{action}</span> : null}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 10, border: '1px solid var(--bd-2)', background: 'var(--bg-panel)', overflow: 'hidden' }}>{children}</div>
+    </div>
+  )
+}
+
+function PageRow({ kind, title, sub, url, onClick }: { kind: string; title: string; sub: string; url: string; onClick: () => void }): React.JSX.Element {
+  const [hover, setHover] = useState(false)
+  const look = KIND_LOOK[kind] ?? KIND_LOOK.Recent
+  return (
+    <div
+      onClick={onClick}
+      title={url}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, padding: '0 14px', cursor: 'pointer', background: hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent', borderTop: '1px solid var(--bd-1)', marginTop: -1 }}
+    >
+      <span style={{ width: 28, height: 28, borderRadius: 7, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `color-mix(in srgb, ${look.color} 13%, transparent)`, color: look.color }}>
+        <Icon d={look.d} />
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ font: '13px var(--font-ui)', color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+        <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {sub}
+          {kind !== 'Recent' ? ` · ${hostOf(url)}` : ''}
+        </span>
+      </span>
+      <span style={{ flex: 'none', color: hover ? 'var(--t2)' : 'var(--t5)', display: 'flex' }}>
+        <Icon d="M5 3.5 8.5 7 5 10.5" />
+      </span>
     </div>
   )
 }
