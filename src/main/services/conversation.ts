@@ -102,8 +102,14 @@ function userText(raw: string): string | null {
     const args = raw.match(/<command-args>([^<]*)<\/command-args>/)?.[1]?.trim()
     return `${cmd[1].trim()}${args ? ` ${args}` : ''}`
   }
-  const t = raw.trim()
-  if (!t || t.startsWith('<') || t.startsWith('Caveat:') || t.startsWith('[Request interrupted')) return null
+  // What the editor added (the file open, the selection) and reminders go; a paste's wrapper too, not the paste.
+  const t = raw
+    .replace(/<(ide_[\w-]+|system-reminder)\b[^>]*>[\s\S]*?<\/\1>/g, '')
+    .replace(/<\/?pasted_content\b[^>]*>/g, '')
+    .trim()
+  if (!t || t.startsWith('Caveat:') || t.startsWith('[Request interrupted')) return null
+  // (Claude Code's own: a command's output, a background task's note, a message from another agent - one element, all of it.)
+  if (/^<([\w-]+)[^>]*>[\s\S]*<\/\1>$/.test(t) || /^<(local-command|command-|task-notification|bash-|agent-message)/.test(t)) return null
   return t
 }
 
@@ -125,6 +131,24 @@ export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
   if (line.isSidechain || line.isMeta) return
   const at = Date.parse(String(line.timestamp ?? '')) || 0
   if (line.type === 'system' && line.subtype === 'compact_boundary') return push(p, { kind: 'compact', id: `c${p.seq++}`, at })
+  // A message you sent while it worked: Claude Code hands it over mid-turn, logged as a queued command
+  // (not a user message) - its text, or its blocks with images.
+  const att = line.attachment as { type?: string; commandMode?: string; prompt?: unknown } | undefined
+  if (att?.type === 'queued_command') {
+    if (att.commandMode && att.commandMode !== 'prompt') return
+    const blocks = Array.isArray(att.prompt) ? (att.prompt as Block[]) : []
+    const text =
+      typeof att.prompt === 'string'
+        ? userText(att.prompt)
+        : blocks
+            .filter((b) => b.type === 'text')
+            .map((b) => userText(b.text ?? ''))
+            .filter(Boolean)
+            .join('\n') || null
+    const images = blocks.filter((b) => b.type === 'image').length
+    if (text || images) push(p, { kind: 'user', id: `u${p.seq++}`, at, text: text ?? '', images })
+    return
+  }
   const msg = line.message as { id?: string; content?: unknown } | undefined
   if (!msg) return
   if (line.type === 'user') {

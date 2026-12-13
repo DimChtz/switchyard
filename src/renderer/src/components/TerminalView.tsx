@@ -24,6 +24,7 @@ import { LinkPeek, type Peek } from './LinkPeek'
 import { openPr } from '../screens/workspace/PrTab'
 import { leaveTip, showTip } from './ui'
 import { registerTerminal } from '../lib/voice/voice'
+import { registerScreen } from '../lib/termScreen'
 import { taskFromOutput } from '../lib/terminalTask'
 import type { FileEntry } from '@shared/types'
 
@@ -253,6 +254,8 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
       term.open(container)
       // Voice input into this terminal: typed in as a paste (no Enter).
       const unregisterVoice = registerTerminal(container, (text) => term.paste(text), () => window.api.pty.write(sessionId, '\r'), 'the terminal')
+      // (What it shows, for the conversation view to read.)
+      const unregisterScreen = registerScreen(sessionId, term)
       // Drawn with the GPU (Settings → Terminal); back to the default renderer if WebGL goes away.
       if (gpuRef.current) {
         try {
@@ -380,6 +383,7 @@ export function TerminalView({ sessionId, cwd, cmd, args, execCommand, onExit, a
         resizeObserver.disconnect()
         window.removeEventListener('switchyard:theme', onTheme)
         unregisterVoice()
+        unregisterScreen()
         termRef.current = null
         term.dispose()
       }

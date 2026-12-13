@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/AppStore'
 import { agentShort } from '../../../lib/derive'
 import { statusColor, statusLabel } from '../../../lib/status'
@@ -15,6 +15,7 @@ import type { AgentKind, PtyInfo, Project, Task } from '@shared/types'
 import { ConversationView } from './ConversationView'
 import { AgentComposer } from './AgentComposer'
 import { hasConversation } from '../../../lib/conversation'
+import { menuIn, slashedLately, useScreen } from '../../../lib/termScreen'
 
 const VIEW_KEY = 'sy.agentView'
 
@@ -144,6 +145,39 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
     }
   }, [sessionId, task.st])
 
+  // Its screen, read while the conversation shows: what it's doing this moment, and the menus it opens
+  // there. A slash command's menu the conversation can't show (/config, /mcp…): the terminal comes up for
+  // it, and goes again once it's closed.
+  const autoTerm = useRef(false)
+  const screen = useScreen(sessionId, hasConversation(task) && (view === 'conv' || autoTerm.current))
+  const menu = screen && task.st !== 'working' ? menuIn(screen) : null
+  const hasMenu = !!menu
+  const unreadable = hasMenu && !menu.options.length
+  useEffect(() => {
+    if (conv && unreadable && slashedLately(task.id)) {
+      autoTerm.current = true
+      setView('term')
+      // (Its keys go to the menu.)
+      setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-ws-tab="agent"] .xterm-helper-textarea')?.focus(), 60)
+    } else if (autoTerm.current && view === 'term' && !hasMenu) {
+      autoTerm.current = false
+      setView('conv')
+    } else if (view === 'conv') autoTerm.current = false
+  }, [conv, unreadable, hasMenu, view, task.id, setView])
+
+  // The message box floats over the conversation's foot (it scrolls on behind it): its height, for the
+  // conversation to leave room under its last line.
+  const [composerH, setComposerH] = useState(0)
+  const composerRo = useRef<ResizeObserver | null>(null)
+  const floatRef = useCallback((el: HTMLDivElement | null) => {
+    composerRo.current?.disconnect()
+    composerRo.current = null
+    if (!el) return
+    const ro = new ResizeObserver(() => setComposerH(el.offsetHeight))
+    ro.observe(el)
+    composerRo.current = ro
+  }, [])
+
   if (session === 'loading') return <div style={{ flex: 1, minHeight: 0 }} />
   // The scratchpad: any agent, started here and now (none yet, or the last one exited).
   if (task.scratch && (!session || !session.running)) return <ScratchAgents task={task} project={project} ended={session ? (session.exitCode ?? 0) : null} />
@@ -168,7 +202,7 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
           </div>
         ) : null}
         {conv ? (
-          <ConversationView task={task} onShowTerminal={() => setView('term')} />
+          <ConversationView task={task} screen={screen} bottomPad={composerH} onShowTerminal={() => setView('term')} />
         ) : !session ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center' }}>
             <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)' }}>{agentDef.name} isn&apos;t running for this task.</div>
@@ -177,9 +211,16 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
             </div>
           </div>
         ) : null}
+        {/* Over the conversation: the box floats, the text scrolls on behind it (fading out under it). Only the
+            box takes the mouse - beside it, the wheel still scrolls the conversation. */}
+        {conv && !task.scratch ? (
+          <div ref={floatRef} className="sy-float" style={{ position: 'absolute', left: 0, right: 10, bottom: 0, zIndex: 2, display: 'flex', flexDirection: 'column', pointerEvents: 'none', background: 'linear-gradient(to bottom, transparent, var(--bg-app) 26px)' }}>
+            <AgentComposer task={task} />
+          </div>
+        ) : null}
       </div>
       {/* (In the terminal, the agent has its own input - the box is for the conversation, or to resume it.) */}
-      {task.scratch || (session?.running && !conv) ? null : <AgentComposer task={task} />}
+      {task.scratch || conv || session?.running ? null : <AgentComposer task={task} />}
     </>
   )
 }

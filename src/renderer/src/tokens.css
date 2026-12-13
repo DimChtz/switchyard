@@ -99,6 +99,32 @@ button {
     transform: rotate(360deg);
   }
 }
+/* The working line's light, sweeping across its word. */
+@keyframes sy-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+/* The working spark: turns, breathes. */
+@keyframes sy-spark {
+  0% {
+    transform: rotate(0deg) scale(0.85);
+  }
+  50% {
+    transform: rotate(90deg) scale(1.1);
+  }
+  100% {
+    transform: rotate(180deg) scale(0.85);
+  }
+}
+@keyframes sy-caret {
+  50% {
+    opacity: 0;
+  }
+}
 @keyframes sy-tip-in {
   from {
     opacity: 0;
@@ -189,3 +215,7 @@ h3.md-h, h4.md-h { font-size: 13px; }
 @keyframes sy-scene-type { 0% { transform: scaleX(0); } 30%, 85% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
 .sy-scene-type { transform-box: fill-box; transform-origin: left center; animation: sy-scene-type 4s ease-out infinite both; }
 @media (prefers-reduced-motion: reduce) { [class*='sy-scene-'] { animation: none !important; } }
+/* A floating bar that lets the mouse through beside its content (the conversation's message box). */
+.sy-float > * {
+  pointer-events: auto;
+}

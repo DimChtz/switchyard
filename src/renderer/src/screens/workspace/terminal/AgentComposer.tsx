@@ -498,6 +498,8 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[]; intro?: React.ReactNode } | null>(null)
   const agent = agentShort(task.agentKind) || 'the agent'
   const working = task.st === 'working'
+  const stop = (): void => window.api.pty.write(agentSessionId(task.id), '\x1b')
+  const stopTitle = `Stop ${agent} (Esc in its terminal) - it stops what it's doing and waits for you`
   const share = contextShare(insight)
   const mode = usePermMode(task)
   const model = insight?.context?.model ?? task.model ?? null
@@ -636,13 +638,24 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
         <rect x="5" y="1.8" width="4" height="7" rx="2" />
         <path d="M2.8 6.6a4.2 4.2 0 0 0 8.4 0M7 10.8v1.6" />
       </ToolButton>
-      {working ? (
-        <ToolButton title={`Stop ${agent} (Esc in its terminal) - it stops what it's doing and waits for you`} onClick={() => window.api.pty.write(agentSessionId(task.id), '\x1b')}>
+      {/* While it works, Stop is the main button (as in ChatGPT and Claude) - beside Queue once something's written. */}
+      {working && canSend ? (
+        <ToolButton title={stopTitle} onClick={stop}>
           <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="currentColor" stroke="none" />
         </ToolButton>
       ) : null}
-      {/* Nothing written yet: voice mode in send's place (as ChatGPT and Claude do); something written: send. */}
-      {!canSend ? (
+      {working && !canSend ? (
+        <button
+          onClick={stop}
+          title={stopTitle}
+          style={{ flex: 'none', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 7, border: 'none', cursor: 'pointer', color: 'var(--bg-app)', background: 'var(--t1)' }}
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+            <rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="currentColor" />
+          </svg>
+        </button>
+      ) : /* Nothing written yet: voice mode in send's place (as ChatGPT and Claude do); something written: send. */
+      !canSend ? (
         <button
           onClick={onVoice}
           title={voiceOn ? 'End voice mode' : `Voice mode - talk with ${agent} hands-free: it listens, sends what you say, and reads its answers out`}

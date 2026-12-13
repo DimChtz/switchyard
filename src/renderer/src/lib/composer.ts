@@ -4,6 +4,7 @@ import type { Action } from '../store/types'
 import { shallowEqual, useAppSelector, useDispatch } from '../store/AppStore'
 import { agentSessionId } from './agentControl'
 import { useTicker } from './ticker'
+import { noteSlash } from './termScreen'
 
 /**
  * The message box under a task's agent: what you're writing (kept per task, across switching away),
@@ -130,6 +131,7 @@ export const isIdle = (t: Pick<Task, 'st' | 'askKind'>): boolean => t.st !== 'wo
 export function sendOrQueue(task: Task, text: string, dispatch: (a: Action) => void, force = false): boolean {
   if (!text.trim()) return false
   remember(text)
+  if (text.trimStart().startsWith('/')) noteSlash(task.id)
   if (!force && !isIdle(task)) {
     enqueue(task.id, text)
     return false

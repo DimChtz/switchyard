@@ -5,7 +5,6 @@ import type { ConvItem, Task } from '@shared/types'
 import { useConversation } from '../../../lib/conversation'
 import { Markdown, type MdOptions } from '../../../lib/markdown'
 import { agentShort } from '../../../lib/derive'
-import { statusColor } from '../../../lib/status'
 import { taskRoot } from '../../../lib/multiRepo'
 import { addShell, wsOpen } from '../../../lib/wsStore'
 import { openWeb } from '../../../lib/webTabs'
@@ -17,6 +16,7 @@ import { Button, Tooltip } from '../../../components/ui'
 import { agentSessionId } from '../../../lib/agentControl'
 import { LinkPeek } from '../../../components/LinkPeek'
 import { useHover } from '../../../lib/useHover'
+import { liveWorkIn, menuIn, type LiveWork, type ScreenMenu } from '../../../lib/termScreen'
 
 type Tool = Extract<ConvItem, { kind: 'tool' }>
 
@@ -62,7 +62,7 @@ const clockOf = (at: number): string => (at ? new Date(at).toLocaleTimeString([]
  * its answers as formatted text, each tool call on a line (click for its change or output), its plans
  * and to-do lists where they happened. The terminal stays where it was, a click away.
  */
-export function ConversationView({ task, onShowTerminal }: { task: Task; onShowTerminal: () => void }): React.JSX.Element {
+export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }: { task: Task; screen: string[] | null; bottomPad?: number; onShowTerminal: () => void }): React.JSX.Element {
   const dispatch = useDispatch()
   const conv = useConversation(task)
   const rows = useMemo(() => rowsOf(conv?.items ?? []), [conv])
@@ -132,6 +132,14 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
   const asking = task.st === 'waiting' && task.askKind === 'permission' && !(lastTool?.status === 'running' && lastTool.questions?.length)
   // (What it asks to approve is the plan it just wrote.)
   const planAsk = conv?.items[conv.items.length - 1]?.kind === 'plan'
+  // From its screen: what it's doing this moment (its log has only what's finished), and a menu it opened.
+  const live = useMemo(() => (screen && task.st === 'working' ? liveWorkIn(screen) : null), [screen, task.st])
+  const menu = useMemo(() => (screen && task.st !== 'working' && !asking ? menuIn(screen) : null), [screen, task.st, asking])
+  // (Following along as it writes.)
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el && stick.current) el.scrollTop = el.scrollHeight
+  }, [live, menu, bottomPad])
 
   return (
     <div
@@ -143,7 +151,7 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
       }}
       style={{ position: 'absolute', inset: 0, zIndex: 1, overflowY: 'auto', background: 'var(--bg-app)' }}
     >
-      <div style={{ maxWidth: 780, margin: '0 auto', padding: '18px 22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: `18px 22px ${24 + bottomPad}px`, display: 'flex', flexDirection: 'column', gap: 14 }}>
         {!conv ? (
           <div style={{ padding: '40px 0', textAlign: 'center', font: '13px var(--font-ui)', color: 'var(--t4)' }}>
             {task.agentKind === 'claude' || task.agentKind === 'codex' ? `Reading ${agent}'s conversation…` : `${agent}'s conversation can't be read - only Claude Code's and Codex's.`}{' '}
@@ -246,16 +254,15 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
             </div>
           </div>
         ) : task.st === 'working' ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, font: '12.5px var(--font-ui)', color: 'var(--t3)' }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor('working'), animation: 'sy-voice-pulse 1.2s ease-in-out infinite' }} />
-            {agent} is working{lastTool?.status === 'running' ? ` · ${lastTool.what}` : '…'}
-          </div>
+          <LiveWorkRow agent={agent} live={live} lastTool={lastTool?.status === 'running' ? lastTool : null} md={md} />
+        ) : menu && !(lastTool?.status === 'running' && lastTool.questions?.length) ? (
+          <MenuCard menu={menu} task={task} agent={agent} onTerminal={onShowTerminal} />
         ) : conv && rows.length && (task.st === 'waiting' || task.st === 'done' || task.st === 'failed' || task.st === 'paused') && !(lastTool?.status === 'running' && lastTool.questions?.length) ? (
           <QuickReplies task={task} />
         ) : null}
         {/* Scrolled up: back to the latest (and how much came since). */}
         {away && rows.length ? (
-          <div style={{ position: 'sticky', bottom: 10, alignSelf: 'center', zIndex: 2 }}>
+          <div style={{ position: 'sticky', bottom: 10 + bottomPad, alignSelf: 'center', zIndex: 2 }}>
             <JumpToLatest count={newSince} onClick={toLatest} />
           </div>
         ) : null}
@@ -635,5 +642,172 @@ function CopyButton({ text }: { text: string }): React.JSX.Element {
     >
       {done ? '✓ Copied' : 'Copy'}
     </button>
+  )
+}
+
+/**
+ * While it works: what it's writing or doing this moment, as its terminal shows it (its log has only
+ * what's finished), and its spinner's line - "Pondering… · 12s · ↓ 1.2k tokens".
+ */
+function LiveWorkRow({ agent, live, lastTool, md }: { agent: string; live: LiveWork | null; lastTool: Tool | null; md: MdOptions }): React.JSX.Element {
+  const lines = (live?.text ?? []).map((l) => l.replace(/^ {2}/, ''))
+  // (A tool call - "Bash(npm test)" and its "⎿ Running…" - as it shows; anything else is its answer, formatted.)
+  const tool = !!lines.length && /^[\w.-]+\(/.test(lines[0].trim())
+  const all = lines.join('\n').trim()
+  const cut = all.split('\n').length > 14
+  const last = all.split('\n').slice(-14).join('\n')
+  // (The terminal broke its lines at its width: a paragraph is one line again - lists, headings, code and tables stay.)
+  const shown = tool ? last : last.replace(/([^\n])\n(?!\n|\s*([-*+>|#]|\d+\.|```))/g, '$1 ')
+  const fade = cut ? { maskImage: 'linear-gradient(to bottom, transparent, #000 40px)', WebkitMaskImage: 'linear-gradient(to bottom, transparent, #000 40px)' } : null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {shown ? (
+        tool ? (
+          <pre style={{ margin: 0, font: '12px/1.5 var(--font-mono)', color: 'var(--t3)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...fade }}>{shown}</pre>
+        ) : (
+          <div style={{ font: '13.5px/1.6 var(--font-ui)', color: 'var(--t2)', ...fade }}>
+            <Markdown text={shown} options={md} />
+          </div>
+        )
+      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, font: '12.5px var(--font-ui)', color: 'var(--t3)', minWidth: 0 }}>
+        <WorkSpark />
+        <WorkWord first={live?.verb ?? null} title={`${agent} is working`} />
+        {!shown && lastTool ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--t4)' }}>{lastTool.what}</span> : null}
+        {live?.meta ? <span style={{ font: '11px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{live.meta}</span> : null}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A menu it opened in its terminal (/model, /resume…): its choices here - a click moves its cursor there
+ * and picks it - or, one this can't read, the way to it.
+ */
+function MenuCard({ menu, task, agent, onTerminal }: { menu: ScreenMenu; task: Task; agent: string; onTerminal: () => void }): React.JSX.Element {
+  const id = agentSessionId(task.id)
+  const choose = (i: number): void => {
+    const d = i - menu.at
+    const key = d > 0 ? '\x1b[B' : '\x1b[A'
+    let t = 0
+    for (let k = 0; k < Math.abs(d); k++) setTimeout(() => window.api.pty.write(id, key), (t += 35))
+    setTimeout(() => window.api.pty.write(id, '\r'), t + 90)
+  }
+  return (
+    <div style={{ border: '1px solid color-mix(in srgb, var(--c-blue) 40%, transparent)', borderRadius: 10, background: 'color-mix(in srgb, var(--c-blue) 5%, var(--bg-panel))', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: '1px solid var(--bd-2)', font: '500 11px var(--font-mono)', letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--c-blue)' }}>
+        {agent} asks in its terminal
+        <span style={{ flex: 1 }} />
+        <span onClick={onTerminal} style={{ font: '11.5px var(--font-ui)', textTransform: 'none', letterSpacing: 0, color: 'var(--t3)', cursor: 'pointer' }}>
+          Show the terminal
+        </span>
+      </div>
+      <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {menu.options.length ? (
+          <>
+            {menu.title ? <span style={{ font: '500 13px/1.45 var(--font-ui)', color: 'var(--t1)' }}>{menu.title}</span> : null}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {menu.options.map((o, i) => (
+                <MenuOption key={o.n} n={o.n} label={o.label} desc={o.desc} current={o.current} onClick={() => choose(i)} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <span style={{ font: '13px/1.45 var(--font-ui)', color: 'var(--t2)' }}>It has a menu open there that can&apos;t be shown here.</span>
+        )}
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+          <Button size="sm" variant="ghost" onClick={() => window.api.pty.write(id, '\x1b')} title="Close the menu (Esc in its terminal)">
+            Cancel
+          </Button>
+          {menu.options.length ? null : (
+            <Button size="sm" variant="primary" onClick={onTerminal}>
+              Show the terminal
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MenuOption({ n, label, desc, current, onClick }: { n: number; label: string; desc: string; current: boolean; onClick: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div
+      {...hoverProps}
+      onClick={onClick}
+      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${hover ? 'var(--c-blue)' : 'var(--bd-3)'}`, background: hover ? 'color-mix(in srgb, var(--c-blue) 8%, var(--bg-app))' : 'var(--bg-app)' }}
+    >
+      <span style={{ font: '11px var(--font-mono)', color: hover ? 'var(--c-blue)' : 'var(--t4)', flex: 'none' }}>{n}</span>
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)' }}>{label}</span>
+        {desc ? <span style={{ font: '12px var(--font-ui)', color: 'var(--t3)', marginLeft: 8 }}>{desc}</span> : null}
+      </span>
+      {current ? <span style={{ font: '10.5px var(--font-mono)', color: 'var(--c-green)', flex: 'none' }}>current</span> : null}
+    </div>
+  )
+}
+
+/** What it's up to, in the spirit of the thing - a new one every few seconds while it works. */
+const WORK_WORDS = [
+  'Vibing', 'Noodling', 'Percolating', 'Marinating', 'Conjuring', 'Tinkering', 'Brewing', 'Cogitating', 'Wrangling', 'Untangling',
+  'Spelunking', 'Doodling', 'Simmering', 'Hatching', 'Mulling', 'Puzzling', 'Whirring', 'Scheming', 'Finagling', 'Flabbergasting',
+  'Rummaging', 'Pondering', 'Fiddling', 'Kneading', 'Sleuthing', 'Juggling', 'Moseying', 'Bamboozling', 'Concocting', 'Unraveling'
+]
+
+/** Another word than `not`. */
+function pickWord(not: string): string {
+  let w = not
+  while (w === not) w = WORK_WORDS[Math.floor(Math.random() * WORK_WORDS.length)]
+  return w
+}
+
+/** A small spark that turns and breathes while it works. */
+function WorkSpark(): React.JSX.Element {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden style={{ flex: 'none', color: 'var(--c-amber)', animation: 'sy-spark 2.4s ease-in-out infinite', filter: 'drop-shadow(0 0 3px color-mix(in srgb, var(--c-amber) 55%, transparent))' }}>
+      <path d="M7 0.8C7.4 4.6 9.4 6.6 13.2 7 9.4 7.4 7.4 9.4 7 13.2 6.6 9.4 4.6 7.4 0.8 7 4.6 6.6 6.6 4.6 7 0.8Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+/**
+ * The word for what it's doing: typed in a letter at a time, a light sweeping across it, and every few
+ * seconds another one (its own word first, when its terminal shows one).
+ */
+function WorkWord({ first, title }: { first: string | null; title: string }): React.JSX.Element {
+  const [word, setWord] = useState(() => first?.replace(/…$/, '') ?? pickWord(''))
+  const [typed, setTyped] = useState(0)
+  // Typed in; then, a while later, the next.
+  useEffect(() => {
+    if (typed < word.length + 1) {
+      const t = setTimeout(() => setTyped((n) => n + 1), 45)
+      return () => clearTimeout(t)
+    }
+    const t = setTimeout(() => {
+      setWord((w) => pickWord(w))
+      setTyped(0)
+    }, 3800)
+    return () => clearTimeout(t)
+  }, [typed, word])
+  const text = `${word}…`.slice(0, typed)
+  const typing = typed < word.length + 1
+  return (
+    <span title={title} style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', minWidth: 0 }}>
+      <span
+        style={{
+          font: '500 12.5px var(--font-ui)',
+          color: 'transparent',
+          backgroundImage: 'linear-gradient(90deg, var(--t3) 0%, var(--t3) 40%, var(--t1) 50%, var(--t3) 60%, var(--t3) 100%)',
+          backgroundSize: '200% 100%',
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          animation: 'sy-shimmer 2s linear infinite'
+        }}
+      >
+        {text}
+      </span>
+      {typing ? <span style={{ width: 1.5, height: 13, marginLeft: 1, background: 'var(--t2)', animation: 'sy-caret .5s steps(1) infinite' }} /> : null}
+    </span>
   )
 }

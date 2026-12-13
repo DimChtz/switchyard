@@ -45,6 +45,21 @@ describe('Claude Code conversations', () => {
     expect(p.items[0]).toMatchObject({ text: '/compact' })
   })
 
+  it('shows a message sent while it worked (handed over mid-turn), and your text beside what the editor added', () => {
+    const p = newConversation('claude')
+    claudeLine(p, user([{ type: 'text', text: '<ide_opened_file>The user opened a.ts</ide_opened_file>' }, { type: 'text', text: 'First' }]))
+    claudeLine(p, user([{ type: 'text', text: '<pasted_content id="1">\nhey, a few things\n</pasted_content>' }]))
+    claudeLine(p, { type: 'attachment', timestamp: at, attachment: { type: 'queued_command', commandMode: 'prompt', prompt: [{ type: 'text', text: '<ide_selection>x</ide_selection>\nAlso this' }, { type: 'image' }] } })
+    claudeLine(p, { type: 'attachment', timestamp: at, attachment: { type: 'queued_command', commandMode: 'prompt', prompt: 'And that' } })
+    claudeLine(p, { type: 'attachment', timestamp: at, attachment: { type: 'queued_command', prompt: '<task-notification>done</task-notification>' } })
+    expect(p.items.map((i) => (i.kind === 'user' ? [i.text, i.images] : i.kind))).toEqual([
+      ['First', 0],
+      ['hey, a few things', 0],
+      ['Also this', 1],
+      ['And that', 0]
+    ])
+  })
+
   it('keeps plans and to-do lists where they happened', () => {
     const p = newConversation('claude')
     claudeLine(p, assistant('m1', [{ type: 'tool_use', id: 'p1', name: 'ExitPlanMode', input: { plan: '# Plan' } }]))
