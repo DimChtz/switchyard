@@ -154,6 +154,20 @@ export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
   if (line.type === 'user') {
     if (line.isCompactSummary) return
     if (typeof msg.content === 'string') {
+      // A slash command you ran: its own entry - and what it said back, on it.
+      if (/<command-name>/.test(msg.content)) {
+        const cmd = userText(msg.content)
+        if (cmd) push(p, { kind: 'command', id: `k${p.seq++}`, at, text: cmd, output: null })
+        return
+      }
+      const out = /^\s*<local-command-stdout>([\s\S]*)<\/local-command-stdout>\s*$/.exec(msg.content)
+      if (out) {
+        const last = p.items[p.items.length - 1]
+        // eslint-disable-next-line no-control-regex
+        const said = out[1].replace(/\x1b\[[0-9;]*m/g, '').replace(/`/g, '').trim()
+        if (last?.kind === 'command' && last.output === null && said) last.output = cut(said, 300)
+        return
+      }
       const text = userText(msg.content)
       if (text) push(p, { kind: 'user', id: `u${p.seq++}`, at, text, images: 0 })
       return

@@ -80,6 +80,19 @@ const clean = (l: string): string => l.replace(BOX, ' ').replace(/\s+$/, '')
 const SPINNER = /^\s*[·✢✳✶✻✽*∗✦]?\s*([A-Z][\w' -]{1,40}…)\s*(?:\((.*)\))?\s*$/
 /** A message or a tool call starts with a bullet. */
 const BULLET = /^\s*[⏺●]\s/
+/** Your message, as it shows in its history. */
+const USER_LINE = /^\s*>\s+\S/
+
+/** What it said back to a slash command, under it on its screen ("⎿  Set effort level to max"); null: nothing yet. */
+export function commandReplyIn(lines: string[], cmd: string): string | null {
+  const tail = lines.slice(-60)
+  for (let i = tail.length - 1; i >= 0; i--) {
+    if (!USER_LINE.test(tail[i]) || tail[i].replace(/^\s*>\s+/, '').trim() !== cmd.trim()) continue
+    const reply = tail[i + 1]?.match(/^\s*⎿\s+(.+?)\s*$/)
+    return reply ? reply[1] : null
+  }
+  return null
+}
 
 export interface LiveWork {
   /** "Pondering…" */
@@ -108,8 +121,10 @@ export function liveWorkIn(lines: string[]): LiveWork | null {
     .map((s) => s.trim())
     .filter((s) => s && !/esc to interrupt|ctrl\+/i.test(s))
     .join(' · ')
+  // Back to its last bullet - not past your message ("> …"): above that is what it said before.
   let from = at - 1
-  while (from >= 0 && !BULLET.test(tail[from])) from--
+  while (from >= 0 && !BULLET.test(tail[from]) && !USER_LINE.test(tail[from])) from--
+  if (from >= 0 && USER_LINE.test(tail[from])) from = -1
   const text = from >= 0 ? tail.slice(from, at).map(clean) : []
   text[0] = text[0]?.replace(BULLET, '') ?? ''
   while (text.length && !text[text.length - 1].trim()) text.pop()

@@ -3,7 +3,7 @@ import type { Conversation, Task } from '@shared/types'
 import { useTicker } from './ticker'
 
 // A task's agent's conversation (Claude Code and Codex, from their session logs), read only while a
-// conversation view shows it: on the agent's activity, and every 3s while it works.
+// conversation view shows it: on the agent's activity, and every 1.5s while it works.
 
 const entries = new Map<string, { key: string; conv: Conversation | null }>()
 const listeners = new Set<() => void>()
@@ -39,7 +39,7 @@ function request(t: Task, key: string): void {
 export function useConversation(task: Task, on = true): Conversation | null {
   useSyncExternalStore(subscribe, () => version)
   const live = on && hasConversation(task)
-  const tick = useTicker(3000, live && task.st === 'working')
+  const tick = useTicker(1500, live && task.st === 'working')
   const key = live ? `${task.session?.transcript ?? ''}|${task.st}|${task.lastActivityAt ?? 0}|${task.st === 'working' ? tick : ''}` : ''
   useEffect(() => {
     if (live) request(task, key)

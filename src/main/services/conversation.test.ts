@@ -41,8 +41,15 @@ describe('Claude Code conversations', () => {
     claudeLine(p, user('<local-command-stdout>done</local-command-stdout>'))
     claudeLine(p, { ...user('from a subagent'), isSidechain: true })
     claudeLine(p, { type: 'system', subtype: 'compact_boundary', timestamp: at })
-    expect(p.items.map((i) => i.kind)).toEqual(['user', 'compact'])
+    expect(p.items.map((i) => i.kind)).toEqual(['command', 'compact'])
     expect(p.items[0]).toMatchObject({ text: '/compact' })
+  })
+
+  it('keeps what a slash command said back, on it', () => {
+    const p = newConversation('claude')
+    claudeLine(p, user('<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>'))
+    claudeLine(p, user('<local-command-stdout>Set model to `claude-opus-5-5`</local-command-stdout>'))
+    expect(p.items).toMatchObject([{ kind: 'command', text: '/model opus', output: 'Set model to claude-opus-5-5' }])
   })
 
   it('shows a message sent while it worked (handed over mid-turn), and your text beside what the editor added', () => {

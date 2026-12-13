@@ -556,6 +556,8 @@ export type ConvItem =
   | { kind: 'plan'; id: string; at: number; text: string }
   | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }
   | { kind: 'compact'; id: string; at: number }
+  /** A slash command you ran (/model, /effort…), and what it said back. */
+  | { kind: 'command'; id: string; at: number; text: string; output: string | null }
 
 /** A task that comes back on a schedule: made (and started, if so set) each time it's due. */
 export interface RepeatRule {

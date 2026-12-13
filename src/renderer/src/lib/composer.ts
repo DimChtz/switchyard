@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { Task } from '@shared/types'
+import type { EffortLevel, Task } from '@shared/types'
 import type { Action } from '../store/types'
 import { shallowEqual, useAppSelector, useDispatch } from '../store/AppStore'
 import { agentSessionId } from './agentControl'
 import { useTicker } from './ticker'
 import { noteSlash } from './termScreen'
+import { noteSent } from './sentNow'
 
 /**
  * The message box under a task's agent: what you're writing (kept per task, across switching away),
@@ -137,6 +138,10 @@ export function sendOrQueue(task: Task, text: string, dispatch: (a: Action) => v
     return false
   }
   dispatch({ type: 'MESSAGE_AGENT', taskId: task.id, text, toast: '' })
+  noteSent(task.id, text)
+  // (/effort typed by hand: the pill follows.)
+  const effort = /^\/effort\s+(low|medium|high|xhigh|max|auto)\s*$/i.exec(text.trim())?.[1]?.toLowerCase()
+  if (effort) dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: effort === 'auto' ? null : (effort as EffortLevel) })
   return true
 }
 
@@ -165,6 +170,7 @@ export function useComposerQueue(): void {
       sentAt.set(t.id, Date.now())
       changed()
       window.api.pty.exists(agentSessionId(t.id)).then((running) => {
+        if (running) noteSent(t.id, next.text)
         if (running) dispatch({ type: 'MESSAGE_AGENT', taskId: t.id, text: next.text, toast: rest.length ? `Sent your queued message - ${rest.length} more waiting.` : 'Sent your queued message.' })
         else {
           queues.set(t.id, [next, ...(queues.get(t.id) ?? [])])

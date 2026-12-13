@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveWorkIn, menuIn } from './termScreen'
+import { commandReplyIn, liveWorkIn, menuIn } from './termScreen'
 
 const prompt = ['╭──────────────────────────────────────╮', '│ >                                    │', '╰──────────────────────────────────────╯', '  ⏵⏵ accept edits on (shift+tab to cycle)']
 
@@ -21,6 +21,17 @@ describe('what the agent is doing, from its screen', () => {
     expect(w?.verb).toBe('Pondering…')
     expect(w?.meta).toBe('12s · ↓ 1.2k tokens')
     expect(w?.text.join('\n')).toBe('All 42 tests pass. Now I will look at\n  the flaky one in sync.test.ts.')
+  })
+
+  it('leaves out its answer before your message (only what it writes since)', () => {
+    const w = liveWorkIn(['⏺ The last answer, already in the conversation.', '', '> and now this', '', '✻ Vibing… (2s · esc to interrupt)', '', ...prompt])
+    expect(w?.verb).toBe('Vibing…')
+    expect(w?.text).toEqual([])
+  })
+
+  it('reads what a slash command said back', () => {
+    expect(commandReplyIn(['> /effort max', '  ⎿  Set effort level to max', '', ...prompt], '/effort max')).toBe('Set effort level to max')
+    expect(commandReplyIn(['> /effort max', '', ...prompt], '/effort max')).toBeNull()
   })
 
   it('has nothing to say without a spinner', () => {

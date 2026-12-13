@@ -125,6 +125,7 @@ function convHtml(items: ConvItem[], agent: string, images: Map<string, string>)
     else if (it.kind === 'plan') out.push(`<div class="card"><div class="kicker">Plan · ${esc(when(it.at))}</div>${mdToHtml(it.text, images)}</div>`)
     else if (it.kind === 'todos') out.push(`<div class="card todos">${it.todos.map((t) => `<div class="todo ${t.status}">${t.status === 'completed' ? '☑' : t.status === 'in_progress' ? '◐' : '☐'} ${esc(t.text)}</div>`).join('')}</div>`)
     else if (it.kind === 'compact') out.push(`<div class="sep">context compacted</div>`)
+    else if (it.kind === 'command') out.push(`<div class="sep">${esc(it.text)}${it.output ? ` · ${esc(it.output)}` : ''}</div>`)
   }
   flush()
   return out.join('\n')

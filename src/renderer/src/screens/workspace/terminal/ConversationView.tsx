@@ -16,7 +16,8 @@ import { Button, Tooltip } from '../../../components/ui'
 import { agentSessionId } from '../../../lib/agentControl'
 import { LinkPeek } from '../../../components/LinkPeek'
 import { useHover } from '../../../lib/useHover'
-import { liveWorkIn, menuIn, type LiveWork, type ScreenMenu } from '../../../lib/termScreen'
+import { commandReplyIn, liveWorkIn, menuIn, type LiveWork, type ScreenMenu } from '../../../lib/termScreen'
+import { useSent } from '../../../lib/sentNow'
 
 type Tool = Extract<ConvItem, { kind: 'tool' }>
 
@@ -133,13 +134,26 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
   // (What it asks to approve is the plan it just wrote.)
   const planAsk = conv?.items[conv.items.length - 1]?.kind === 'plan'
   // From its screen: what it's doing this moment (its log has only what's finished), and a menu it opened.
-  const live = useMemo(() => (screen && task.st === 'working' ? liveWorkIn(screen) : null), [screen, task.st])
+  // (What it writes that the log has already - its answer, a tool call it's running - isn't shown twice.)
+  const live = useMemo(() => {
+    const w = screen && task.st === 'working' ? liveWorkIn(screen) : null
+    if (!w?.text.length || !conv) return w
+    const items = conv.items
+    const said = items[items.length - 1]
+    const flat = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+    const now = flat(w.text.join(' ')).slice(0, 80)
+    const tool = /^[\w.-]+\(/.test(w.text[0].trim())
+    if ((tool && said?.kind === 'tool' && said.status === 'running') || (!tool && said?.kind === 'assistant' && flat(said.text).includes(now))) return { ...w, text: [] }
+    return w
+  }, [screen, task.st, conv])
+  // What you just sent that its log doesn't have yet: shown now, not once the log catches up.
+  const pending = useSent(task.id, conv?.items ?? null)
   const menu = useMemo(() => (screen && task.st !== 'working' && !asking ? menuIn(screen) : null), [screen, task.st, asking])
   // (Following along as it writes.)
   useLayoutEffect(() => {
     const el = scroller.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [live, menu, bottomPad])
+  }, [live, menu, bottomPad, pending.length])
 
   return (
     <div
@@ -188,6 +202,8 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
               )
             case 'todos':
               return <TodosRow key={r.id} todos={r.todos} />
+            case 'command':
+              return <CommandChip key={r.id} text={r.text} output={r.output} at={r.at} />
             case 'compact':
               return (
                 <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, font: '11px var(--font-mono)', color: 'var(--t4)' }}>
@@ -200,6 +216,15 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
             })()}
           </div>
         ))}
+        {pending.map((s) =>
+          s.text.startsWith('/') ? (
+            <CommandChip key={s.id} text={s.text} output={screen ? commandReplyIn(screen, s.text) : null} at={s.at} />
+          ) : (
+            <div key={s.id} style={{ display: 'flex', flexDirection: 'column', opacity: 0.75 }}>
+              <UserMessage item={{ kind: 'user', id: s.id, at: s.at, text: s.text, images: 0 }} taskId={task.id} />
+            </div>
+          )
+        )}
         {asking && planAsk ? (
           // Its plan, waiting for your go-ahead (Claude Code's plan approval): approve it - its first choice - or not yet.
           <div style={{ border: '1px solid color-mix(in srgb, var(--c-blue) 45%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 6%, transparent)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -809,5 +834,19 @@ function WorkWord({ first, title }: { first: string | null; title: string }): Re
       </span>
       {typing ? <span style={{ width: 1.5, height: 13, marginLeft: 1, background: 'var(--t2)', animation: 'sy-caret .5s steps(1) infinite' }} /> : null}
     </span>
+  )
+}
+
+/** A slash command you ran (/effort max), and what it said back - a quiet line, not a message. */
+function CommandChip({ text, output, at }: { text: string; output: string | null; at: number }): React.JSX.Element {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <span style={{ flex: 1, height: 1, background: 'var(--bd-2)' }} />
+      <span title={clockOf(at)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '80%', padding: '3px 10px', borderRadius: 12, border: '1px solid var(--bd-2)', background: 'var(--bg-panel)', font: '11px var(--font-mono)', color: 'var(--t2)', minWidth: 0 }}>
+        <span style={{ flex: 'none' }}>{text}</span>
+        {output ? <span style={{ color: 'var(--t4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '11.5px var(--font-ui)' }}>· {output}</span> : null}
+      </span>
+      <span style={{ flex: 1, height: 1, background: 'var(--bd-2)' }} />
+    </div>
   )
 }
