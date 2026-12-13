@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { clearConvFocus, peekConvFocus, useConvFocusTick } from '../../../lib/convFocus'
 import { Chevron } from '../../../components/ui'
 import type { ConvItem, Task } from '@shared/types'
 import { useConversation } from '../../../lib/conversation'
@@ -8,7 +9,10 @@ import { statusColor } from '../../../lib/status'
 import { taskRoot } from '../../../lib/multiRepo'
 import { wsOpen } from '../../../lib/wsStore'
 import { openWeb } from '../../../lib/webTabs'
-import { useDispatch } from '../../../store/AppStore'
+import { useAppSelector, useDispatch } from '../../../store/AppStore'
+import { prefsFor } from '../../../lib/projectPrefs'
+import { sendOrQueue } from '../../../lib/composer'
+import { DEFAULT_PREFS } from '@shared/constants'
 import { Button, Tooltip } from '../../../components/ui'
 import { agentSessionId } from '../../../lib/agentControl'
 import { LinkPeek } from '../../../components/LinkPeek'
@@ -67,6 +71,23 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
   const stick = useRef(true)
   const agent = agentShort(task.agentKind) || 'The agent'
 
+  // A search hit asked for a message: scroll to it (once the conversation is read) and mark it.
+  const focusTick = useConvFocusTick()
+  useEffect(() => {
+    const want = peekConvFocus(task.id)
+    if (!want || !conv) return
+    clearConvFocus()
+    const row = rows.find((r) => r.id === want || (r.kind === 'tools' && r.tools.some((t) => t.id === want)) || (r.kind === 'question' && r.tool.id === want))
+    const el = row ? scroller.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.id)}"]`) : null
+    if (!el) {
+      dispatch({ type: 'TOAST', text: 'That message is further back than the conversation shows - the terminal has it all.' })
+      return
+    }
+    stick.current = false
+    el.scrollIntoView({ block: 'center' })
+    el.animate([{ boxShadow: '0 0 0 2px var(--c-amber)', background: 'color-mix(in srgb, var(--c-amber) 10%, transparent)' }, { boxShadow: '0 0 0 2px transparent', background: 'transparent' }], { duration: 2400, easing: 'ease-out' })
+  }, [conv, rows, focusTick, task.id, dispatch])
+
   // At the bottom, it follows along; scrolled up, it stays where you are.
   useLayoutEffect(() => {
     const el = scroller.current
@@ -115,7 +136,10 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
           </div>
         ) : null}
         {conv && !rows.length ? <div style={{ padding: '30px 0', textAlign: 'center', font: '13px var(--font-ui)', color: 'var(--t4)' }}>Nothing said yet.</div> : null}
-        {rows.map((r) => {
+        {rows.map((r) => (
+          // (data-row: a search hit scrolls to it.)
+          <div key={r.id} data-row={r.id} style={{ display: 'flex', flexDirection: 'column', borderRadius: 10 }}>
+            {(() => {
           switch (r.kind) {
             case 'user':
               return (
@@ -153,7 +177,9 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
                 </div>
               )
           }
-        })}
+            })()}
+          </div>
+        ))}
         {asking ? (
           <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 6%, transparent)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -192,6 +218,8 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor('working'), animation: 'sy-voice-pulse 1.2s ease-in-out infinite' }} />
             {agent} is working{lastTool?.status === 'running' ? ` · ${lastTool.what}` : '…'}
           </div>
+        ) : conv && rows.length && (task.st === 'waiting' || task.st === 'done' || task.st === 'failed' || task.st === 'paused') && !(lastTool?.status === 'running' && lastTool.questions?.length) ? (
+          <QuickReplies task={task} />
         ) : null}
       </div>
     </div>
@@ -373,5 +401,59 @@ function QuestionCard({ tool, task, live, onTerminal }: { tool: Tool; task: Task
         {!live && tool.output ? <div style={{ font: '12.5px/1.5 var(--font-ui)', color: 'var(--t3)', whiteSpace: 'pre-wrap' }}>{tool.output.replace(/^User has answered your questions?:\s*/i, '')}</div> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * Quick replies, under the agent's answer once its turn is over: a click sends one. What's wrong comes
+ * first (failing tests, failing checks, a review asking for changes), then your own list (Settings →
+ * General → Agents; a project can have its own).
+ */
+function QuickReplies({ task }: { task: Task }): React.JSX.Element | null {
+  const dispatch = useDispatch()
+  const own = useAppSelector((s) => prefsFor(s, task.projectId).quickReplies) ?? DEFAULT_PREFS.quickReplies
+  const testCmd = useAppSelector((s) => s.projects.find((p) => p.id === task.projectId)?.testCmd)
+  const failing = (task.prDetails?.checks ?? []).filter((c) => c.state === 'fail').map((c) => c.name)
+  const urgent: { label: string; text: string }[] = []
+  if (task.lastTest?.status === 'failed')
+    urgent.push({ label: 'Fix the failing tests', text: `The tests fail${testCmd ? ` (\`${testCmd}\` exits with ${task.lastTest.exitCode ?? 'an error'})` : ''}. Run them, find out why, and fix it.` })
+  if (failing.length) urgent.push({ label: 'Fix the failing checks', text: `The pull request's checks fail: ${failing.join(', ')}. Look at why (gh run view --log-failed) and fix it.` })
+  if (task.prDetails?.reviewDecision === 'CHANGES_REQUESTED') urgent.push({ label: 'Address the review', text: 'The pull request has review comments asking for changes. Read them (gh pr view --comments) and address each one.' })
+  const all = [...urgent.map((u) => ({ ...u, urgent: true })), ...own.map((t) => ({ label: t, text: t, urgent: false }))]
+  if (!all.length) return null
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+      {all.map((r) => (
+        <ReplyChip key={r.label} urgent={r.urgent} title={r.text === r.label ? 'Send it' : r.text} onClick={() => sendOrQueue(task, r.text, dispatch)}>
+          {r.label}
+        </ReplyChip>
+      ))}
+    </div>
+  )
+}
+
+function ReplyChip({ urgent, title, onClick, children }: { urgent: boolean; title: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  const tone = urgent ? 'var(--c-red)' : 'var(--t2)'
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      {...hoverProps}
+      style={{
+        height: 26,
+        padding: '0 11px',
+        borderRadius: 13,
+        border: `1px solid ${urgent ? 'color-mix(in srgb, var(--c-red) 45%, transparent)' : hover ? 'var(--bd-5)' : 'var(--bd-3)'}`,
+        background: hover ? (urgent ? 'color-mix(in srgb, var(--c-red) 10%, transparent)' : 'color-mix(in srgb, var(--ov) 6%, transparent)') : 'transparent',
+        color: tone,
+        font: '12px var(--font-ui)',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap'
+      }}
+    >
+      {children}
+    </button>
   )
 }

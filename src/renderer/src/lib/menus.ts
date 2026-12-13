@@ -1,4 +1,6 @@
 import type { Prefs, Project, Task } from '@shared/types'
+import { shareTaskPage } from './sharePage'
+import { draftRepeat, openRepeat } from './repeats'
 import { openPr } from '../screens/workspace/PrTab'
 import { draftTask, quickState } from './quickAgent'
 import { askSplit } from '../components/SplitTaskModal'
@@ -103,6 +105,8 @@ export function taskMenuItems(
       : []),
     // Another way from here: its work and conversation copied to a new task (beside it).
     ...(task.col !== 'done' && !cantFork(task) ? [{ label: 'Fork…', onClick: () => askFork(task.id) }] : []),
+    ...(task.agentKind ? [{ label: 'Share as a page…', onClick: () => void shareTaskPage(task, project, dispatch) }] : []),
+    { label: 'Repeat on a schedule…', onClick: () => openRepeat({ kind: 'edit', rule: draftRepeat(task.projectId, { title: task.title.replace(/ · [A-Z][a-z]{2} \d{1,2}$/, ''), desc: task.desc }) }) },
     // Not started yet: an agent reads the code and writes it up, or splits it.
     ...(!task.worktreePath && (task.col === 'backlog' || task.col === 'ready') && project?.repoPath
       ? [
@@ -140,6 +144,7 @@ export function projectMenuItems(project: Project, tasks: Task[], dispatch: Disp
       }
     },
     ...(opts.github ? [{ label: 'Import GitHub issues…', onClick: () => dispatch({ type: 'OPEN_ISSUES', projectId: project.id }) }] : []),
+    { label: 'Repeating tasks…', onClick: () => openRepeat({ kind: 'list', projectId: project.id }) },
     { label: 'Project settings', shortcut: shortcut('project-settings'), onClick: () => dispatch({ type: 'OPEN_SETTINGS', section: `project:${project.id}` }) },
     ...(opts.muted
       ? [

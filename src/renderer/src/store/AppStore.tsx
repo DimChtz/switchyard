@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { addNotice as recordNotice, loadNotices, recordError } from '../lib/notices'
+import { soundFor } from '../lib/sounds'
 import { dueForPark, summaryDue } from '../lib/autoPark'
 import { startUpdateWatch } from '../lib/updates'
 import type { Action, AppState } from './types'
@@ -119,15 +120,25 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }): R
       const base = { taskId: task.id, taskKey: task.key, taskTitle: task.title, projectId: task.projectId }
       if (action.type === 'AGENT_STATUS' && task.st === 'working' && task.col !== 'done') {
         const u = action.update
-        if (u.st === 'failed') addNotice({ ...base, kind: 'failed', text: `${name} failed`, detail: u.ask ?? null })
-        else if (u.st === 'waiting' && needsYou({ ...u, scratch: task.scratch }))
+        // (A sound too - Settings → Sounds.)
+        if (u.st === 'failed') {
+          soundFor('failed', s.prefs)
+          addNotice({ ...base, kind: 'failed', text: `${name} failed`, detail: u.ask ?? null })
+        } else if (u.st === 'waiting' && needsYou({ ...u, scratch: task.scratch })) {
+          soundFor('asks', s.prefs)
           addNotice({ ...base, kind: u.askKind === 'permission' ? 'permission' : 'waiting', text: `${name} ${waitingText(u.askKind, u.ask)}`, detail: u.ask ?? u.activity ?? null })
-        else if (u.st === 'done') addNotice({ ...base, kind: 'done', text: `${name} finished - ready for review`, detail: null })
-      } else if (action.type === 'TESTS_FINISHED')
+        } else if (u.st === 'done') {
+          soundFor('done', s.prefs)
+          addNotice({ ...base, kind: 'done', text: `${name} finished - ready for review`, detail: null })
+        }
+      } else if (action.type === 'TESTS_FINISHED') {
+        if (action.exitCode !== 0) soundFor('failed', s.prefs)
         addNotice({ ...base, kind: action.exitCode === 0 ? 'tests-passed' : 'tests-failed', text: action.exitCode === 0 ? 'Tests passed' : `Tests failed (exit ${action.exitCode ?? '?'})`, detail: null })
-      else if (action.type === 'FINISH_TASK') addNotice({ ...base, kind: 'finished', text: 'Task finished', detail: action.note ?? null })
-      else if (action.type === 'SET_TASK_PR' && action.pr?.state === 'MERGED' && task.pr?.state !== 'MERGED')
+      } else if (action.type === 'FINISH_TASK') addNotice({ ...base, kind: 'finished', text: 'Task finished', detail: action.note ?? null })
+      else if (action.type === 'SET_TASK_PR' && action.pr?.state === 'MERGED' && task.pr?.state !== 'MERGED') {
+        soundFor('merged', s.prefs)
         addNotice({ ...base, kind: 'pr-merged', text: `Pull request ${action.pr.number ? `#${action.pr.number} ` : ''}merged`, detail: null })
+      }
     }
 
     // System notifications (Settings → General), only while the window
@@ -376,6 +387,7 @@ ${u.ask}` : ''}`, task.id, actions)
         if (req.kind === 'ask-user') {
           const muted = s.prefs.mutedProjects.includes(task.projectId)
           rawDispatch({ type: 'TOAST', text: `${task.key}: ${name} asks - ${req.question}`, tone: 'waiting' })
+          if (!muted) soundFor('asks', s.prefs)
           if (!muted && s.prefs.noticeKinds.includes('agent-question'))
             recordNotice({ kind: 'agent-question', taskId: task.id, taskKey: task.key, taskTitle: task.title, projectId: task.projectId, text: `${name} asks`, detail: req.question })
           if (!muted && !document.hasFocus()) window.api.sys.notify(`${name} asks`, `${task.key} · ${req.question}`, task.id)
@@ -564,6 +576,7 @@ ${u.ask}` : ''}`, task.id, actions)
         const failingBefore = (before?.checks ?? []).filter((c) => c.state === 'fail').map((c) => c.name).sort().join('|')
         if (failingNow && failingNow !== failingBefore) {
           recordNotice({ ...base, kind: 'pr', text: `#${d.number}: ${prSummary(d).text}`, detail: checksMessage(d) })
+          soundFor('failed', stateRef.current.prefs)
           if (!document.hasFocus()) window.api.sys.notify(`Checks failed on #${d.number}`, `${t.key} · ${t.title}`, t.id)
         }
         const newComments = d.comments.filter((c) => c.at > (before?.at ?? 0) && before !== null)

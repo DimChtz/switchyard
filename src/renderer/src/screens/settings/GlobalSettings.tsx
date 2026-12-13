@@ -12,13 +12,14 @@ import { errText } from '../../lib/errors'
 import { priceOf, type ModelPrice } from '@shared/usage'
 import { useUsage } from '../../lib/usage'
 import { preloadVoice, useVoice, voiceModelReady } from '../../lib/voice/voice'
-import { Button, TextArea as UITextArea } from '../../components/ui'
+import { SOUND_NAMES, playSound, soundsOf } from '../../lib/sounds'
+import { Button, IconButton, TextArea as UITextArea } from '../../components/ui'
 import { PORTS_PER_SLOT } from '@shared/worktreeEnv'
 import { DEFAULT_URL, PROVIDER_LABEL, type LocalModel, type LocalProvider } from '@shared/localModels'
 import { AGENTS, DEFAULT_PREFS } from '@shared/constants'
-import type { AgentKind, EditorOption, NoticeKind, Prefs, Project, ShellOption } from '@shared/types'
+import type { AgentKind, EditorOption, NoticeKind, Prefs, Project, ShellOption, SoundEvent, SoundName } from '@shared/types'
 import { DetectedFormatters } from './ProjectSettings'
-import { ColumnsEditor, Group, Head, MONO, PrefScope, type PrefScopeValue, ReadValue, Row, ScopePicker, Seg, Select, TextField, Toggle, dollars } from './controls'
+import { ColumnsEditor, Group, Head, MONO, PrefScope, type PrefScopeValue, ReadValue, Row, ScopePicker, Seg, Select, TextArea, TextField, Toggle, dollars } from './controls'
 
 export function GlobalSettings({ section, scope, onScope }: { section: string; scope: Project | null; onScope: (id: string) => void }): React.JSX.Element {
   const { state, dispatch } = useAppStore()
@@ -549,12 +550,17 @@ export function GlobalSettings({ section, scope, onScope }: { section: string; s
           <Select value={pf.defaultAgent} options={enabledAgents.map((a): [string, string] => [a.kind, a.name])} onChange={(v) => set({ defaultAgent: v as AgentKind })} />
         </Row>
         {tog('Open workspace after start', 'Off launches agents in the background', 'openAfterStart')}
+        <Row k="quickReplies" label="Quick replies" sub="Buttons under the agent's answer in the conversation, one per line - a click sends it. Failing tests or checks add their own.">
+          <TextArea rows={5} value={(pf.quickReplies ?? DEFAULT_PREFS.quickReplies).join('\n')} onChange={(v) => set({ quickReplies: v.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 12) })} />
+        </Row>
       </Group>
-      <Group title="Notifications" note="Shown while Switchyard isn't the window in front.">
+      <Group title="Notifications" note="System notifications show while Switchyard isn't the window in front.">
         {tog('Agent needs input', 'Waiting or failed agents raise a system notification', 'notifyInput')}
         {tog('Task ready for review', 'When an agent finishes or its tests pass', 'notifyDone')}
-        {tog('Play a sound', '', 'sound')}
+        {tog('Count on the app icon', isMac ? 'How many agents need you, on the dock icon' : 'How many agents need you, on the taskbar button', 'badge')}
+        {tog(isMac ? 'Bounce the dock icon' : 'Flash the taskbar button', 'When another agent starts needing you', 'flashOnAsk')}
       </Group>
+      <SoundSettings pf={pf} set={set} />
       {!scope ? (
         <Group title="Daily summary" note={`What the agents did, what needs you and what's next - Summary in the sidebar${shortcut('nav-summary') ? ` (${shortcut('nav-summary')})` : ''}.`}>
           {tog('Say when it’s ready', 'Once a day, when something happened since you last looked', 'dailySummary')}
@@ -861,6 +867,80 @@ const VOICE_LANGUAGES: [string, string][] = [
 ]
 
 /** Voice input: which model, which language, and the model's download (once). */
+const SOUND_EVENTS: [SoundEvent, string, string][] = [
+  ['done', 'Agent finished', 'Its turn is over - your move'],
+  ['asks', 'Agent needs you', 'A permission, a question, or it’s waiting for an answer'],
+  ['failed', 'Something failed', 'An agent, the tests, or a pull request’s checks'],
+  ['merged', 'Pull request merged', '']
+]
+
+/** Settings → General → Sounds: on or off, how loud, when, and which sound for what. */
+function SoundSettings({ pf, set }: { pf: Prefs; set: (patch: Partial<Prefs>) => void }): React.JSX.Element {
+  const chosen = soundsOf(pf)
+  const volume = pf.soundVolume ?? DEFAULT_PREFS.soundVolume
+  return (
+    <Group title="Sounds" note="A short sound when something happens - heard from another tab, or another app.">
+      <Row k="sound" label="Play sounds">
+        <Toggle on={pf.sound} onChange={(v) => set({ sound: v })} />
+      </Row>
+      {pf.sound ? (
+        <Row k="soundVolume" label="Volume">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'flex-end' }}>
+            <input
+              type="range"
+              min={5}
+              max={100}
+              step={5}
+              value={volume}
+              aria-label="Volume"
+              onChange={(e) => set({ soundVolume: Number(e.target.value) })}
+              // Hear it at the new level once you let go.
+              onPointerUp={(e) => playSound(chosen.done === 'off' ? 'chime' : chosen.done, Number(e.currentTarget.value))}
+              style={{ flex: 1, maxWidth: 220, accentColor: 'var(--c-blue)', cursor: 'pointer' }}
+            />
+            <span style={{ width: 36, textAlign: 'right', font: '12px var(--font-mono)', color: 'var(--t3)' }}>{volume}%</span>
+          </div>
+        </Row>
+      ) : null}
+      {pf.sound ? (
+        <Row k="soundWhen" label="When" sub="In the background: only while Switchyard isn’t the window in front.">
+          <Seg
+            value={pf.soundWhen ?? 'always'}
+            options={[
+              ['always', 'Always'],
+              ['away', 'In the background']
+            ]}
+            onChange={(v) => set({ soundWhen: v as Prefs['soundWhen'] })}
+          />
+        </Row>
+      ) : null}
+      {pf.sound
+        ? SOUND_EVENTS.map(([ev, label, sub]) => (
+            <Row key={ev} k="sounds" label={label} sub={sub || undefined}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Select
+                    value={chosen[ev]}
+                    options={SOUND_NAMES}
+                    onChange={(v) => {
+                      set({ sounds: { ...chosen, [ev]: v as SoundName } })
+                      playSound(v as SoundName, volume)
+                    }}
+                  />
+                </div>
+                <IconButton title="Play" size={26} disabled={chosen[ev] === 'off'} onClick={() => playSound(chosen[ev], volume)}>
+                  <svg width="12" height="12" viewBox="0 0 12 12">
+                    <path d="M3.5 2.2v7.6L9.6 6z" fill="currentColor" />
+                  </svg>
+                </IconButton>
+              </div>
+            </Row>
+          ))
+        : null}
+    </Group>
+  )
+}
+
 function VoiceSettings({ pf, set }: { pf: Prefs; set: (patch: Partial<Prefs>) => void }): React.JSX.Element {
   const v = useVoice()
   const [ready, setReady] = useState<boolean | null>(null)

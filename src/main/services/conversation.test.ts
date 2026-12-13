@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { claudeLine, codexLine, newConversation, toolItem } from './conversation'
+import { claudeLine, codexLine, conversationIndex, newConversation, searchEntries, toolItem } from './conversation'
+import { mkdtempSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 
 const at = '2026-12-04T08:00:00Z'
 const assistant = (id: string, content: unknown[]) => ({ type: 'assistant', timestamp: at, message: { id, content } })
@@ -77,5 +80,30 @@ describe('questions the agent asks', () => {
     const p = newConversation('claude')
     claudeLine(p, assistant('m1', [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: { questions: [{ question: 'Which storage?', header: 'Storage', multiSelect: false, options: [{ label: 'SQLite', description: 'local' }, { label: 'Postgres', description: 'server' }] }] } }]))
     expect(p.items[0]).toMatchObject({ kind: 'tool', status: 'running', questions: [{ question: 'Which storage?', header: 'Storage', options: [{ label: 'SQLite' }, { label: 'Postgres' }] }] })
+  })
+})
+
+describe('searching conversations', () => {
+  const entries = [
+    { id: 'u1', at: 1, kind: 'user' as const, text: 'Add a retry to the upload' },
+    { id: 'a1', at: 2, kind: 'assistant' as const, text: 'I added exponential backoff to the upload retry loop.' },
+    { id: 'x1', at: 3, kind: 'tool' as const, text: 'Running npm test: npm test -- upload' }
+  ]
+
+  it('finds entries with every word, newest first, with the text around it', () => {
+    expect(searchEntries(entries, 'upload RETRY').map((h) => h.entry.id)).toEqual(['a1', 'u1'])
+    expect(searchEntries(entries, 'backoff')[0].snippet).toContain('exponential backoff')
+    expect(searchEntries(entries, 'nothing here')).toEqual([])
+    expect(searchEntries(entries, '  ')).toEqual([])
+  })
+
+  it('indexes the whole log - more than the view keeps', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sy-conv-'))
+    const path = join(dir, 't.jsonl')
+    const line = (i: number): string => JSON.stringify({ type: 'user', timestamp: new Date(1000 + i).toISOString(), message: { content: `message number ${i}` } })
+    writeFileSync(path, Array.from({ length: 1000 }, (_, i) => line(i)).join('\n') + '\n')
+    const idx = await conversationIndex(path, 'claude')
+    expect(idx).toHaveLength(1000)
+    expect(searchEntries(idx, 'number 3').some((h) => h.entry.text === 'message number 3')).toBe(true)
   })
 })

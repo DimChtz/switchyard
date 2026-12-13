@@ -4,7 +4,7 @@ import { promisify } from 'util'
 import { existsSync } from 'fs'
 import { join, normalize } from 'path'
 import { homedir } from 'os'
-import { Notification, clipboard, shell } from 'electron'
+import { Notification, app, clipboard, nativeImage, shell } from 'electron'
 import { getPrefs } from './store'
 import type { EditorOption, NotifyAction, ShellOption } from '@shared/types'
 import { IPC } from '@shared/ipc'
@@ -150,11 +150,37 @@ export function copyText(text: string): void {
 // can be garbage-collected, and its click then does nothing (Windows).
 const shown = new Set<Notification>()
 
+let badgeCount = 0
+
+/**
+ * How many agents need you, on the app's icon: drawn over the taskbar button (Windows, `overlay`), the
+ * dock's badge (macOS; Linux where the desktop shows one). When it grows while Switchyard isn't in front,
+ * the taskbar button flashes (the dock icon bounces) until you come back.
+ */
+export function setBadge(count: number, show: boolean, overlay: string | null, flash: boolean): void {
+  const win = mainWindow()
+  const shown = show ? Math.max(0, Math.floor(count)) : 0
+  try {
+    if (process.platform === 'win32') win?.setOverlayIcon(shown && overlay ? nativeImage.createFromDataURL(overlay) : null, shown ? `${shown} waiting for you` : '')
+    else app.setBadgeCount(shown)
+  } catch {
+    // No taskbar or dock to draw on.
+  }
+  if (flash && count > badgeCount && win && !win.isFocused()) {
+    if (process.platform === 'darwin') app.dock?.bounce('informational')
+    else {
+      win.flashFrame(true)
+      win.once('focus', () => win.flashFrame(false))
+    }
+  }
+  badgeCount = count
+}
+
 export function notify(title: string, body: string, taskId: string | null, actions: NotifyAction[] = []): void {
   if (!Notification.isSupported()) return
   // Buttons (Windows and macOS; Linux shows none - a click still opens the task).
   const buttons = taskId && process.platform !== 'linux' ? actions : []
-  const n = new Notification({ title, body, silent: !getPrefs().sound, actions: buttons.map((a) => ({ type: 'button' as const, text: a.label })) })
+  const n = new Notification({ title, body, silent: true /* Switchyard plays its own (Settings → Sounds) */, actions: buttons.map((a) => ({ type: 'button' as const, text: a.label })) })
   // A button answers without bringing the window forward (Approve from anywhere).
   n.on('action', (details) => {
     forget()

@@ -64,6 +64,7 @@ export function keyCommands(mac: boolean): KeyCommand[] {
     { id: 'keyboard-shortcuts', title: 'Keyboard shortcuts', category: 'File' },
     // (? opens it too, anywhere you aren't typing.)
     { id: 'keyboard-help', title: 'Keyboard cheat sheet', category: 'Help' },
+    { id: 'search-conversations', title: 'Search every conversation', category: 'Agents', key: `${mod}+shift+h` },
     { id: 'open-keybindings-json', title: 'Open keybindings.json', category: 'File' },
     // (In a task's workspace the key is the Explorer's, as in VS Code.)
     { id: 'open-editor', title: 'Open in external editor', category: 'File', key: `${mod}+shift+e`, when: '!workspace' },

@@ -4,12 +4,13 @@ import { Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import { useHover } from '../../../lib/useHover'
 import { useAgentInsight, contextShare, CONTEXT_WARN, tokens } from '../../../lib/agentInsight'
 import { compactNow } from '../../../lib/agentSessions'
-import { agentSessionId, canPlanFirst, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
+import { agentSessionId, canPlanFirst, canSetEffort, EFFORT_LEVELS, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
 import { toggleVoice, useVoice } from '../../../lib/voice/voice'
 import { voiceOptions } from '../../../components/VoiceInput'
 import { useVoiceMode } from '../../../lib/voice/voiceMode'
 import { Button } from '../../../components/ui'
-import type { Task } from '@shared/types'
+import type { EffortLevel, PermMode, Task } from '@shared/types'
+import { PERM_MODES, permLabel, setPermMode, usePermMode } from '../../../lib/permMode'
 import { useAppSelector, useDispatch, useGetState } from '../../../store/AppStore'
 import { addChips, draftOf, editQueued, history, isIdle, messageOf, sendOrQueue, setDraft, useDraft, useQueue, type Chip } from '../../../lib/composer'
 import { agentShort } from '../../../lib/derive'
@@ -452,6 +453,7 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
   const agent = agentShort(task.agentKind) || 'the agent'
   const working = task.st === 'working'
   const share = contextShare(insight)
+  const mode = usePermMode(task)
   const model = insight?.context?.model ?? task.model ?? null
   const models = MODEL_SUGGESTIONS[task.agentKind ?? 'claude'] ?? []
   const show = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]): void => setMenu({ anchor: { el: e.currentTarget }, items })
@@ -480,6 +482,31 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       checked: !!model && model.includes(m),
       onClick: () => sendOrQueue(task, `/model ${m}`, dispatch, true)
     }))
+  const modeItems = (): MenuItem[] => [
+    ...PERM_MODES.map((m) => ({ label: m.label, desc: m.desc, checked: mode === m.mode, onClick: () => void setPermMode(task, m.mode, mode, dispatch) })),
+    ...(mode === 'bypassPermissions' || mode === 'dontAsk' ? [{ label: permLabel(mode), desc: 'as it was started', checked: true, separatorBefore: true, onClick: () => {} }] : [])
+  ]
+  const effortItems = (): MenuItem[] => [
+    {
+      label: 'Default',
+      desc: "the model's own level",
+      checked: !task.effort,
+      onClick: () => {
+        dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: null })
+        sendOrQueue(task, '/effort auto', dispatch, true)
+      }
+    },
+    ...EFFORT_LEVELS.map(([lvl, desc], i) => ({
+      label: lvl,
+      desc,
+      checked: task.effort === lvl,
+      separatorBefore: i === 0,
+      onClick: () => {
+        dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: lvl })
+        sendOrQueue(task, `/effort ${lvl}`, dispatch, true)
+      }
+    }))
+  ]
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
@@ -504,6 +531,13 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
           <path d="M9 2.5 5 11.5" />
         </ToolButton>
       ) : null}
+      {task.agentKind === 'claude' ? (
+        <Pill on={mode !== 'default'} onClick={(e) => show(e, modeItems())} title={`${permLabel(mode)} mode - how much ${agent} may do without asking. Pick another (Shift+Tab in its terminal)`}>
+          <ModeIcon mode={mode} />
+          {permLabel(mode)}
+          <Chevron size={9} style={{ opacity: 0.7 }} />
+        </Pill>
+      ) : null}
       {canPlanFirst(task.agentKind) ? (
         <Pill on={plan} onClick={onPlan} title={plan ? 'This message asks it to plan first and wait for your go-ahead - click to turn off' : 'Ask it to plan first and wait for your go-ahead before changing files'}>
           <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
@@ -515,6 +549,13 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       {models.length ? (
         <Pill onClick={(e) => show(e, modelItems())} title={`${agent}'s model - pick another (sends /model)`}>
           {model ? shortModel(model) : 'default model'}
+          <Chevron size={9} style={{ opacity: 0.7 }} />
+        </Pill>
+      ) : null}
+      {canSetEffort(task.agentKind) ? (
+        <Pill onClick={(e) => show(e, effortItems())} title={`How hard ${agent} thinks - pick another (sends /effort)`}>
+          <EffortBars level={task.effort ?? null} />
+          {task.effort ?? 'effort'}
           <Chevron size={9} style={{ opacity: 0.7 }} />
         </Pill>
       ) : null}
@@ -664,5 +705,34 @@ function VoiceModeBar({ phase, level, heard, agent, onEnd }: { phase: string; le
         End
       </Button>
     </div>
+  )
+}
+
+/** Effort as five little bars, as many lit as the level (none: the default). */
+function EffortBars({ level }: { level: EffortLevel | null }): React.JSX.Element {
+  const n = level ? EFFORT_LEVELS.findIndex(([l]) => l === level) + 1 : 0
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <rect key={i} x={0.5 + i * 2.3} y={9 - i * 1.8} width="1.5" height={2.5 + i * 1.8} rx="0.5" fill="currentColor" opacity={i < n ? 1 : 0.3} />
+      ))}
+    </svg>
+  )
+}
+
+/** A permission mode's mark: Manual a hand up, Accept edits a pencil, Plan lines, Auto (and the rest) ⏵⏵. */
+function ModeIcon({ mode }: { mode: PermMode }): React.JSX.Element {
+  const d =
+    mode === 'default'
+      ? 'M5 7V3.2a1 1 0 0 1 2 0V6.5M7 6V2.6a1 1 0 0 1 2 0V6.5M9 6.2V3.6a1 1 0 0 1 2 0V8.5c0 2.2-1.6 3.8-3.7 3.8H7c-1.2 0-2.1-.6-2.8-1.6L2.6 8.4a1 1 0 0 1 1.6-1.1L5 8.3'
+      : mode === 'acceptEdits'
+        ? 'M9.6 2.6l1.8 1.8L5 10.8l-2.4.6.6-2.4z'
+        : mode === 'plan'
+          ? 'M3 3.5h8M3 7h8M3 10.5h5'
+          : 'M2.5 3.5 6 7l-3.5 3.5M7.5 3.5 11 7l-3.5 3.5'
+  return (
+    <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
   )
 }

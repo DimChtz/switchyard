@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { resolve, sep } from 'path'
-import type { ActivityLog, Checkpoint, Notice, Prefs, Project, ReviewComment, Task, TeamMessage } from '@shared/types'
+import type { ActivityLog, Checkpoint, Notice, Prefs, Project, RepeatRule, ReviewComment, Task, TeamMessage } from '@shared/types'
 import type { UsageEntry } from '@shared/usage'
 import { effectiveProject, getUserPrefs, setUserPrefs } from './settings'
 import * as db from './db'
@@ -236,6 +236,14 @@ export function getActivity(): ActivityLog {
 export function setActivity(log: ActivityLog): void {
   put('activity', log.events)
   setKv('activityMeta', { seenAt: log.seenAt, announced: log.announced })
+}
+
+export function getRepeats(): RepeatRule[] {
+  return all<RepeatRule>('repeats')
+}
+
+export function setRepeats(rules: RepeatRule[]): void {
+  put('repeats', rules.slice(0, 200))
 }
 
 export function getNotices(): Notice[] {

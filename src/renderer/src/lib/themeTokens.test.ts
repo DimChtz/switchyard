@@ -8,8 +8,8 @@ import { THEME_TOKENS } from '@shared/themes'
 const ROOT = join(__dirname, '..')
 // Language badges keep their brand colors in every theme.
 // Colors drawn into the previewed page and its screenshot (not the app's), and languages' own colors.
-// (And the annotator's, painted into the picture it saves.)
-const ALLOWED = new Set(['lib/fileLang.ts', 'lib/elementPicker.ts', 'screens/workspace/PointAndFix.tsx', 'lib/annotationColors.ts'])
+// (And the annotator's, painted into the picture it saves; the badge drawn on the app's icon; and a task's shared page, a file of its own.)
+const ALLOWED = new Set(['lib/fileLang.ts', 'lib/elementPicker.ts', 'screens/workspace/PointAndFix.tsx', 'lib/annotationColors.ts', 'lib/appBadge.ts', 'lib/sharePage.ts'])
 const OTHER_VARS = new Set(['font-ui', 'font-mono'])
 
 function sources(dir: string): string[] {
@@ -31,7 +31,8 @@ describe('theme tokens', () => {
   })
 
   it('every CSS variable used is a theme token', () => {
-    const unknown = files.flatMap((f) => [...f.text.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]).filter((v) => !(v in THEME_TOKENS) && !OTHER_VARS.has(v)).map((v) => `${f.rel}: --${v}`))
+    // (A task's shared page is a file of its own, with its own variables.)
+    const unknown = files.filter((f) => f.rel !== 'lib/sharePage.ts').flatMap((f) => [...f.text.matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]).filter((v) => !(v in THEME_TOKENS) && !OTHER_VARS.has(v)).map((v) => `${f.rel}: --${v}`))
     expect([...new Set(unknown)]).toEqual([])
   })
 })

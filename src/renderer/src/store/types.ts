@@ -1,4 +1,4 @@
-import type { AgentKind, AgentStatusUpdate, BaseStatus, BoardColumn, BranchResult, Issue, Note, PrDetails, Prefs, Project, Task, ViewName } from '@shared/types'
+import type { AgentKind, AgentStatusUpdate, EffortLevel, PermMode, BaseStatus, BoardColumn, BranchResult, Issue, Note, PrDetails, Prefs, Project, Task, ViewName } from '@shared/types'
 import type { BoardFilter, BoardGroup, BoardPrefs } from '../lib/boardFilter'
 import type { Criterion } from '@shared/types'
 import type { KeyBinding } from '@shared/keybindings'
@@ -209,7 +209,7 @@ export type Action =
   | { type: 'WAKE_TASK'; taskId: string }
   | { type: 'CANCEL_SLEEP'; taskId: string }
   | { type: 'VERIFY_CRITERION'; taskId: string; index: number; passed: boolean; note: string; image: string | null }
-  | { type: 'AGENT_ADD_TASK'; key: string; projectId: string; title: string; desc: string; col: 'backlog' | 'ready'; buildsOn?: string | null; toast?: string }
+  | { type: 'AGENT_ADD_TASK'; key: string; projectId: string; title: string; desc: string; col: 'backlog' | 'ready'; buildsOn?: string | null; toast?: string; repeatOf?: string | null }
   /** The task it builds on (null: none - it branches from the project's default branch). */
   | { type: 'SET_BUILDS_ON'; taskId: string; parentId: string | null }
   | { type: 'TOGGLE_BOARD_LANE'; key: string }
@@ -270,6 +270,10 @@ export type Action =
   | { type: 'OPEN_ARCHIVE'; projectId: string | null }
   /** Keep it at the top of its column (or not). */
   | { type: 'PIN_TASK'; taskId: string; pinned: boolean }
+  /** How hard its agent thinks (null: the model's default). */
+  | { type: 'SET_TASK_EFFORT'; taskId: string; effort: EffortLevel | null }
+  /** Its agent's permission mode (Claude Code), as picked or as its terminal shows it. */
+  | { type: 'SET_TASK_PERM_MODE'; taskId: string; mode: PermMode }
   | { type: 'SET_ZEN'; on: boolean }
   /** Back to the place before (-1), or forward again (1). */
   | { type: 'GO'; dir: -1 | 1 }

@@ -296,6 +296,7 @@ function reduce(state: AppState, action: Action): AppState {
         title: action.title,
         desc: action.desc || undefined,
         buildsOn: action.buildsOn ?? null,
+        ...(action.repeatOf ? { repeatOf: action.repeatOf } : {}),
         col: action.col,
         agentKind: null,
         st: null,
@@ -818,6 +819,12 @@ function reduce(state: AppState, action: Action): AppState {
 
     case 'PIN_TASK':
       return { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, pinnedAt: action.pinned ? Date.now() : null })) }
+
+    case 'SET_TASK_PERM_MODE':
+      return { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, permMode: action.mode })) }
+
+    case 'SET_TASK_EFFORT':
+      return { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, effort: action.effort })) }
 
     case 'OPEN_ARCHIVE':
       return { ...state, archiveFor: action.projectId, palette: null }

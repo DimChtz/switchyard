@@ -22,6 +22,12 @@ const VIEW_KEY = 'sy.agentView'
 export const showsConversation = (): boolean => localStorage.getItem(VIEW_KEY) === 'conv'
 const viewListeners = new Set<(v: 'term' | 'conv') => void>()
 
+/** Agent tabs show the conversation ('conv') or the terminal, from now on. */
+export function setAgentView(v: 'term' | 'conv'): void {
+  localStorage.setItem(VIEW_KEY, v)
+  viewListeners.forEach((f) => f(v))
+}
+
 /** The agent tab shows its terminal or its conversation - the last one picked, for every task. */
 function useAgentView(): ['term' | 'conv', (v: 'term' | 'conv') => void] {
   const [view, set] = useState<'term' | 'conv'>(() => (localStorage.getItem(VIEW_KEY) === 'conv' ? 'conv' : 'term'))
@@ -33,10 +39,7 @@ function useAgentView(): ['term' | 'conv', (v: 'term' | 'conv') => void] {
   }, [])
   return [
     view,
-    (v) => {
-      localStorage.setItem(VIEW_KEY, v)
-      viewListeners.forEach((f) => f(v))
-    }
+    setAgentView
   ]
 }
 

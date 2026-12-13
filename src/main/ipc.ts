@@ -21,7 +21,7 @@ import * as repos from './services/repos'
 import * as system from './services/system'
 import * as hooks from './services/hooks'
 import * as transcript from './services/transcript'
-import { conversationFor, insightFor } from './services/agentInsightTask'
+import { conversationFor, insightFor, searchConversations } from './services/agentInsightTask'
 import { cancelQuick, runQuick, type QuickRun } from './services/quickAgent'
 import { prAct, prCheckLog, prDiff, prFull, prOptions } from './services/prPage'
 import { forkClaudeSession, handoffFile, handoffReady } from './services/agentHandoff'
@@ -52,7 +52,7 @@ import type { PluginCommandContext } from '@shared/plugins'
 import { unwatchFolder, watchFolder } from './services/watch'
 import { detectProjectMeta } from './services/projectMeta'
 import type { TextSearchOptions } from '@shared/textSearch'
-import type { ActivityEvent, AgentKind, DiffLine, DiffOptions, DiffScope, MenuModel, MenuRole, NoteDraft, NotifyAction, Notice, Prefs, Project, PtySpawnOptions, ReviewComment, Task, PrAction } from '@shared/types'
+import type { ActivityEvent, AgentKind, DiffLine, DiffOptions, DiffScope, MenuModel, MenuRole, NoteDraft, NotifyAction, Notice, Prefs, RepeatRule, Project, PtySpawnOptions, ReviewComment, Task, PrAction } from '@shared/types'
 
 import type { Theme } from '@shared/themes'
 
@@ -147,6 +147,8 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.storeDeleteComment, (_e, id: string) => store.deleteComment(id))
   ipcMain.handle(IPC.storeGetNotices, () => store.getNotices())
+  ipcMain.handle(IPC.storeGetRepeats, () => store.getRepeats())
+  ipcMain.handle(IPC.storeSetRepeats, (_e, rules: RepeatRule[]) => store.setRepeats(Array.isArray(rules) ? rules : []))
   ipcMain.handle(IPC.storeSetNotices, (_e, notices: Notice[]) => store.setNotices(notices))
   ipcMain.handle(IPC.storeUpdateComments, (_e, patches: { id: string; patch: Partial<ReviewComment> }[]) => store.updateComments(patches))
   ipcMain.handle(IPC.storeClearTaskData, (_e, taskIds: string[]) => {
@@ -338,6 +340,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.agentsTranscript, (_e, path: string) => transcript.summarize(path))
   ipcMain.handle(IPC.agentsInsight, (_e, taskId: string) => insightFor(taskId))
   ipcMain.handle(IPC.agentsConversation, (_e, taskId: string) => conversationFor(taskId))
+  ipcMain.handle(IPC.agentsSearchConversations, (_e, query: string) => searchConversations(String(query ?? '').slice(0, 200)))
   ipcMain.handle(IPC.quickRun, (e, r: QuickRun) => runQuick(r, e.sender))
   ipcMain.on(IPC.quickCancel, (_e, id: string) => cancelQuick(id))
   ipcMain.handle(IPC.prFull, (_e, cwd: string, ref: string) => prFull(cwd, ref))
@@ -431,6 +434,9 @@ export function registerIpcHandlers(): void {
     return systemPreferences.askForMediaAccess('microphone')
   })
   ipcMain.handle(IPC.sysPushTest, () => pushNotice({ kind: 'done', taskKey: '', taskTitle: 'Notifications from Switchyard reach you here.', text: 'Switchyard test', detail: null }, true))
+  ipcMain.on(IPC.sysBadge, (_e, count: number, show: boolean, overlay: string | null, flash: boolean) =>
+    system.setBadge(Number(count) || 0, !!show, typeof overlay === 'string' && overlay.startsWith('data:image/png;base64,') ? overlay : null, !!flash)
+  )
   ipcMain.on(IPC.sysNotify, (_e, title: string, body: string, taskId: string | null, actions?: NotifyAction[]) =>
     system.notify(title, body, taskId, Array.isArray(actions) ? actions.filter((a) => typeof a?.id === 'string' && typeof a?.label === 'string').slice(0, 3) : [])
   )

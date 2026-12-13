@@ -77,7 +77,7 @@ import type {
   RewindResult,
   Task,
   UpdateState,
-  WorktreeStatus, AgentInsight, Conversation, SatelliteSpec, PrFull, PrAction, PrCheckLog } from '@shared/types'
+  WorktreeStatus, AgentInsight, Conversation, ConvHit, RepeatRule, SatelliteSpec, PrFull, PrAction, PrCheckLog } from '@shared/types'
 
 // In development, every call to the main process is timed (window.api.perf, and slow ones logged).
 const DEV = !!process.env['ELECTRON_RENDERER_URL']
@@ -126,6 +126,9 @@ const api = {
     addComment: (comment: ReviewComment): Promise<ReviewComment[]> => invoke(IPC.storeAddComment, comment),
     deleteComment: (id: string): Promise<void> => invoke(IPC.storeDeleteComment, id),
     getNotices: (): Promise<Notice[]> => invoke(IPC.storeGetNotices),
+    /** Repeating tasks (their schedules). */
+    getRepeats: (): Promise<RepeatRule[]> => invoke(IPC.storeGetRepeats),
+    setRepeats: (rules: RepeatRule[]): Promise<void> => invoke(IPC.storeSetRepeats, rules),
     setNotices: (notices: Notice[]): Promise<void> => invoke(IPC.storeSetNotices, notices),
     updateComments: (patches: { id: string; patch: Partial<ReviewComment> }[]): Promise<ReviewComment[]> => invoke(IPC.storeUpdateComments, patches),
     clearTaskData: (taskIds: string[]): Promise<void> => invoke(IPC.storeClearTaskData, taskIds),
@@ -490,6 +493,8 @@ const api = {
     pushTest: (): Promise<void> => invoke(IPC.sysPushTest),
     /** May the app use the microphone (macOS asks the first time). */
     micAccess: (): Promise<boolean> => invoke(IPC.sysMicAccess),
+    /** How many agents need you, on the app's icon (shown or not); and flash it when that grows. */
+    badge: (count: number, show: boolean, overlay: string | null, flash: boolean): void => ipcRenderer.send(IPC.sysBadge, count, show, overlay, flash),
     /** A notification's button was clicked (see notify's `actions`). */
     /** A browser tab's page opened a link in a new tab. */
     /** Windows beside the main one (a task popped out, the agents window): open one, close one, and the state and actions between them. */
@@ -770,6 +775,8 @@ const api = {
     /** The task's agent's to-dos, plan, context window and artifacts (Claude Code, Codex); null otherwise. */
     insight: (taskId: string): Promise<AgentInsight | null> => invoke(IPC.agentsInsight, taskId),
     conversation: (taskId: string): Promise<Conversation | null> => invoke(IPC.agentsConversation, taskId),
+    /** Every task's conversation searched for all of the words, newest first. */
+    searchConversations: (query: string): Promise<ConvHit[]> => invoke(IPC.agentsSearchConversations, query),
     /** A quick read-only run (draft a task, split one, Ask the repo): its answer, and what it's doing as it goes. */
     quick: (r: { id: string; kind: 'claude' | 'codex'; cwd: string; prompt: string; model?: string | null; resume?: string | null }): Promise<{ text: string; session: string | null; error: string | null }> => invoke(IPC.quickRun, r),
     quickCancel: (id: string): void => ipcRenderer.send(IPC.quickCancel, id),

@@ -16,6 +16,8 @@ import { TrustStrip } from '../components/TrustStrip'
 import { EmptyState } from '../components/EmptyState'
 import { ColumnCell, ColumnHead, LaneHead, SlimHead } from './board/Columns'
 import { BoardSearch, FilterButton, GroupButton, ViewName } from './board/Toolbar'
+import { SelectionBar } from './board/SelectionBar'
+import { openRepeat, useRepeats } from '../lib/repeats'
 
 /** A column's narrowest (px): cards stay readable - the board scrolls sideways when the window is small. */
 const COLUMN_MIN = 210
@@ -85,7 +87,7 @@ export function Board(): React.JSX.Element | null {
   }
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
       {/* Title row (the project, what's on it, its actions), then the board's toolbar. */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '18px 20px 10px', minWidth: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: '0 1 auto' }}>
@@ -95,6 +97,7 @@ export function Board(): React.JSX.Element | null {
           </span>
         </div>
         <div style={{ flex: 1 }} />
+        <RepeatButton projectId={project.id} />
         {remote?.github ? <Button onClick={() => dispatch({ type: 'OPEN_ISSUES', projectId: project.id })}>Issues</Button> : null}
         <Button hint={shortcut('project-settings')} onClick={() => dispatch({ type: 'OPEN_SETTINGS', section: `project:${project.id}` })}>
           Settings
@@ -189,6 +192,17 @@ export function Board(): React.JSX.Element | null {
           })}
         </div>
       )}
+      <SelectionBar projectId={project.id} />
     </div>
+  )
+}
+
+/** The board's Repeating button: the project's repeating tasks (how many, when there are). */
+function RepeatButton({ projectId }: { projectId: string }): React.JSX.Element {
+  const n = useRepeats(projectId).filter((r) => !r.paused).length
+  return (
+    <Button onClick={() => openRepeat({ kind: 'list', projectId })} title="Tasks that come back on a schedule">
+      Repeating{n ? <span style={{ font: '11px var(--font-mono)', color: 'var(--t4)', marginLeft: 2 }}>{n}</span> : null}
+    </Button>
   )
 }

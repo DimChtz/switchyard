@@ -6,6 +6,7 @@ import { toggleNoticeCenter } from './notices'
 import { recentTasks, stepSwitcher } from './taskSwitcher'
 import { closeSplit, getTaskSplit, openToSide, useTaskSplit, workspacePanes } from './taskSplit'
 import { toggleKeyboardHelp } from '../components/KeyboardHelp'
+import { toggleConversationSearch } from '../components/ConversationSearch'
 import { toggleVoice } from './voice/voice'
 import { voiceOptions } from '../components/VoiceInput'
 import { focusBoardSearch } from './boardFilter'
@@ -228,6 +229,8 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
           return toggleVoice(voiceOptions(state.prefs, dispatch), true)
         case 'keyboard-help':
           return toggleKeyboardHelp()
+        case 'search-conversations':
+          return toggleConversationSearch()
         case 'keyboard-shortcuts':
           return dispatch({ type: 'OPEN_SETTINGS', section: 'keys' })
         case 'quick-capture':

@@ -1,4 +1,5 @@
 import { useRenderCount } from '../../lib/perf'
+import { clearSelection, selectRange, toggleSelect, useIsSelected } from '../../lib/boardSelection'
 import React, { useEffect, useRef, useState } from 'react'
 import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
@@ -55,8 +56,9 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
   const stale = isStale(task, bp.boardStaleDays)
   const since = timeAgo(inColumnSince(task))
 
-  const ring = focused ? 'color-mix(in srgb, var(--c-blue) 70%, transparent)' : hover ? 'var(--bd-5)' : stale ? 'color-mix(in srgb, var(--c-amber) 45%, transparent)' : 'var(--bd-2)'
-  const bg = focused ? 'var(--bg-panel-2)' : 'var(--bg-panel)'
+  const picked = useIsSelected(task.id)
+  const ring = picked ? 'var(--c-blue)' : focused ? 'color-mix(in srgb, var(--c-blue) 70%, transparent)' : hover ? 'var(--bd-5)' : stale ? 'color-mix(in srgb, var(--c-amber) 45%, transparent)' : 'var(--bd-2)'
+  const bg = picked ? 'color-mix(in srgb, var(--c-blue) 9%, var(--bg-panel))' : focused ? 'var(--bg-panel-2)' : 'var(--bg-panel)'
 
   const parent = useAppSelector((s) => parentOf(task, s.tasks))
   const parentDone = useAppSelector((s) => (parent ? parentFinished(task, s.tasks) : true))
@@ -132,7 +134,7 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
   const sheetTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(sheetTimer.current), [])
   const clickDesc = (e: React.MouseEvent): void => {
-    if (!editable) return
+    if (!editable || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.stopPropagation()
     dispatch({ type: 'SET_BOARD_FOCUS', id: task.id })
     clearTimeout(sheetTimer.current)
@@ -146,7 +148,17 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', task.id)
       }}
-      onClick={() => dispatch({ type: 'SET_BOARD_FOCUS', id: task.id })}
+      onClick={(e) => {
+        // Ctrl/⌘+click picks it (with others), Shift+click the cards between; a plain click lets them go.
+        if (e.ctrlKey || e.metaKey) return toggleSelect(task.id, getState().boardFocus)
+        if (e.shiftKey) {
+          const s = getState()
+          const order = [...document.querySelectorAll<HTMLElement>('[data-card-id]')].map((el) => el.dataset.cardId ?? '').filter((id) => s.tasks.find((t) => t.id === id)?.col === task.col)
+          return selectRange(task.id, s.boardFocus, order)
+        }
+        clearSelection()
+        dispatch({ type: 'SET_BOARD_FOCUS', id: task.id })
+      }}
       onContextMenu={(e) => {
         e.preventDefault()
         dispatch({ type: 'SET_BOARD_FOCUS', id: task.id })

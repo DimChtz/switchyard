@@ -23,6 +23,8 @@ interface Parsed {
   /** Tool calls waiting for their result (tool_use / call id → the item). */
   tools: Map<string, Extract<ConvItem, { kind: 'tool' }>>
   seq: number
+  /** Keep every entry (the search index takes them as they come). */
+  noTrim?: boolean
 }
 
 const cache = new Map<string, Parsed>()
@@ -34,7 +36,7 @@ function fresh(kind: Parsed['kind']): Parsed {
 function push(p: Parsed, item: ConvItem): void {
   p.items.push(item)
   p.total++
-  if (p.items.length > KEEP * 1.5) p.items = p.items.slice(-KEEP)
+  if (!p.noTrim && p.items.length > KEEP * 1.5) p.items = p.items.slice(-KEEP)
 }
 
 const lines = (s: unknown): string[] => (typeof s === 'string' && s ? s.replace(/\r\n/g, '\n').split('\n') : [])
@@ -256,39 +258,101 @@ export function codexLine(p: Parsed, line: Record<string, unknown>): void {
   }
 }
 
+/** Parses what was added to the log (up to `size`) since the last read. */
+async function feed(p: Parsed, path: string, size: number): Promise<void> {
+  if (size <= p.offset) return
+  const f = await fs.open(path, 'r')
+  try {
+    const buf = Buffer.alloc(size - p.offset)
+    await f.read(buf, 0, buf.length, p.offset)
+    p.offset = size
+    const all = (p.rest + buf.toString('utf-8')).split('\n')
+    p.rest = all.pop() ?? ''
+    for (const text of all) {
+      if (!text.trim()) continue
+      let line: Record<string, unknown>
+      try {
+        line = JSON.parse(text)
+      } catch {
+        continue
+      }
+      if (p.kind === 'claude') claudeLine(p, line)
+      else codexLine(p, line)
+    }
+  } finally {
+    await f.close()
+  }
+}
+
 /** Parses what was added to the log since the last read. */
 export async function readConversation(path: string, kind: Parsed['kind']): Promise<Conversation | null> {
   let p = cache.get(path)
   const st = await fs.stat(path).catch(() => null)
   if (!st) return null
   if (!p || p.kind !== kind || st.size < p.offset) p = fresh(kind)
-  if (st.size > p.offset) {
-    const f = await fs.open(path, 'r')
-    try {
-      const buf = Buffer.alloc(st.size - p.offset)
-      await f.read(buf, 0, buf.length, p.offset)
-      p.offset = st.size
-      const all = (p.rest + buf.toString('utf-8')).split('\n')
-      p.rest = all.pop() ?? ''
-      for (const text of all) {
-        if (!text.trim()) continue
-        let line: Record<string, unknown>
-        try {
-          line = JSON.parse(text)
-        } catch {
-          continue
-        }
-        if (kind === 'claude') claudeLine(p, line)
-        else codexLine(p, line)
-      }
-    } finally {
-      await f.close()
-    }
-  }
+  await feed(p, path, st.size)
   cache.set(path, p)
   // (A copy: the parser keeps changing its own.)
   const items = p.items.slice(-KEEP).map((i) => ({ ...i }))
   return { kind: p.kind, items, total: p.total }
+}
+
+/** What a search looks through: what was said, plans, and the tools' commands (not their output). */
+export interface IndexEntry {
+  id: string
+  at: number
+  kind: 'user' | 'assistant' | 'plan' | 'tool'
+  text: string
+}
+
+const indexes = new Map<string, { parsed: Parsed; entries: IndexEntry[] }>()
+
+function entryOf(i: ConvItem): IndexEntry | null {
+  if (i.kind === 'user' || i.kind === 'assistant' || i.kind === 'plan') return i.text.trim() ? { id: i.id, at: i.at, kind: i.kind, text: i.text } : null
+  if (i.kind === 'tool') return { id: i.id, at: i.at, kind: 'tool', text: i.command && !i.what.includes(i.command) ? `${i.what}: ${i.command}` : i.what }
+  return null
+}
+
+/**
+ * Every entry of a conversation, as text to search - all of it, from the start (the view keeps only the
+ * last few hundred). Kept small: the text, not the tools' output; and read on from where it was.
+ */
+export async function conversationIndex(path: string, kind: Parsed['kind']): Promise<IndexEntry[]> {
+  const st = await fs.stat(path).catch(() => null)
+  if (!st) return []
+  let ix = indexes.get(path)
+  if (!ix || ix.parsed.kind !== kind || st.size < ix.parsed.offset) ix = { parsed: { ...fresh(kind), noTrim: true }, entries: [] }
+  await feed(ix.parsed, path, st.size)
+  indexes.set(path, ix)
+  // All but the newest (an answer can still grow), which is read again next time.
+  const p = ix.parsed
+  for (const i of p.items.splice(0, Math.max(0, p.items.length - 1))) {
+    const e = entryOf(i)
+    if (e) ix.entries.push(e)
+  }
+  const last = p.items[0] ? entryOf(p.items[0]) : null
+  return last ? [...ix.entries, last] : ix.entries
+}
+
+/** The entries that have every word (any case), newest first, each with a snippet around the first word. */
+export function searchEntries(entries: IndexEntry[], query: string): { entry: IndexEntry; snippet: string }[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const out: { entry: IndexEntry; snippet: string }[] = []
+  for (let k = entries.length - 1; k >= 0; k--) {
+    const e = entries[k]
+    const low = e.text.toLowerCase()
+    if (!words.every((w) => low.includes(w))) continue
+    out.push({ entry: e, snippet: snippetOf(e.text, low.indexOf(words[0])) })
+  }
+  return out
+}
+
+function snippetOf(text: string, at: number): string {
+  const from = Math.max(0, at - 70)
+  const to = Math.min(text.length, at + 170)
+  const s = text.slice(from, to).replace(/\s+/g, ' ').trim()
+  return `${from > 0 ? '…' : ''}${s}${to < text.length ? '…' : ''}`
 }
 
 /** For tests: a parser state to feed lines to. */

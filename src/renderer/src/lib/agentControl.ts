@@ -1,5 +1,5 @@
 import { AGENTS, parseEnv } from '@shared/constants'
-import type { AgentKind, Prefs, Project, Task } from '@shared/types'
+import type { AgentKind, EffortLevel, Prefs, Project, Task } from '@shared/types'
 import { localModelArgs, localModelEnv } from '@shared/localModels'
 import { forAgent } from '@shared/mdImages'
 
@@ -114,8 +114,22 @@ export function canPlanFirst(kind: AgentKind | null | undefined): boolean {
   return kind === 'claude'
 }
 
-/** The task's own choices as arguments: its model, and plan mode. */
-export function taskArgs(task: Pick<Task, 'agentKind' | 'model' | 'planFirst'>): string[] {
+/** Agents whose thinking effort can be set (Claude Code: --effort at start, /effort while it runs). */
+export function canSetEffort(kind: AgentKind | null | undefined): boolean {
+  return kind === 'claude'
+}
+
+/** Claude Code's effort levels, least to most. */
+export const EFFORT_LEVELS: [EffortLevel, string][] = [
+  ['low', 'quick answers, small clear changes'],
+  ['medium', 'balanced - the default on newer models'],
+  ['high', 'thinks more before acting'],
+  ['xhigh', 'thorough - for hard problems'],
+  ['max', 'as much as it can (uses the most)']
+]
+
+/** The task's own choices as arguments: its model, plan mode, and effort. */
+export function taskArgs(task: Pick<Task, 'agentKind' | 'model' | 'planFirst' | 'effort' | 'permMode'>): string[] {
   const kind = task.agentKind
   if (!kind) return []
   const args: string[] = []
@@ -124,7 +138,10 @@ export function taskArgs(task: Pick<Task, 'agentKind' | 'model' | 'planFirst'>):
   const local = localModelArgs(kind, task.model)
   if (local) args.push(...local)
   else if (task.model?.trim() && flag) args.push(flag, task.model.trim())
+  // (The mode picked for it - over Settings → Agents'; plan first, for its first message, over both.)
+  if (task.permMode && kind === 'claude') args.push('--permission-mode', task.permMode)
   if (task.planFirst && canPlanFirst(kind)) args.push('--permission-mode', 'plan')
+  if (task.effort && canSetEffort(kind)) args.push('--effort', task.effort)
   return args
 }
 

@@ -180,6 +180,12 @@ export interface Task {
   /** Chosen in the Start modal: the agent's model (empty: its default), and whether it plans first. */
   model?: string | null
   planFirst?: boolean
+  /** How hard it thinks (Claude Code's /effort), as last picked; unset: the model's default. */
+  effort?: EffortLevel | null
+  /** Its agent's permission mode, as last picked (Claude Code); unset: as Settings → Agents starts it. */
+  permMode?: PermMode | null
+  /** The repeating task it was made by. */
+  repeatOf?: string | null
   /** Its pull request's checks and reviews, as last read. */
   prDetails?: PrDetails | null
   /** Put away from the board (finished tasks); still searchable in the archive. */
@@ -551,6 +557,36 @@ export type ConvItem =
   | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }
   | { kind: 'compact'; id: string; at: number }
 
+/** A task that comes back on a schedule: made (and started, if so set) each time it's due. */
+export interface RepeatRule {
+  id: string
+  projectId: string
+  title: string
+  desc: string
+  every: 'day' | 'weekday' | 'week' | 'month'
+  /** Week: the day (0 Sunday … 6 Saturday); month: the date (1-28). */
+  day: number
+  /** "09:00", in this computer's time zone. */
+  time: string
+  /** Start it with the project's agent straight away (queued when too many work); else it waits in Ready. */
+  start: boolean
+  paused?: boolean
+  createdAt: number
+  lastRun: number | null
+}
+
+/** A place in a task's conversation where the words were found. */
+export interface ConvHit {
+  taskId: string
+  itemId: string
+  at: number
+  kind: 'user' | 'assistant' | 'plan' | 'tool'
+  /** The text around the first word. */
+  snippet: string
+  /** On a task's first hit: how many more it has than are listed. */
+  more: number
+}
+
 export interface Conversation {
   kind: 'claude' | 'codex'
   /** The last entries (at most a few hundred), oldest first. */
@@ -808,12 +844,35 @@ export interface BrowsePlace {
 }
 
 /** Global preferences (per-project settings live on Project). */
+/** What a sound can play for. */
+export type SoundEvent = 'done' | 'asks' | 'failed' | 'merged'
+export type SoundName = 'chime' | 'bell' | 'pop' | 'blip' | 'knock' | 'low' | 'rise' | 'off'
+
+/** Claude Code's permission modes (--permission-mode; Shift+Tab while it runs). */
+export type PermMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypassPermissions' | 'dontAsk'
+
+/** Claude Code's effort levels (low to max). */
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
 export interface Prefs {
   defaultAgent: AgentKind
   openAfterStart: boolean
   notifyInput: boolean
   notifyDone: boolean
+  /** Short sounds when something happens (an agent finished, asks, failed; a pull request merged). */
   sound: boolean
+  /** Buttons under the agent's answer in the conversation: each sends its text (a project can have its own). */
+  quickReplies: string[]
+  /** How many agents need you, on the app's icon. */
+  badge: boolean
+  /** The taskbar button flashes (the dock icon bounces) when an agent starts needing you. */
+  flashOnAsk: boolean
+  /** 0-100. */
+  soundVolume: number
+  /** Always, or only while Switchyard isn't the window in front. */
+  soundWhen: 'always' | 'away'
+  /** The sound for each event ('off': none); unset ones: the usual. */
+  sounds: Partial<Record<SoundEvent, SoundName>>
   confirmQuit: boolean
   agentsOff: AgentKind[]
   /** Agents working at once; more starts wait in the queue. 0: no limit. */

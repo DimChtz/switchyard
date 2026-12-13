@@ -5,6 +5,7 @@ import { useContextWatch } from './lib/agentInsight'
 import { useComposerQueue } from './lib/composer'
 import { useAutoReviewLayout } from './lib/wsPresets'
 import { useStatusRecorder } from './lib/statusHistory'
+import { useAppBadge } from './lib/appBadge'
 import { setQuickState } from './lib/quickAgent'
 import { SplitTaskHost } from './components/SplitTaskModal'
 import { useTaskSplit, workspacePanes } from './lib/taskSplit'
@@ -35,6 +36,9 @@ import { Dashboard as DashboardScreen } from './screens/Dashboard'
 import { Board as BoardScreen } from './screens/Board'
 import { Workspace as WorkspaceScreen } from './screens/Workspace'
 import { TaskSwitcher } from './components/TaskSwitcher'
+import { ConversationSearch } from './components/ConversationSearch'
+import { RepeatHost } from './components/RepeatDialogs'
+import { useRepeatScheduler } from './lib/repeats'
 import { KeyboardHelp, toggleKeyboardHelp } from './components/KeyboardHelp'
 import { VoiceIndicator } from './components/VoiceInput'
 import { recordTaskVisit } from './lib/taskSwitcher'
@@ -109,6 +113,8 @@ function Shell(): React.JSX.Element {
   useComposerQueue()
   useAutoReviewLayout()
   useStatusRecorder()
+  useAppBadge()
+  useRepeatScheduler()
   useEffect(() => setQuickState(getState), [getState])
   // A window beside this one, back in: what it showed opens here.
   useEffect(
@@ -375,6 +381,8 @@ function Shell(): React.JSX.Element {
       <PerfOverlay />
       <CommandPalette menus={menus} run={run} />
       <TaskSwitcher />
+      <ConversationSearch />
+      <RepeatHost />
       <KeyboardHelp />
       <VoiceIndicator />
       <FilePreview />

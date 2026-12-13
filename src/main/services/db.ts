@@ -12,7 +12,7 @@ import { createHash } from 'crypto'
  * change. Uses Node's built-in SQLite (no native module to rebuild).
  */
 
-export type Coll = 'projects' | 'tasks' | 'comments' | 'notices' | 'checkpoints' | 'team' | 'activity' | 'viewedFiles' | 'usage'
+export type Coll = 'projects' | 'tasks' | 'comments' | 'notices' | 'checkpoints' | 'team' | 'activity' | 'viewedFiles' | 'usage' | 'repeats'
 
 interface Row {
   body: string
