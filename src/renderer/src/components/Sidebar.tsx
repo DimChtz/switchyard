@@ -7,7 +7,7 @@ import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../store
 import { useHover } from '../lib/useHover'
 import { needsYou, statusColor, statusLabel } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
-import { IconButton, Menu, Tooltip, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
+import { IconButton, Menu, PinIcon, Tooltip, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
 import { scratchId } from '@shared/scratch'
 import { inParens, shortcut } from '../lib/shortcuts'
@@ -237,7 +237,7 @@ function ScratchRow({ project }: { project: Project }): React.JSX.Element {
  * lines, as Claude's recents: the title, then what's going on - its agent's state, its pull request,
  * its changes.
  */
-const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string; pinned?: boolean }): React.JSX.Element {
+const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): React.JSX.Element {
   useRenderCount('Sidebar · TaskRow')
   // (Its own task and whether it's open - another task's activity doesn't re-render it.)
   const dispatch = useDispatch()
@@ -306,15 +306,14 @@ const TaskRow = React.memo(function TaskRow({ taskId, pinned }: { taskId: string
     >
       <span style={{ width: 6, height: 6, marginTop: 6, borderRadius: '50%', background: statusColor(task.st), flex: 'none', boxShadow: waiting ? '0 0 0 3px color-mix(in srgb, var(--c-amber) 22%, transparent)' : 'none' }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, flex: 1 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title}</span>
-          {pinned ? (
-            <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', flex: 'none' }}>
-              {task.key}
-            </span>
-          ) : task.st === 'done' ? (
-            <span style={{ font: '10.5px var(--font-mono)', color: statusColor(task.st), flex: 'none' }}>✓</span>
-          ) : null}
+        {/* The title on up to two lines; its pin, key and (done) check beside its first. */}
+        <span style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: '17px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' } as React.CSSProperties}>{task.title}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5, height: 17, flex: 'none' }}>
+            {task.pinnedAt ? <PinIcon size={10} title="Pinned - right-click to unpin" /> : null}
+            <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap' }}>{task.key}</span>
+            {task.st === 'done' ? <span style={{ font: '10.5px var(--font-mono)', color: statusColor(task.st) }}>✓</span> : null}
+          </span>
         </span>
         <MetaLine items={agentMeta} />
         <MetaLine items={workMeta} />
@@ -524,7 +523,7 @@ function PinnedList(): React.JSX.Element | null {
       <SectionLabel padding="10px 10px 4px">Pinned</SectionLabel>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 'none' }}>
         {pinned.map((id) => (
-          <TaskRow key={id} taskId={id} pinned />
+          <TaskRow key={id} taskId={id} />
         ))}
       </div>
     </>

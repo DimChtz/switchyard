@@ -11,7 +11,7 @@ import { todoProgress } from '../workspace/terminal/AgentInsightView'
 import type { PrDetails, Task } from '@shared/types'
 import type { BadgeTone } from '@shared/plugins'
 import { useTaskBadges } from '../../lib/plugins'
-import { Button, Menu, TipNote, TipTitle, Tooltip, type MenuItem } from '../../components/ui'
+import { Button, Menu, PinIcon, TipNote, TipTitle, Tooltip, type MenuItem } from '../../components/ui'
 import { taskMenuItems } from '../../lib/menus'
 import { criteriaDone } from '../../lib/criteria'
 import { shortcut } from '../../lib/shortcuts'
@@ -485,10 +485,7 @@ function PinMark({ onUnpin }: { onUnpin: () => void }): React.JSX.Element {
       {...hoverProps}
       style={{ display: 'inline-flex', verticalAlign: '-1px', marginRight: 6, color: hover ? 'var(--t1)' : 'var(--c-amber)', cursor: 'pointer' }}
     >
-      <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round">
-        <path d="M4 1.5h4L7.4 5l2 1.8H2.6l2-1.8L4 1.5Z" />
-        <path d="M6 6.8V10.8" fill="none" strokeLinecap="round" strokeWidth="1.3" />
-      </svg>
+      <PinIcon color="currentColor" />
     </span>
   )
 }

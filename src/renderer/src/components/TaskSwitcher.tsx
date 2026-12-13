@@ -1,3 +1,4 @@
+import { PinIcon } from './ui'
 import React, { useEffect, useRef } from 'react'
 import { useAppStore } from '../store/AppStore'
 import { closeSwitcher, moveSwitcher, useSwitcher } from '../lib/taskSwitcher'
@@ -112,7 +113,7 @@ export function TaskSwitcher(): React.JSX.Element | null {
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
                     <span style={{ font: '11.5px var(--font-mono)', color: 'var(--t3)', flex: 'none' }}>{t.key}</span>
                     <span style={{ font: '13px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
-                    {t.pinnedAt ? <span title="Pinned" style={{ font: '11px var(--font-ui)', color: 'var(--t4)', flex: 'none' }}>pinned</span> : null}
+                    {t.pinnedAt ? <PinIcon size={10} title="Pinned" /> : null}
                   </span>
                   <span style={{ font: '11.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {project?.name ?? ''}
