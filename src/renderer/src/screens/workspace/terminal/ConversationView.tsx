@@ -141,7 +141,7 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
         if (away === stick.current) setAway(!stick.current)
       }}
-      style={{ position: 'absolute', inset: 0, overflowY: 'auto', background: 'var(--bg-app)' }}
+      style={{ position: 'absolute', inset: 0, zIndex: 1, overflowY: 'auto', background: 'var(--bg-app)' }}
     >
       <div style={{ maxWidth: 780, margin: '0 auto', padding: '18px 22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {!conv ? (

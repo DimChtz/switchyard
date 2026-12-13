@@ -160,7 +160,13 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
     <>
       {task.scratch ? null : <AgentHeader task={task} session={session} view={view} onView={setView} onResume={resume} resumeLabel={failed ? 'Send failure back' : session ? `Restart ${agentDef.name}` : `Resume ${agentDef.name}`} danger={failed} />}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-        {session ? <TerminalView key={sessionId} sessionId={sessionId} cwd={taskRoot(task) ?? ''} attachOnly autoFocus={visible && !conv} /> : null}
+        {/* (Under the conversation, the terminal stays mounted - hidden, and out of the mouse's way: its own
+            layers would otherwise take the wheel and the clicks meant for the conversation.) */}
+        {session ? (
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', visibility: conv ? 'hidden' : 'visible', pointerEvents: conv ? 'none' : 'auto' }}>
+            <TerminalView key={sessionId} sessionId={sessionId} cwd={taskRoot(task) ?? ''} attachOnly autoFocus={visible && !conv} />
+          </div>
+        ) : null}
         {conv ? (
           <ConversationView task={task} onShowTerminal={() => setView('term')} />
         ) : !session ? (
