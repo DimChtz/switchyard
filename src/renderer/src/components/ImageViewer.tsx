@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { XIcon } from './ui'
 import { createPortal } from 'react-dom'
 import { useAppStore, useDispatch } from '../store/AppStore'
 import { Button } from './ui'
@@ -196,7 +197,7 @@ function Viewer({ src, name, info, onAnnotate }: { src: string; name: string; in
           </>
         ) : null}
         <Button size="xs" onClick={closeImage} title="Close (Esc)">
-          ✕
+          <XIcon size={11} />
         </Button>
       </Bar>
       <div

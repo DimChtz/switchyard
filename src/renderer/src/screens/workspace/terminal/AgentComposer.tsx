@@ -1,10 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import { Chevron } from '../../../components/ui'
 import { Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import { useHover } from '../../../lib/useHover'
 import { useAgentInsight, contextShare, CONTEXT_WARN, tokens } from '../../../lib/agentInsight'
 import { compactNow } from '../../../lib/agentSessions'
-import { agentSessionId, canPlanFirst, canSetEffort, EFFORT_LEVELS, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
+import { agentSessionId, canPlanFirst, canSetEffort, EFFORT_LEVELS, MODEL_INFO, MODEL_SUGGESTIONS } from '../../../lib/agentControl'
 import { toggleVoice, useVoice } from '../../../lib/voice/voice'
 import { voiceOptions } from '../../../components/VoiceInput'
 import { useVoiceMode } from '../../../lib/voice/voiceMode'
@@ -263,7 +264,8 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
         setOver(false)
         if (dropOnAgent(task, e, (id) => getState().tasks.find((t) => t.id === id))) e.stopPropagation()
       }}
-      style={{ flex: 'none', padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}
+      // (As wide as the conversation's column above it, and centered like it.)
+      style={{ flex: 'none', padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6, position: 'relative', width: '100%', maxWidth: 760, margin: '0 auto', alignSelf: 'center', boxSizing: 'border-box' }}
     >
       {voiceOn ? <VoiceModeBar phase={voice.phase} level={voice.level} heard={voice.heard} agent={agent} onEnd={() => setVoiceOn(false)} /> : null}
       {queue.length ? (
@@ -305,7 +307,7 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
                 send now
               </ChipButton>
               <ChipButton title="Drop it" onClick={() => editQueued(task.id, q.id, null)}>
-                ✕
+                <XIcon size={10} />
               </ChipButton>
             </div>
           ))}
@@ -329,8 +331,8 @@ export function AgentComposer({ task }: { task: Task }): React.JSX.Element {
               <span key={c.id} title={c.text} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: 260, height: 22, padding: '0 4px 0 8px', borderRadius: 6, background: 'color-mix(in srgb, var(--ov) 7%, transparent)', border: '1px solid var(--bd-3)', font: '11.5px var(--font-ui)', color: 'var(--t1)' }}>
                 <span style={{ color: c.kind === 'task' ? 'var(--c-blue)' : c.kind === 'image' ? 'var(--c-green)' : 'var(--t3)', font: '11px var(--font-mono)' }}>{c.kind === 'task' ? '◆' : c.kind === 'image' ? '▣' : c.kind === 'snippet' || c.kind === 'ref' ? '‹›' : '@'}</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
-                <span onClick={() => removeChip(c.id)} style={{ cursor: 'pointer', color: 'var(--t4)', padding: '0 3px' }}>
-                  ✕
+                <span onClick={() => removeChip(c.id)} title="Remove" style={{ cursor: 'pointer', color: 'var(--t4)', padding: '0 3px', display: 'inline-flex' }}>
+                  <XIcon size={10} />
                 </span>
               </span>
             ))}
@@ -434,7 +436,51 @@ async function keepImages(files: File[]): Promise<Omit<Chip, 'id'>[]> {
 }
 
 function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <span style={{ font: '10px var(--font-mono)', color: 'var(--t4)' }}>{children}</span>
+  return <span style={{ color: 'var(--t4)' }}>{children}</span>
+}
+
+const HINT_KEYS = new Set(['Enter', 'Shift+Enter', 'Ctrl+Enter', '↑'])
+
+/**
+ * While typing: the keys - the longest version that fits whole between the two sides ("Enter send ·
+ * Shift+Enter new line · ↑ earlier", then shorter, then none), never cut off.
+ */
+function KeysHint({ shown, busy }: { shown: boolean; busy: boolean }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [room, setRoom] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setRoom(el.clientWidth - 12))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const versions = busy
+    ? ['Enter queue · Ctrl+Enter now · Shift+Enter new line', 'Enter queue · Ctrl+Enter now', 'Enter queue']
+    : ['Enter send · Shift+Enter new line · ↑ earlier', 'Enter send · Shift+Enter new line', 'Enter send']
+  const fits = useMemo(() => {
+    const el = ref.current
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!el || !ctx || room <= 0) return null
+    ctx.font = getComputedStyle(el).font
+    return versions.find((v) => ctx.measureText(v).width <= room) ?? null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, busy])
+  return (
+    <span ref={ref} style={{ flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', padding: '0 6px', font: '10.5px var(--font-ui)', color: 'var(--t5)', opacity: shown && fits ? 1 : 0, transition: 'opacity .15s', textAlign: 'right' }}>
+        {fits
+          ? fits.split(' · ').map((part, i) => {
+              const [key, ...rest] = part.split(' ')
+              return (
+                <React.Fragment key={i}>
+                  {i ? ' · ' : ''}
+                  {HINT_KEYS.has(key) ? <Kbd>{key}</Kbd> : key} {rest.join(' ')}
+                </React.Fragment>
+              )
+            })
+          : null}
+    </span>
+  )
 }
 
 /**
@@ -449,7 +495,7 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
   const insight = useAgentInsight(task)
   const voice = useVoice()
   const picker = useRef<HTMLInputElement>(null)
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null)
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[]; intro?: React.ReactNode } | null>(null)
   const agent = agentShort(task.agentKind) || 'the agent'
   const working = task.st === 'working'
   const share = contextShare(insight)
@@ -457,6 +503,19 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
   const model = insight?.context?.model ?? task.model ?? null
   const models = MODEL_SUGGESTIONS[task.agentKind ?? 'claude'] ?? []
   const show = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]): void => setMenu({ anchor: { el: e.currentTarget }, items })
+  // How wide the box is: narrow, the pills keep their icons (their names in their tooltips); tight, less still.
+  const bar = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(1000)
+  useEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const narrow = width < 520
+  const tight = width < 380
+  const tiny = width < 310
 
   const attachItems = (): MenuItem[] => {
     const others = getState()
@@ -477,39 +536,21 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
   }
   const commandItems = (): MenuItem[] => (SLASH[task.agentKind ?? ''] ?? []).map(([c, sub]) => ({ label: c, sub, onClick: () => onInsert(`${c} `) }))
   const modelItems = (): MenuItem[] =>
-    models.map((m) => ({
+    models.map((m, i) => ({
       label: m,
+      desc: MODEL_INFO[m],
       checked: !!model && model.includes(m),
+      separatorBefore: i === 0 && canSetEffort(task.agentKind),
       onClick: () => sendOrQueue(task, `/model ${m}`, dispatch, true)
     }))
   const modeItems = (): MenuItem[] => [
     ...PERM_MODES.map((m) => ({ label: m.label, desc: m.desc, checked: mode === m.mode, onClick: () => void setPermMode(task, m.mode, mode, dispatch) })),
     ...(mode === 'bypassPermissions' || mode === 'dontAsk' ? [{ label: permLabel(mode), desc: 'as it was started', checked: true, separatorBefore: true, onClick: () => {} }] : [])
   ]
-  const effortItems = (): MenuItem[] => [
-    {
-      label: 'Default',
-      desc: "the model's own level",
-      checked: !task.effort,
-      onClick: () => {
-        dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: null })
-        sendOrQueue(task, '/effort auto', dispatch, true)
-      }
-    },
-    ...EFFORT_LEVELS.map(([lvl, desc], i) => ({
-      label: lvl,
-      desc,
-      checked: task.effort === lvl,
-      separatorBefore: i === 0,
-      onClick: () => {
-        dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: lvl })
-        sendOrQueue(task, `/effort ${lvl}`, dispatch, true)
-      }
-    }))
-  ]
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+    <div ref={bar} style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: '0 1 auto', overflow: 'hidden' }}>
       <input
         ref={picker}
         type="file"
@@ -526,7 +567,7 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       <ToolButton title="Attach files or images, mention a file or another task" onClick={(e) => show(e, attachItems())}>
         <path d="M7 2.5v9M2.5 7h9" />
       </ToolButton>
-      {SLASH[task.agentKind ?? ''] ? (
+      {SLASH[task.agentKind ?? ''] && !tiny ? (
         <ToolButton title={`${agent}'s commands`} onClick={(e) => show(e, commandItems())}>
           <path d="M9 2.5 5 11.5" />
         </ToolButton>
@@ -534,35 +575,43 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
       {task.agentKind === 'claude' ? (
         <Pill on={mode !== 'default'} onClick={(e) => show(e, modeItems())} title={`${permLabel(mode)} mode - how much ${agent} may do without asking. Pick another (Shift+Tab in its terminal)`}>
           <ModeIcon mode={mode} />
-          {permLabel(mode)}
+          {narrow ? null : permLabel(mode)}
           <Chevron size={9} style={{ opacity: 0.7 }} />
         </Pill>
       ) : null}
-      {canPlanFirst(task.agentKind) ? (
+      {canPlanFirst(task.agentKind) && !tiny ? (
         <Pill on={plan} onClick={onPlan} title={plan ? 'This message asks it to plan first and wait for your go-ahead - click to turn off' : 'Ask it to plan first and wait for your go-ahead before changing files'}>
           <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 3.5h8M3 7h8M3 10.5h5" />
           </svg>
-          Plan first
+          {narrow ? null : 'Plan first'}
         </Pill>
       ) : null}
-      {models.length ? (
-        <Pill onClick={(e) => show(e, modelItems())} title={`${agent}'s model - pick another (sends /model)`}>
-          {model ? shortModel(model) : 'default model'}
+      {models.length || canSetEffort(task.agentKind) ? (
+        <Pill
+          onClick={(e) =>
+            setMenu({
+              anchor: { el: e.currentTarget },
+              items: canSetEffort(task.agentKind) ? [{ label: 'Model', heading: true, onClick: () => {} }, ...modelItems()] : modelItems(),
+              intro: canSetEffort(task.agentKind) ? <EffortDial task={task} /> : undefined
+            })
+          }
+          title={`${agent}'s model${canSetEffort(task.agentKind) ? ' and how hard it thinks' : ''} - pick another (sends /model${canSetEffort(task.agentKind) ? ', /effort' : ''})`}
+        >
+          {canSetEffort(task.agentKind) ? <EffortBars level={task.effort ?? null} /> : null}
+          {tight ? null : (
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {model ? shortModel(model) : 'default model'}
+              {task.effort && !narrow ? <span style={{ color: 'var(--t4)' }}> · {task.effort}</span> : null}
+            </span>
+          )}
           <Chevron size={9} style={{ opacity: 0.7 }} />
         </Pill>
       ) : null}
-      {canSetEffort(task.agentKind) ? (
-        <Pill onClick={(e) => show(e, effortItems())} title={`How hard ${agent} thinks - pick another (sends /effort)`}>
-          <EffortBars level={task.effort ?? null} />
-          {task.effort ?? 'effort'}
-          <Chevron size={9} style={{ opacity: 0.7 }} />
-        </Pill>
-      ) : null}
+      </div>
       {/* While typing: the keys, as much as fits between the two sides. */}
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'clip', padding: '0 6px', font: '10.5px var(--font-ui)', color: 'var(--t5)', opacity: focused ? 1 : 0, transition: 'opacity .15s', textAlign: 'right' }}>
-        <Kbd>Enter</Kbd> {busy ? 'queue' : 'send'} · {busy ? <><Kbd>Ctrl+Enter</Kbd> now · </> : null}<Kbd>Shift+Enter</Kbd> new line · <Kbd>↑</Kbd> earlier
-      </span>
+      <KeysHint shown={focused} busy={busy} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none' }}>
       {share !== null ? (
         <span
           onClick={() => compactNow(task, dispatch)}
@@ -573,7 +622,7 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
             <circle cx="7" cy="7" r="5.2" fill="none" stroke="var(--bd-4)" strokeWidth="1.6" />
             <circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray={`${share * 32.7} 32.7`} transform="rotate(-90 7 7)" strokeLinecap="round" />
           </svg>
-          {Math.round(share * 100)}%
+          {tight ? null : `${Math.round(share * 100)}%`}
         </span>
       ) : null}
       <ToolButton
@@ -587,14 +636,36 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
         <rect x="5" y="1.8" width="4" height="7" rx="2" />
         <path d="M2.8 6.6a4.2 4.2 0 0 0 8.4 0M7 10.8v1.6" />
       </ToolButton>
-      <ToolButton title={voiceOn ? 'End voice mode' : `Voice mode - talk with ${agent} hands-free: it listens, sends what you say, and reads its answers out`} active={voiceOn} onClick={onVoice}>
-        <path d="M2 6v2M4.5 4v6M7 2v10M9.5 4v6M12 6v2" />
-      </ToolButton>
       {working ? (
         <ToolButton title={`Stop ${agent} (Esc in its terminal) - it stops what it's doing and waits for you`} onClick={() => window.api.pty.write(agentSessionId(task.id), '\x1b')}>
           <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="currentColor" stroke="none" />
         </ToolButton>
       ) : null}
+      {/* Nothing written yet: voice mode in send's place (as ChatGPT and Claude do); something written: send. */}
+      {!canSend ? (
+        <button
+          onClick={onVoice}
+          title={voiceOn ? 'End voice mode' : `Voice mode - talk with ${agent} hands-free: it listens, sends what you say, and reads its answers out`}
+          style={{
+            flex: 'none',
+            width: 26,
+            height: 26,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 7,
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--bg-app)',
+            background: voiceOn ? 'var(--c-blue)' : 'var(--t1)',
+            transition: 'background .15s'
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M2 6v2M4.5 4v6M7 2v10M9.5 4v6M12 6v2" />
+          </svg>
+        </button>
+      ) : (
       <button
         onClick={onSend}
         disabled={!canSend}
@@ -619,9 +690,11 @@ function ComposerToolbar({ task, busy, canSend, plan, onPlan, onInsert, onSend, 
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           {busy ? <path d="M7 3.5V7l2.3 1.6M12 7A5 5 0 1 1 2 7a5 5 0 0 1 10 0z" /> : <path d="M7 11.5v-9M3 6.5l4-4 4 4" />}
         </svg>
-        {busy ? 'Queue' : null}
+        {busy && !tight ? 'Queue' : null}
       </button>
-      {menu ? <Menu anchor={menu.anchor} items={menu.items} width={280} onClose={() => setMenu(null)} /> : null}
+      )}
+      </div>
+      {menu ? <Menu anchor={menu.anchor} items={menu.items} intro={menu.intro} width={280} onClose={() => setMenu(null)} /> : null}
     </div>
   )
 }
@@ -734,5 +807,136 @@ function ModeIcon({ mode }: { mode: PermMode }): React.JSX.Element {
     <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
+  )
+}
+
+/** Each effort level's look: its name, what it's for, its color. Default first (the model's own). */
+const EFFORT_LOOK: { level: EffortLevel | null; name: string; desc: string; color: string }[] = [
+  { level: null, name: 'Default', desc: "the model's own level", color: 'var(--t3)' },
+  ...EFFORT_LEVELS.map(([level, desc], i) => ({
+    level,
+    name: level === 'xhigh' ? 'Extra high' : level[0].toUpperCase() + level.slice(1),
+    desc,
+    color: ['var(--c-green)', 'var(--c-blue)', 'color-mix(in srgb, var(--c-blue) 50%, var(--c-red))', 'var(--c-amber)', 'var(--c-red)'][i]
+  }))
+]
+
+/**
+ * How hard it thinks, as one big button: a click turns it up a level (Shift+click or right-click: down),
+ * the dots under it show where it is (a click on one goes there). Its color and bars follow the level.
+ * /effort is sent once you stop turning it (or the menu closes) - not once per click.
+ */
+function EffortDial({ task }: { task: Task }): React.JSX.Element {
+  const dispatch = useDispatch()
+  const [at, setAt] = useState(() => Math.max(0, EFFORT_LOOK.findIndex((l) => l.level === (task.effort ?? null))))
+  const btn = useRef<HTMLButtonElement>(null)
+  const sent = useRef(task.effort ?? null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const pending = useRef<EffortLevel | null | undefined>(undefined)
+  const commit = (): void => {
+    clearTimeout(timer.current)
+    const level = pending.current
+    pending.current = undefined
+    if (level === undefined || level === sent.current) return
+    sent.current = level
+    dispatch({ type: 'SET_TASK_EFFORT', taskId: task.id, effort: level })
+    sendOrQueue(task, `/effort ${level ?? 'auto'}`, dispatch, true)
+  }
+  const commitRef = useRef(commit)
+  commitRef.current = commit
+  // (The menu closing: what was picked is sent then.)
+  useEffect(() => () => commitRef.current(), [])
+  const go = (i: number): void => {
+    const n = (i + EFFORT_LOOK.length) % EFFORT_LOOK.length
+    setAt(n)
+    pending.current = EFFORT_LOOK[n].level
+    clearTimeout(timer.current)
+    timer.current = setTimeout(commit, 700)
+    btn.current?.animate([{ transform: 'scale(0.97)' }, { transform: 'scale(1.015)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' })
+  }
+  const look = EFFORT_LOOK[at]
+  const lit = at // 0 (Default) … 5 (max)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '2px 0 4px' }}>
+      <span style={{ font: '500 10.5px var(--font-mono)', letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--t4)' }}>Thinking effort</span>
+      <button
+        ref={btn}
+        type="button"
+        title="Click: more effort · Shift+click or right-click: less"
+        onClick={(e) => go(at + (e.shiftKey ? -1 : 1))}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          go(at - 1)
+        }}
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          width: '100%',
+          padding: '10px 12px',
+          borderRadius: 10,
+          border: `1px solid color-mix(in srgb, ${look.color} 45%, transparent)`,
+          background: 'var(--bg-app)',
+          cursor: 'pointer',
+          textAlign: 'left',
+          transition: 'border-color .25s'
+        }}
+      >
+        {/* The fill: as far as the level goes. */}
+        <span
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: `${(lit / (EFFORT_LOOK.length - 1)) * 100}%`,
+            background: `linear-gradient(90deg, color-mix(in srgb, ${look.color} 6%, transparent), color-mix(in srgb, ${look.color} 20%, transparent))`,
+            // Its end fades out, no hard edge (at the top level it fills the button, so it doesn't).
+            maskImage: lit < EFFORT_LOOK.length - 1 ? 'linear-gradient(90deg, black calc(100% - 48px), transparent)' : 'none',
+            WebkitMaskImage: lit < EFFORT_LOOK.length - 1 ? 'linear-gradient(90deg, black calc(100% - 48px), transparent)' : 'none',
+            transition: 'width .35s cubic-bezier(.2,.8,.2,1), background .3s'
+          }}
+        />
+        <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden style={{ position: 'relative', flex: 'none', filter: lit >= 5 ? `drop-shadow(0 0 4px ${look.color})` : 'none', transition: 'filter .3s' }}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <rect
+              key={i}
+              x={1 + i * 5}
+              y={21 - (5 + i * 4)}
+              width="3.4"
+              height={5 + i * 4}
+              rx="1.2"
+              style={{ fill: i < lit ? look.color : 'var(--bd-4)', transition: `fill .25s ${i * 40}ms` }}
+            />
+          ))}
+        </svg>
+        <span style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, flex: 1 }}>
+          <span style={{ font: '600 13.5px var(--font-ui)', color: lit ? look.color : 'var(--t1)', transition: 'color .25s' }}>{look.name}</span>
+          <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{look.desc}</span>
+          {/* Every level, a dot - the one it's on, wider; a click on one goes there. */}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6 }}>
+            {EFFORT_LOOK.map((l, i) => (
+              <span
+                key={l.name}
+                title={l.name}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  go(i)
+                }}
+                style={{
+                  width: i === at ? 16 : 5,
+                  height: 5,
+                  borderRadius: 3,
+                  cursor: 'pointer',
+                  background: i === at ? look.color : 'color-mix(in srgb, var(--ov) 22%, transparent)',
+                  transition: 'width .3s cubic-bezier(.2,.8,.2,1), background .25s'
+                }}
+              />
+            ))}
+          </span>
+        </span>
+      </button>
+    </div>
   )
 }

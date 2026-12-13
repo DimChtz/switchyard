@@ -3,15 +3,15 @@ import { clearConvFocus, peekConvFocus, useConvFocusTick } from '../../../lib/co
 import { Chevron } from '../../../components/ui'
 import type { ConvItem, Task } from '@shared/types'
 import { useConversation } from '../../../lib/conversation'
-import { Markdown } from '../../../lib/markdown'
+import { Markdown, type MdOptions } from '../../../lib/markdown'
 import { agentShort } from '../../../lib/derive'
 import { statusColor } from '../../../lib/status'
 import { taskRoot } from '../../../lib/multiRepo'
-import { wsOpen } from '../../../lib/wsStore'
+import { addShell, wsOpen } from '../../../lib/wsStore'
 import { openWeb } from '../../../lib/webTabs'
 import { useAppSelector, useDispatch } from '../../../store/AppStore'
 import { prefsFor } from '../../../lib/projectPrefs'
-import { sendOrQueue } from '../../../lib/composer'
+import { addChips, focusComposer, sendOrQueue, setDraft } from '../../../lib/composer'
 import { DEFAULT_PREFS } from '@shared/constants'
 import { Button, Tooltip } from '../../../components/ui'
 import { agentSessionId } from '../../../lib/agentControl'
@@ -107,12 +107,31 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
       if ('href' in w) return /^https?:/.test(w.href) ? <LinkPeek peek={{ kind: 'url', url: w.href }} /> : null
       const rel = relIn(root, w.path)
       return rel && root ? <LinkPeek peek={{ kind: 'file', abs: absIn(root, rel), rel, line: w.line }} /> : null
-    }
+    },
+    // A shell block runs in a new terminal of the task; any block can go into your message.
+    onRunCode: (cmd: string) => addShell(task.id, { taskRoot: root ?? undefined, run: { name: cmd.trim().split(/\s+/)[0] || 'run', cmd } }),
+    onUseCode: (code: string, lang: string) =>
+      addChips(task.id, [{ kind: 'snippet', label: `${lang || 'code'} · ${code.split('\n').length} line${code.split('\n').length > 1 ? 's' : ''}`, text: `\`\`\`${lang}\n${code}\n\`\`\`` }])
+  }
+
+  // Scrolled up while it goes on: a button back to the latest (with how many entries came since).
+  const [away, setAway] = useState(false)
+  const seenRows = useRef(rows.length)
+  if (!away) seenRows.current = rows.length
+  const newSince = away ? Math.max(0, rows.length - seenRows.current) : 0
+  const toLatest = (): void => {
+    const el = scroller.current
+    if (!el) return
+    stick.current = true
+    setAway(false)
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }
 
   const lastTool = [...(conv?.items ?? [])].reverse().find((i): i is Tool => i.kind === 'tool')
   // Waiting on an approval - unless it's a question, which shows as its own card.
   const asking = task.st === 'waiting' && task.askKind === 'permission' && !(lastTool?.status === 'running' && lastTool.questions?.length)
+  // (What it asks to approve is the plan it just wrote.)
+  const planAsk = conv?.items[conv.items.length - 1]?.kind === 'plan'
 
   return (
     <div
@@ -120,6 +139,7 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
       onScroll={(e) => {
         const el = e.currentTarget
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+        if (away === stick.current) setAway(!stick.current)
       }}
       style={{ position: 'absolute', inset: 0, overflowY: 'auto', background: 'var(--bg-app)' }}
     >
@@ -142,17 +162,9 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
             {(() => {
           switch (r.kind) {
             case 'user':
-              return (
-                <div key={r.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-                  <div style={{ padding: '8px 12px', borderRadius: 12, background: 'color-mix(in srgb, var(--ov) 7%, transparent)', border: '1px solid var(--bd-2)', font: '13px/1.55 var(--font-ui)', color: 'var(--t1)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                    {r.text.length > 1500 ? `${r.text.slice(0, 1500)}…` : r.text}
-                    {r.images ? <span style={{ color: 'var(--t3)' }}>{r.text ? ' · ' : ''}{r.images} image{r.images > 1 ? 's' : ''}</span> : null}
-                  </div>
-                  <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t5)' }}>{clockOf(r.at)}</span>
-                </div>
-              )
+              return <UserMessage key={r.id} item={r} taskId={task.id} />
             case 'assistant':
-              return <Markdown key={r.id} text={r.text} options={md} />
+              return <AgentMessage key={r.id} item={r} taskId={task.id} md={md} />
             case 'tools':
               return <ToolBlock key={r.id} tools={r.tools} root={root} onOpen={openPath} />
             case 'question':
@@ -180,7 +192,27 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
             })()}
           </div>
         ))}
-        {asking ? (
+        {asking && planAsk ? (
+          // Its plan, waiting for your go-ahead (Claude Code's plan approval): approve it - its first choice - or not yet.
+          <div style={{ border: '1px solid color-mix(in srgb, var(--c-blue) 45%, transparent)', background: 'color-mix(in srgb, var(--c-blue) 6%, transparent)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ font: '500 13px var(--font-ui)', color: 'var(--t1)' }}>{agent} has a plan - go ahead with it?</span>
+              <span style={{ font: '12px var(--font-ui)', color: 'var(--t3)' }}>It changes files only once you approve. Not quite right? Say what to change in your message.</span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Button size="sm" variant="primary" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'yes' })} title="Approve the plan (its first choice in the terminal)">
+                Approve the plan
+              </Button>
+              <Button size="sm" onClick={() => dispatch({ type: 'ANSWER_TASK', taskId: task.id, answer: 'no' })} title="Not yet - it keeps planning; tell it what to change">
+                Keep planning
+              </Button>
+              <span style={{ flex: 1 }} />
+              <Button size="sm" variant="ghost" onClick={onShowTerminal} title="All of its choices (how it should go about the edits)">
+                More choices
+              </Button>
+            </div>
+          </div>
+        ) : asking ? (
           <div style={{ border: '1px solid color-mix(in srgb, var(--c-amber) 45%, transparent)', background: 'color-mix(in srgb, var(--c-amber) 6%, transparent)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ font: '500 13px var(--font-ui)', color: 'var(--t1)' }}>{agent} wants to {lastTool?.status === 'running' ? lastTool.what.replace(/^\w/, (c) => c.toLowerCase()) : 'go ahead'}</span>
@@ -221,7 +253,129 @@ export function ConversationView({ task, onShowTerminal }: { task: Task; onShowT
         ) : conv && rows.length && (task.st === 'waiting' || task.st === 'done' || task.st === 'failed' || task.st === 'paused') && !(lastTool?.status === 'running' && lastTool.questions?.length) ? (
           <QuickReplies task={task} />
         ) : null}
+        {/* Scrolled up: back to the latest (and how much came since). */}
+        {away && rows.length ? (
+          <div style={{ position: 'sticky', bottom: 10, alignSelf: 'center', zIndex: 2 }}>
+            <JumpToLatest count={newSince} onClick={toLatest} />
+          </div>
+        ) : null}
       </div>
+    </div>
+  )
+}
+
+function JumpToLatest({ count, onClick }: { count: number; onClick: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <button
+      type="button"
+      {...hoverProps}
+      onClick={onClick}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        height: 28,
+        padding: '0 12px',
+        borderRadius: 14,
+        border: `1px solid ${count ? 'color-mix(in srgb, var(--c-blue) 55%, transparent)' : 'var(--bd-4)'}`,
+        background: hover ? 'var(--bg-panel-2)' : 'var(--bg-menu)',
+        color: count ? 'var(--c-blue)' : 'var(--t2)',
+        font: '12px var(--font-ui)',
+        cursor: 'pointer',
+        boxShadow: '0 6px 18px color-mix(in srgb, var(--sh) 35%, transparent)'
+      }}
+    >
+      <Chevron dir="down" size={10} />
+      {count ? `${count} new` : 'Latest'}
+    </button>
+  )
+}
+
+/** Small text actions under a message, shown while it's hovered (the space kept, so nothing jumps). */
+function MsgActions({ shown, align, children }: { shown: boolean; align: 'start' | 'end'; children: React.ReactNode }): React.JSX.Element {
+  return <div style={{ display: 'flex', gap: 12, justifyContent: align === 'end' ? 'flex-end' : 'flex-start', minHeight: 16, opacity: shown ? 1 : 0, transition: 'opacity .12s' }}>{children}</div>
+}
+
+function MsgAction({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span {...hoverProps} onClick={onClick} title={title} style={{ font: '11px var(--font-ui)', color: hover ? 'var(--t1)' : 'var(--t4)', cursor: 'pointer' }}>
+      {children}
+    </span>
+  )
+}
+
+/** Copy, with a moment of "Copied". */
+function CopyAction({ text }: { text: string }): React.JSX.Element {
+  const [done, setDone] = useState(false)
+  return (
+    <MsgAction
+      title="Copy the text"
+      onClick={() => {
+        window.api.sys.copy(text)
+        setDone(true)
+        setTimeout(() => setDone(false), 1400)
+      }}
+    >
+      {done ? <span style={{ color: 'var(--c-green)' }}>✓ Copied</span> : 'Copy'}
+    </MsgAction>
+  )
+}
+
+const LONG = 1500
+
+/** What you said: long ones folded (Show all); copy it, or put it back in the message box to change and send again. */
+function UserMessage({ item, taskId }: { item: Extract<ConvItem, { kind: 'user' }>; taskId: string }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  const [all, setAll] = useState(false)
+  const long = item.text.length > LONG
+  return (
+    <div {...hoverProps} style={{ alignSelf: 'flex-end', maxWidth: '85%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+      <div style={{ padding: '8px 12px', borderRadius: 12, background: 'color-mix(in srgb, var(--ov) 7%, transparent)', border: '1px solid var(--bd-2)', font: '13px/1.55 var(--font-ui)', color: 'var(--t1)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        {long && !all ? `${item.text.slice(0, LONG)}…` : item.text}
+        {item.images ? <span style={{ color: 'var(--t3)' }}>{item.text ? ' · ' : ''}{item.images} image{item.images > 1 ? 's' : ''}</span> : null}
+        {long ? (
+          <span onClick={() => setAll((a) => !a)} style={{ display: 'block', marginTop: 4, font: '11.5px var(--font-ui)', color: 'var(--c-blue)', cursor: 'pointer' }}>
+            {all ? 'Show less' : `Show all (${Math.round(item.text.length / 100) / 10}k characters)`}
+          </span>
+        ) : null}
+      </div>
+      <MsgActions shown={hover} align="end">
+        {item.text ? <CopyAction text={item.text} /> : null}
+        {item.text ? (
+          <MsgAction title="Put it in the message box, to change and send again" onClick={() => {
+            setDraft(taskId, (d) => ({ ...d, text: item.text }))
+            focusComposer(taskId)
+          }}>
+            Edit and resend
+          </MsgAction>
+        ) : null}
+        <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t5)' }}>{clockOf(item.at)}</span>
+      </MsgActions>
+    </div>
+  )
+}
+
+/** What the agent answered: copy it (as Markdown), or quote it in your message. */
+function AgentMessage({ item, taskId, md }: { item: Extract<ConvItem, { kind: 'assistant' }>; taskId: string; md: MdOptions }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <div {...hoverProps} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Markdown text={item.text} options={md} />
+      <MsgActions shown={hover} align="start">
+        <CopyAction text={item.text} />
+        <MsgAction
+          title="Quote it in your message (to answer a part of it)"
+          onClick={() => {
+            const quoted = item.text.length > 1200 ? `${item.text.slice(0, 1200)}…` : item.text
+            addChips(taskId, [{ kind: 'snippet', label: `quote · ${item.text.replace(/\s+/g, ' ').slice(0, 28)}…`, text: quoted.split('\n').map((l) => `> ${l}`).join('\n') }])
+          }}
+        >
+          Quote
+        </MsgAction>
+        {item.at ? <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t5)' }}>{clockOf(item.at)}</span> : null}
+      </MsgActions>
     </div>
   )
 }
@@ -291,15 +445,22 @@ function ToolLine({ tool: t, root, onOpen }: { tool: Tool; root: string | null; 
         {body ? <Chevron dir={open ? 'down' : 'right'} size={9} style={{ color: 'var(--t5)' }} /> : null}
       </div>
       {open && body ? (
-        <pre style={{ margin: '2px 0 6px 20px', padding: '8px 10px', maxHeight: 320, overflow: 'auto', borderRadius: 6, background: 'var(--bg-console)', border: '1px solid var(--bd-2)', font: '11.5px/1.5 var(--font-mono)', whiteSpace: 'pre', color: 'var(--t2)' }}>
-          {t.diff
-            ? t.diff.split('\n').map((l, i) => (
-                <div key={i} style={{ color: l.startsWith('+') ? 'var(--c-green)' : l.startsWith('-') ? 'var(--c-red)' : 'var(--t4)' }}>
-                  {l}
-                </div>
-              ))
-            : t.output}
-        </pre>
+        // (Copy on hover, as a code block's.)
+        <div className="md-codeblock" style={{ margin: '2px 0 6px 20px' }}>
+          <pre style={{ margin: 0, padding: '8px 10px', maxHeight: 320, overflow: 'auto', borderRadius: 6, background: 'var(--bg-console)', border: '1px solid var(--bd-2)', font: '11.5px/1.5 var(--font-mono)', whiteSpace: 'pre', color: 'var(--t2)' }}>
+            {t.command && !t.diff ? <div style={{ color: 'var(--t4)' }}>$ {t.command}</div> : null}
+            {t.diff
+              ? t.diff.split('\n').map((l, i) => (
+                  <div key={i} style={{ color: l.startsWith('+') ? 'var(--c-green)' : l.startsWith('-') ? 'var(--c-red)' : 'var(--t4)' }}>
+                    {l}
+                  </div>
+                ))
+              : t.output}
+          </pre>
+          <div className="md-codebar">
+            <CopyButton text={body} />
+          </div>
+        </div>
       ) : null}
     </div>
   )
@@ -454,6 +615,25 @@ function ReplyChip({ urgent, title, onClick, children }: { urgent: boolean; titl
       }}
     >
       {children}
+    </button>
+  )
+}
+
+function CopyButton({ text }: { text: string }): React.JSX.Element {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      className={`md-codebtn${done ? ' done' : ''}`}
+      title="Copy it"
+      onClick={(e) => {
+        e.stopPropagation()
+        window.api.sys.copy(text)
+        setDone(true)
+        setTimeout(() => setDone(false), 1400)
+      }}
+    >
+      {done ? '✓ Copied' : 'Copy'}
     </button>
   )
 }

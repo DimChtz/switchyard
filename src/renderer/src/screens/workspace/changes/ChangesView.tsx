@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import { Chevron } from '../../../components/ui'
 import { plural } from '../../../lib/summary'
 import { useHover } from '../../../lib/useHover'
@@ -137,7 +138,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
                 Apply
               </Button>
               <Button size="xs" onClick={() => ch.setScope('uncommitted')} title="Back to the changes">
-                ✕
+                <XIcon size={11} />
               </Button>
             </div>
           ) : commitScope ? (
@@ -149,7 +150,7 @@ export function ChangesView({ chrome, activeDiff, activeConflict, root }: { chro
                 {ch.commits.find((c) => c.hash === commitScope || commitScope.startsWith(c.hash))?.message.split('\n')[0] ?? ch.commitSubject ?? 'commit'}
               </span>
               <Button size="xs" onClick={() => ch.setScope('branch')} title="Back to all the branch's changes">
-                ✕
+                <XIcon size={11} />
               </Button>
             </div>
           ) : (
@@ -488,7 +489,7 @@ function StashRow({
   onDrop: () => void
 }): React.JSX.Element {
   const [hover, hoverProps] = useHover()
-  const link = (label: string, title: string, on: () => void, danger = false): React.JSX.Element => (
+  const link = (label: React.ReactNode, title: string, on: () => void, danger = false): React.JSX.Element => (
     <span
       onClick={(e) => {
         e.stopPropagation()
@@ -516,7 +517,7 @@ function StashRow({
         <span style={{ display: 'flex', gap: 8, fontSize: 11.5 }}>
           {link('restore', 'Bring the changes back and delete the stash', () => onApply(true))}
           {link('apply', 'Bring the changes back and keep the stash', () => onApply(false))}
-          {link('×', 'Delete the stash', onDrop, true)}
+          {link(<XIcon size={11} />, 'Delete the stash', onDrop, true)}
         </span>
       ) : (
         <span style={{ color: 'var(--t4)' }}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { XIcon } from './ui'
 import { Chevron } from './ui'
 import type { Task } from '@shared/types'
 import { Button, FooterNote, Modal, ModalFooter, TextArea, TextInput } from './ui'
@@ -117,7 +118,7 @@ function SplitTaskModal({ task, onClose }: { task: Task; onClose: () => void }):
                       <Chevron dir={open === i ? 'down' : 'right'} />
                     </RowButton>
                     <RowButton title="Remove this one" onClick={() => setParts((ps) => ps.filter((_, k) => k !== i))}>
-                      ✕
+                      <XIcon size={11} />
                     </RowButton>
                   </div>
                   {open === i ? (

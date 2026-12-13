@@ -1,4 +1,5 @@
 import { useRenderCount } from '../../../lib/perf'
+import { XIcon } from '../../../components/ui'
 import React, { useEffect, useRef, useState } from 'react'
 import { useDispatch } from '../../../store/AppStore'
 import { useHover } from '../../../lib/useHover'
@@ -564,9 +565,7 @@ function EditorTab({
           opacity: showX ? 1 : 0
         }}
       >
-        <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
-          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-        </svg>
+        <XIcon />
       </span>
     </div>
   )

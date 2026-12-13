@@ -111,7 +111,7 @@ function MiniWindow(): React.JSX.Element {
           <path d="M2 10 10 2M5 2h5v5" />
         </MiniIcon>
         <MiniIcon title="Close" onClick={() => window.close()}>
-          <path d="M3 3l6 6M9 3l-6 6" />
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
         </MiniIcon>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, display: 'flex', flexDirection: 'column', gap: 1 }}>

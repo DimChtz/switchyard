@@ -60,3 +60,17 @@ export function selectAll(ids: string[]): void {
 export function clearSelection(): void {
   if (selected.size || anchor) set(new Set(), null)
 }
+
+/** What a drag of several picked cards carries: their ids, as JSON. */
+export const DRAG_TASKS = 'application/x-switchyard-tasks'
+
+/** A small "3 tasks" label under the pointer while they're dragged. */
+export function dragLabel(dt: DataTransfer, text: string): void {
+  const el = document.createElement('div')
+  el.textContent = text
+  el.style.cssText =
+    'position:fixed;top:-100px;left:-100px;padding:6px 12px;border-radius:8px;background:var(--bg-menu);border:1px solid var(--c-blue);color:var(--t1);font:600 12px var(--font-ui);white-space:nowrap'
+  document.body.appendChild(el)
+  dt.setDragImage(el, 12, 12)
+  setTimeout(() => el.remove(), 0)
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { XIcon } from '../ui'
 import { useAppStore } from '../../store/AppStore'
 import { ago, createNote, importNotes, joinNote, linkOf, noteMenuItems, noteTitle, plainText, splitNote } from '../../lib/notes'
 import { useContextMenu } from '../ui'
@@ -202,7 +203,7 @@ export function NotesList({ task, activeId, onOpen, header, width }: { task?: Ta
                 style={{ width: 18, height: 18, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T3, cursor: 'pointer', fontSize: 13 }}
                 hover={{ color: T1, background: 'var(--bd-1)' }}
               >
-                ×
+                <XIcon size={11} />
               </HoverBox>
             ) : null}
           </div>

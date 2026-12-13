@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { XIcon } from '../../components/ui'
 import { useDispatch } from '../../store/AppStore'
 import { agentShort } from '../../lib/derive'
 import { errText } from '../../lib/errors'
@@ -186,7 +187,7 @@ export function PointAndFix({ task, root, point }: { task: Task; root: string | 
           <span style={{ flex: 1 }} />
         )}
         <IconButton size={22} title="Close" onClick={point.close}>
-          ×
+          <XIcon />
         </IconButton>
       </div>
       <div style={{ font: '11.5px var(--font-mono)', color: 'var(--t3)', overflowWrap: 'anywhere' }}>

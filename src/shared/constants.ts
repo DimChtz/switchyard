@@ -94,6 +94,23 @@ export const DEFAULT_PREFS: Prefs = {
   notifyDone: true,
   sound: true,
   quickReplies: ['Add tests for this', 'Run the linter and fix what it finds', 'Simplify it', 'Explain why you did it this way', 'Commit it'],
+  taskTemplates: [
+    {
+      name: 'Bug',
+      desc: '## What happens\n\n\n## What should happen\n\n\n## Steps to reproduce\n1. \n\n## Where\nThe screen, file or log line.',
+      criteria: ['Following the steps no longer shows the bug', 'A test covers it']
+    },
+    {
+      name: 'Feature',
+      desc: '## Goal\n\n\n## What it does\n- \n\n## Not part of this\n- ',
+      criteria: ['It works as described', 'Tests cover the new behavior']
+    },
+    {
+      name: 'Refactor',
+      desc: '## What to change\n\n\n## Why\n\n\n## Must stay the same\n- How it behaves\n- Its public API',
+      criteria: ['Behavior is unchanged - the existing tests pass', 'No new warnings from the linter or type checker']
+    }
+  ],
   badge: true,
   flashOnAsk: true,
   soundVolume: 60,

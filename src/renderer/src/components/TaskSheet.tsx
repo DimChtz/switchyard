@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Chevron } from './ui'
+import { Chevron, XIcon } from './ui'
 import { draftTask, useDrafting } from '../lib/quickAgent'
 import { DraftingLine } from './DraftingLine'
 import { createPortal } from 'react-dom'
 import { useAppStore, useGetState } from '../store/AppStore'
-import { COLUMN_LABEL } from '@shared/constants'
+import { COLUMN_LABEL, DEFAULT_PREFS } from '@shared/constants'
+import { prefsFor } from '../lib/projectPrefs'
 import { keyLabel } from '../lib/keys'
 import { checklistItems } from '../lib/mdEdit'
 import { newCriterion } from '../lib/criteria'
@@ -143,6 +144,7 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
   const have = new Set((task.criteria ?? []).map((c) => c.text.trim().toLowerCase()))
   const offered = checklistItems(desc).filter((i) => !have.has(i.text.trim().toLowerCase()))
   const dirty = title.trim() !== task.title || desc.trim() !== (task.desc ?? '')
+  const templates = prefsFor(state, task.projectId).taskTemplates ?? DEFAULT_PREFS.taskTemplates
 
   return createPortal(
     <div
@@ -194,7 +196,7 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
             style={{ width: 26, height: 26, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t-dim)', cursor: 'pointer', font: '15px var(--font-ui)' }}
             hover={{ background: 'var(--bg-hover)', color: 'var(--t1)' }}
           >
-            ×
+            <XIcon />
           </HoverBox>
         </div>
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '20px 28px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -225,6 +227,25 @@ function Sheet({ task }: { task: Task }): React.JSX.Element {
               dispatch({ type: 'OPEN_TASK_SHEET', taskId: id })
             }}
           />
+          {/* An empty description: start from a template (Settings → General → Task templates). */}
+          {!desc.trim() && !task.worktreePath && templates.length ? (
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <span style={{ font: '12px var(--font-ui)', color: 'var(--t4)', marginRight: 2 }}>Start from a template</span>
+              {templates.map((t) => (
+                <Button
+                  key={t.name}
+                  size="xs"
+                  title={t.criteria.length ? `With ${t.criteria.length} acceptance criteri${t.criteria.length === 1 ? 'on' : 'a'}` : undefined}
+                  onClick={() => {
+                    setDesc(t.desc)
+                    if (!task.criteria?.length && t.criteria.length) dispatch({ type: 'SET_CRITERIA', taskId: task.id, criteria: t.criteria.map((c) => newCriterion(c)) })
+                  }}
+                >
+                  {t.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           <div style={{ flex: '1 0 auto', minHeight: 260, display: 'flex', flexDirection: 'column' }}>
             <MarkdownField
               value={desc}

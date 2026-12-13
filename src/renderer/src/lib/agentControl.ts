@@ -122,10 +122,10 @@ export function canSetEffort(kind: AgentKind | null | undefined): boolean {
 /** Claude Code's effort levels, least to most. */
 export const EFFORT_LEVELS: [EffortLevel, string][] = [
   ['low', 'quick answers, small clear changes'],
-  ['medium', 'balanced - the default on newer models'],
+  ['medium', 'balanced - the usual default'],
   ['high', 'thinks more before acting'],
   ['xhigh', 'thorough - for hard problems'],
-  ['max', 'as much as it can (uses the most)']
+  ['max', 'as much as it can - uses the most']
 ]
 
 /** The task's own choices as arguments: its model, plan mode, and effort. */

@@ -142,6 +142,14 @@ h3.md-h, h4.md-h { font-size: 13px; }
 .md-path { cursor: pointer; color: var(--c-blue); }
 .md-path:hover { text-decoration: underline; text-underline-offset: 3px; }
 .md-pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 7px; background: var(--bg-console); border: 1px solid var(--bd-2); overflow-x: auto; font: 12px/1.5 var(--font-mono); color: var(--t2); white-space: pre; }
+/* A code block's actions (copy, run, add to the message): over its top right, on hover. */
+.md-codeblock { position: relative; margin: 0 0 10px; }
+.md-codeblock > .md-pre { margin: 0; }
+.md-codebar { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+.md-codeblock:hover > .md-codebar, .md-codebar:focus-within { opacity: 1; }
+.md-codebtn { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; border: 1px solid var(--bd-3); background: var(--bg-panel); color: var(--t3); font: 11px var(--font-ui); cursor: pointer; }
+.md-codebtn:hover { color: var(--t1); border-color: var(--bd-5); }
+.md-codebtn.done { color: var(--c-green); }
 .md-quote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 2px solid var(--bd-4); color: var(--t2); }
 .md-hr { border: none; border-top: 1px solid var(--bd-2); margin: 12px 0; }
 .md-table-wrap { overflow-x: auto; margin: 0 0 10px; }

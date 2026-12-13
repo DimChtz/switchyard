@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import type { PrAction, PrFull, Task } from '@shared/types'
 import { Button, Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import { Markdown } from '../../../lib/markdown'
@@ -363,7 +364,7 @@ function Details({ pr, task, busy, act, cwd }: { pr: PrFull; task: Task; busy: s
                         </Icon>
                       ) : null}
                       <Icon title="Remove" onClick={() => void act({ kind: 'reviewer', login: r.login, add: false }, 'Remove the reviewer')}>
-                        ×
+                        <XIcon />
                       </Icon>
                     </>
                   ) : null
@@ -377,7 +378,7 @@ function Details({ pr, task, busy, act, cwd }: { pr: PrFull; task: Task; busy: s
         <Gap />
         {head('Assignees', 'assignee')}
         {pr.assignees.length ? (
-          pr.assignees.map((a) => <PersonRow key={a} name={a} actions={open ? <Icon title="Unassign" onClick={() => void act({ kind: 'assignee', login: a, add: false }, 'Unassign')}>×</Icon> : null} />)
+          pr.assignees.map((a) => <PersonRow key={a} name={a} actions={open ? <Icon title="Unassign" onClick={() => void act({ kind: 'assignee', login: a, add: false }, 'Unassign')}><XIcon /></Icon> : null} />)
         ) : (
           <Faint>No one</Faint>
         )}
@@ -389,8 +390,8 @@ function Details({ pr, task, busy, act, cwd }: { pr: PrFull; task: Task; busy: s
               <span key={l.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 6px 0 9px', borderRadius: 11, font: '500 11.5px var(--font-ui)', color: `#${l.color}`, background: `color-mix(in srgb, #${l.color} 16%, transparent)`, border: `1px solid color-mix(in srgb, #${l.color} 35%, transparent)` }}>
                 {l.name}
                 {open ? (
-                  <span onClick={() => void act({ kind: 'label', name: l.name, add: false }, 'Remove the label')} style={{ cursor: 'pointer', opacity: 0.7 }} title="Remove">
-                    ×
+                  <span onClick={() => void act({ kind: 'label', name: l.name, add: false }, 'Remove the label')} style={{ cursor: 'pointer', opacity: 0.7, display: 'inline-flex' }} title="Remove">
+                    <XIcon size={10} strokeWidth={1.5} />
                   </span>
                 ) : null}
               </span>

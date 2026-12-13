@@ -1,4 +1,5 @@
 import { openWeb } from '../lib/webTabs'
+import { XIcon } from './ui'
 import React, { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -573,8 +574,8 @@ function FindBar({ initial, search, onClose }: { initial: string; search: Search
       <span title="Next (Enter)" style={toggle(false)} onClick={() => go()}>
         ↓
       </span>
-      <span title="Close (Esc)" style={toggle(false)} onClick={onClose}>
-        ×
+      <span title="Close (Esc)" style={{ ...toggle(false), display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
+        <XIcon />
       </span>
     </div>
   )

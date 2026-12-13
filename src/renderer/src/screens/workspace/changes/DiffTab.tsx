@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import { useHover } from '../../../lib/useHover'
 import { timeAgo } from '../../../lib/status'
 import { keyLabel } from '../../../lib/keys'
@@ -811,8 +812,8 @@ function CommentBox({
     onReply(reply.trim())
     setReply(null)
   }
-  const action = (label: string, title: string, onClick: () => void): React.JSX.Element => (
-    <span onClick={onClick} title={title} style={{ cursor: 'pointer', color: hover ? 'var(--t2)' : 'var(--t5)' }}>
+  const action = (label: React.ReactNode, title: string, onClick: () => void): React.JSX.Element => (
+    <span onClick={onClick} title={title} style={{ cursor: 'pointer', color: hover ? 'var(--t2)' : 'var(--t5)', display: 'inline-flex', alignItems: 'center' }}>
       {label}
     </span>
   )
@@ -826,7 +827,7 @@ function CommentBox({
         {c.thread?.length ? <span>{c.thread.length} repl{c.thread.length === 1 ? 'y' : 'ies'}</span> : null}
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', font: '12px var(--font-ui)' }}>{c.text}</span>
         {action('reopen', 'Show it again as open', () => onPatch({ resolved: false }))}
-        {action('×', 'Delete comment', onDelete)}
+        {action(<XIcon size={11} />, 'Delete comment', onDelete)}
       </div>
     )
   }
@@ -855,7 +856,7 @@ function CommentBox({
           <span style={{ flex: 1 }} />
           {c.pending ? editing == null && action('edit', 'Change the comment before the review goes', () => setEditing(c.text)) : reply == null && action('reply', `Ask ${agent} more about it`, () => setReply(''))}
           {!c.pending ? action('resolve', 'Dealt with - fold it away', () => onPatch({ resolved: true })) : null}
-          {action('×', 'Delete comment', onDelete)}
+          {action(<XIcon size={11} />, 'Delete comment', onDelete)}
         </div>
         {editing != null ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

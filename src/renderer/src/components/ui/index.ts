@@ -1,6 +1,7 @@
 // The shared UI kit: use these instead of styling a one-off in a screen.
 export { Chevron } from './Chevron'
 export { PinIcon } from './PinIcon'
+export { XIcon } from './XIcon'
 export { Button, IconButton, type ButtonSize, type ButtonVariant, type Tone } from './Button'
 export { Kbd, SectionLabel, Segmented, TextArea, TextInput, Toggle } from './Controls'
 export { Combo, Menu, Select, useContextMenu, type MenuAnchor, type MenuItem } from './Menu'

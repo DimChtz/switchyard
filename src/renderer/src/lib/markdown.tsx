@@ -1,5 +1,6 @@
 import React from 'react'
 import { Tooltip } from '../components/ui'
+import { shellCommands } from './shellCommands'
 
 /**
  * A small Markdown renderer for agents' messages and plans: headings, paragraphs, lists (and task
@@ -14,6 +15,47 @@ export interface MdOptions {
   onPath?: (path: string, line: number | null) => void
   /** A preview for a link or a path, shown on hover. */
   peek?: (what: { href: string } | { path: string; line: number | null }) => React.ReactNode
+  /** A shell block's "Run": in a new terminal (its commands, as written). */
+  onRunCode?: (code: string) => void
+  /** A code block's "Add to message": into the message being written. */
+  onUseCode?: (code: string, lang: string) => void
+}
+
+/** A code block, with Copy (and, where the reader can, Run in a terminal and Add to message) on hover. */
+function CodeBlock({ code, lang, options: o }: { code: string; lang: string; options: MdOptions }): React.JSX.Element {
+  const [copied, setCopied] = React.useState(false)
+  const run = o.onRunCode ? shellCommands(code, lang) : null
+  return (
+    <div className="md-codeblock">
+      <pre className="md-pre" data-lang={lang || undefined}>
+        <code>{code}</code>
+      </pre>
+      <div className="md-codebar">
+        {run ? (
+          <button type="button" className="md-codebtn" title={`Run in a new terminal:\n${run}`} onClick={() => o.onRunCode!(run)}>
+            ▶ Run
+          </button>
+        ) : null}
+        {o.onUseCode ? (
+          <button type="button" className="md-codebtn" title="Add it to the message you're writing" onClick={() => o.onUseCode!(code, lang)}>
+            Add to message
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={`md-codebtn${copied ? ' done' : ''}`}
+          title="Copy the code"
+          onClick={() => {
+            window.api.sys.copy(code)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1400)
+          }}
+        >
+          {copied ? '✓ Copied' : 'Copy'}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function peeked(o: MdOptions, what: { href: string } | { path: string; line: number | null }, el: React.ReactElement<React.HTMLAttributes<HTMLElement>>): React.ReactElement {
@@ -110,11 +152,7 @@ export function Markdown({ text, options = {}, style }: { text: string; options?
       i++
       while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++])
       i++
-      blocks.push(
-        <pre key={key} className="md-pre" data-lang={fence[2] || undefined}>
-          <code>{body.join('\n')}</code>
-        </pre>
-      )
+      blocks.push(<CodeBlock key={key} code={body.join('\n')} lang={fence[2] ?? ''} options={o} />)
       continue
     }
     if (!line.trim()) {

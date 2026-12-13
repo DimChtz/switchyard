@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { XIcon } from '../../components/ui'
 import { shallowEqual, useAppSelector, useDispatch } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
 import { agentShort, hasTools } from '../../lib/derive'
@@ -160,8 +161,8 @@ function CriterionRow({
         ) : null}
       </div>
       {hover && editing === null ? (
-        <span onClick={onDelete} title="Remove" style={{ font: '12px var(--font-mono)', color: 'var(--t5)', cursor: 'pointer', lineHeight: '19px' }}>
-          ×
+        <span onClick={onDelete} title="Remove" style={{ color: 'var(--t5)', cursor: 'pointer', height: 19, display: 'inline-flex', alignItems: 'center' }}>
+          <XIcon size={11} />
         </span>
       ) : null}
     </div>

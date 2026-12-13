@@ -1,4 +1,5 @@
 import { every } from '../lib/ticker'
+import { XIcon } from '../components/ui'
 import { useRenderCount } from '../lib/perf'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore, useDispatch, shallowEqual, useAppSelector, useGetState } from '../store/AppStore'
@@ -571,9 +572,7 @@ export function WorkspaceBody({ task, project, pane }: { task: Task; project: Pr
         </span>
         {pane ? (
           <IconButton title="Close this side (the other task stays)" onClick={pane.onClose}>
-            <svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-              <path d="M2 2l6 6M8 2l-6 6" />
-            </svg>
+            <XIcon />
           </IconButton>
         ) : null}
       </div>

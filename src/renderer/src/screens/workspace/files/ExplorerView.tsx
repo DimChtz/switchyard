@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import { shallowEqual, useAppSelector, useDispatch } from '../../../store/AppStore'
 import { useHover } from '../../../lib/useHover'
 import { fileIcon } from '../../../lib/fileLang'
@@ -11,7 +12,7 @@ import { Button, IconButton, Menu, TextInput, confirm, type MenuItem } from '../
 import { shortcut } from '../../../lib/shortcuts'
 import { errText } from '../../../lib/errors'
 import { isMac, keyLabel, revealLabel } from '../../../lib/keys'
-import { addShell, setDrag, startTabDrag, wsOpen } from '../../../lib/wsStore'
+import { addShell, closeTabRemembered, setDrag, startTabDrag, wsOpen } from '../../../lib/wsStore'
 import { useFiles } from './FilesContext'
 import { useChangesMaybe } from '../changes/ChangesContext'
 import { annotateImage, viewImage } from '../../../lib/imageViewer'
@@ -782,12 +783,12 @@ function OpenEditorRow({ o, many, active, dirty, taskId }: { o: { path: string; 
         <span
           onClick={(e) => {
             e.stopPropagation()
-            setLayout(taskId, (L) => closeTab(L, `file:${o.path}`, o.gid))
+            closeTabRemembered(taskId, `file:${o.path}`, o.gid)
           }}
           title={dirty ? 'Close (its unsaved edits are kept)' : 'Close'}
-          style={{ width: 14, textAlign: 'center', color: 'var(--t3)' }}
+          style={{ width: 16, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t3)' }}
         >
-          ×
+          <XIcon size={11} />
         </span>
       ) : dirty ? (
         <span title="Not saved" style={{ width: 14, textAlign: 'center', color: 'var(--c-amber)' }}>

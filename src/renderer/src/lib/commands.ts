@@ -1,4 +1,5 @@
 import { openBlankWeb } from './webTabs'
+import { reopenClosedTab } from './wsStore'
 import { handOff } from './agentSessions'
 import { askFork } from '../components/ForkTaskModal'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -250,6 +251,9 @@ export function useCommands(): { menus: MenuModel[]; run: (id: string) => void }
         }
         case 'reveal-worktree':
           if (worktree) window.api.sys.reveal(taskRoot(worktree)!).catch((err: unknown) => dispatch({ type: 'TOAST', text: errText(err) }))
+          return
+        case 'reopen-tab':
+          if (task && !reopenClosedTab(task.id)) dispatch({ type: 'TOAST', text: 'No closed tab to reopen.' })
           return
         case 'close-workspace':
           if (!task) return

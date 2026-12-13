@@ -19,8 +19,8 @@ import { agentSessionId } from '../../lib/agentControl'
 import { checkoutsOf, taskRoot } from '../../lib/multiRepo'
 import { baseOf } from '../../lib/stack'
 import { useWorkspaceRequest } from '../../lib/workspaceBus'
-import { activate, closeTab, focusGroup, groupsOf, splitGroup, type TabId, type ViewId, type Zone } from '../../lib/wsLayout'
-import { addShell, closeShell, getLayout, renameShell, setLayout, showInWorkspace, syncShells, useBars, useLayout, useShells, wsOpen } from '../../lib/wsStore'
+import { activate, focusGroup, groupsOf, splitGroup, type TabId, type ViewId, type Zone } from '../../lib/wsLayout'
+import { addShell, closeShell, closeTabRemembered, getLayout, renameShell, setLayout, showInWorkspace, syncShells, useBars, useLayout, useShells, wsOpen } from '../../lib/wsStore'
 import type { MenuItem } from '../../components/ui'
 import type { Project, ShellOption, Task } from '@shared/types'
 import { EditorArea, type AddItem, type TabMeta } from './layout/EditorArea'
@@ -210,7 +210,7 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
   /** Closing a tab in a group; a shell's process stops with it. */
   const close = (id: TabId, gid: string): void => {
     if (id.startsWith('shell:')) return closeShell(task.id, id.slice(6))
-    setLayout(task.id, (L) => closeTab(L, id, gid))
+    closeTabRemembered(task.id, id, gid)
   }
 
   const toastErr = (err: unknown): void => dispatch({ type: 'TOAST', text: errText(err) })

@@ -16,6 +16,7 @@ import { isStarted } from '@shared/scratch'
 import { columnName, wipLimit } from '../../lib/boardPrefs'
 import { statusOf, type BoardStatus, type Lane } from '../../lib/boardFilter'
 import { Card } from './Card'
+import { DRAG_TASKS, clearSelection } from '../../lib/boardSelection'
 
 /** A column's title, its count, and its action ("queue all", "archive"). */
 export function ColumnHead({ col, all, shown, filtering }: { col: BoardColumn; all: Task[]; shown: Task[]; filtering: boolean }): React.JSX.Element {
@@ -156,6 +157,40 @@ export function ColumnCell({
     await finishTask(task, project, prefsFor(state, project.id), dispatch, state.projects)
   }
 
+  /** Several cards dropped here: each the way one would go - and one question, one toast. */
+  const dropMany = async (tasks: Task[], before: string | null): Promise<void> => {
+    clearSelection()
+    const name = columnName(bp, col)
+    const here = tasks.filter((t) => t.col === col)
+    const moving = tasks.filter((t) => t.col !== col)
+    // Within the column: in their order, in front of where they were dropped.
+    if (here.length && manual) for (const t of here) if (t.id !== before) dispatch({ type: 'MOVE_TASK', id: t.id, col, before })
+    if (!moving.length) return
+    if (col === 'progress') {
+      const startable = moving.filter((t) => !isStarted(t) && !t.worktreePath)
+      if (startable.length) dispatch({ type: 'QUEUE_TASKS', taskIds: startable.map((t) => t.id) })
+      for (const t of moving.filter((t) => isStarted(t))) dispatch({ type: 'MOVE_TASK', id: t.id, col, before })
+      return
+    }
+    if (col === 'done') {
+      if (bp.confirmDone && !(await confirm({ title: `Move ${plural(moving.length, 'task')} to ${name}?`, body: 'Tasks with work in a worktree are merged (or go through their pull request) one after another.', confirmLabel: `Move to ${name}` }))) return
+      for (const t of moving) {
+        const project = state.projects.find((p) => p.id === t.projectId)
+        if (t.worktreePath) {
+          if (project) await finishFromBoard(t, project)
+        } else dispatch({ type: 'MOVE_TASK', id: t.id, col, before })
+      }
+      return
+    }
+    let moved = 0
+    for (const t of moving) {
+      if (col === 'review' && !(await reviewReady(t))) continue
+      dispatch({ type: 'MOVE_TASK', id: t.id, col, before })
+      moved++
+    }
+    dispatch({ type: 'TOAST', text: `${plural(moved, 'task')} moved to ${name}${moved < moving.length ? ` · ${moving.length - moved} stayed` : ''}.` })
+  }
+
   return (
     <div
       onDragOver={(e) => {
@@ -173,11 +208,24 @@ export function ColumnCell({
         e.preventDefault()
         setDragOver(false)
         setDropAt(null)
+        const at = placeAt(e.clientY)
+        const before = at === 'end' ? null : at
+        // Several picked cards, dragged together.
+        const many = e.dataTransfer.getData(DRAG_TASKS)
+        if (many) {
+          let ids: string[]
+          try {
+            ids = JSON.parse(many)
+          } catch {
+            ids = []
+          }
+          const tasks = ids.map((x) => state.tasks.find((t) => t.id === x)).filter((t): t is Task => !!t)
+          if (tasks.length) void dropMany(tasks, before)
+          return
+        }
         const id = e.dataTransfer.getData('text/plain')
         const task = state.tasks.find((t) => t.id === id)
         if (!task) return
-        const at = placeAt(e.clientY)
-        const before = at === 'end' ? null : at
         // Within its column: a new place, nothing else (a column sorted by something keeps its order).
         if (task.col === col) {
           if (!manual) dispatch({ type: 'TOAST', text: `${columnName(bp, col)} is sorted by ${SORT_LABEL[bp.columnSort]} - set "As dragged" in Settings → Board to order it by hand.` })

@@ -13,11 +13,11 @@ import { priceOf, type ModelPrice } from '@shared/usage'
 import { useUsage } from '../../lib/usage'
 import { preloadVoice, useVoice, voiceModelReady } from '../../lib/voice/voice'
 import { SOUND_NAMES, playSound, soundsOf } from '../../lib/sounds'
-import { Button, IconButton, TextArea as UITextArea } from '../../components/ui'
+import { Button, IconButton, TextArea as UITextArea, XIcon } from '../../components/ui'
 import { PORTS_PER_SLOT } from '@shared/worktreeEnv'
 import { DEFAULT_URL, PROVIDER_LABEL, type LocalModel, type LocalProvider } from '@shared/localModels'
 import { AGENTS, DEFAULT_PREFS } from '@shared/constants'
-import type { AgentKind, EditorOption, NoticeKind, Prefs, Project, ShellOption, SoundEvent, SoundName } from '@shared/types'
+import type { AgentKind, EditorOption, NoticeKind, Prefs, Project, ShellOption, SoundEvent, SoundName, TaskTemplate } from '@shared/types'
 import { DetectedFormatters } from './ProjectSettings'
 import { ColumnsEditor, Group, Head, MONO, PrefScope, type PrefScopeValue, ReadValue, Row, ScopePicker, Seg, Select, TextArea, TextField, Toggle, dollars } from './controls'
 
@@ -554,6 +554,7 @@ export function GlobalSettings({ section, scope, onScope }: { section: string; s
           <TextArea rows={5} value={(pf.quickReplies ?? DEFAULT_PREFS.quickReplies).join('\n')} onChange={(v) => set({ quickReplies: v.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 12) })} />
         </Row>
       </Group>
+      <TemplateSettings pf={pf} set={set} />
       <Group title="Notifications" note="System notifications show while Switchyard isn't the window in front.">
         {tog('Agent needs input', 'Waiting or failed agents raise a system notification', 'notifyInput')}
         {tog('Task ready for review', 'When an agent finishes or its tests pass', 'notifyDone')}
@@ -643,8 +644,8 @@ export function GlobalSettings({ section, scope, onScope }: { section: string; s
                 pf.mutedProjects.map((id) => (
                   <span key={id} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 24, padding: '0 4px 0 10px', border: '1px solid var(--bd-3)', borderRadius: 12, font: '12px var(--font-ui)', color: 'var(--t2)' }}>
                     {state.projects.find((p) => p.id === id)?.name ?? id}
-                    <span onClick={() => set({ mutedProjects: pf.mutedProjects.filter((x) => x !== id) })} title="Unmute" style={{ cursor: 'pointer', padding: '0 5px', color: 'var(--t4)' }}>
-                      ×
+                    <span onClick={() => set({ mutedProjects: pf.mutedProjects.filter((x) => x !== id) })} title="Unmute" style={{ cursor: 'pointer', padding: '0 5px', color: 'var(--t4)', display: 'inline-flex' }}>
+                      <XIcon size={10} strokeWidth={1.5} />
                     </span>
                   </span>
                 ))
@@ -875,6 +876,42 @@ const SOUND_EVENTS: [SoundEvent, string, string][] = [
 ]
 
 /** Settings → General → Sounds: on or off, how loud, when, and which sound for what. */
+/** Settings → General → Task templates: each one's name, description outline and acceptance criteria. */
+function TemplateSettings({ pf, set }: { pf: Prefs; set: (patch: Partial<Prefs>) => void }): React.JSX.Element {
+  const list = pf.taskTemplates ?? DEFAULT_PREFS.taskTemplates
+  const put = (i: number, patch: Partial<TaskTemplate>): void => set({ taskTemplates: list.map((t, k) => (k === i ? { ...t, ...patch } : t)) })
+  return (
+    <Group title="Task templates" note="Offered in a task's editor while its description is empty. A project can have its own - in its shared settings, for the whole team.">
+      {list.map((t, i) => (
+        <Row key={i} k="taskTemplates" label={t.name || 'Untitled'} sub={`${t.criteria.length} acceptance criteri${t.criteria.length === 1 ? 'on' : 'a'}`}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <TextField value={t.name} placeholder="Name" onChange={(v) => put(i, { name: v.trim() })} />
+            </div>
+            <Button size="sm" variant="ghost" title="Remove this template" onClick={() => set({ taskTemplates: list.filter((_, k) => k !== i) })}>
+              Remove
+            </Button>
+          </div>
+          <TextArea rows={5} value={t.desc} placeholder="The description's outline (Markdown)" onChange={(v) => put(i, { desc: v })} />
+          <TextArea rows={3} value={t.criteria.join('\n')} placeholder="Acceptance criteria, one per line" onChange={(v) => put(i, { criteria: v.split('\n').map((l) => l.trim()).filter(Boolean) })} />
+        </Row>
+      ))}
+      <Row k="taskTemplates" label="Add a template">
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+          {pf.taskTemplates && JSON.stringify(pf.taskTemplates) !== JSON.stringify(DEFAULT_PREFS.taskTemplates) ? (
+            <Button size="sm" variant="ghost" onClick={() => set({ taskTemplates: DEFAULT_PREFS.taskTemplates })}>
+              Back to the usual ones
+            </Button>
+          ) : null}
+          <Button size="sm" onClick={() => set({ taskTemplates: [...list, { name: 'New template', desc: '', criteria: [] }] })}>
+            Add
+          </Button>
+        </div>
+      </Row>
+    </Group>
+  )
+}
+
 function SoundSettings({ pf, set }: { pf: Prefs; set: (patch: Partial<Prefs>) => void }): React.JSX.Element {
   const chosen = soundsOf(pf)
   const volume = pf.soundVolume ?? DEFAULT_PREFS.soundVolume

@@ -848,6 +848,13 @@ export interface BrowsePlace {
 export type SoundEvent = 'done' | 'asks' | 'failed' | 'merged'
 export type SoundName = 'chime' | 'bell' | 'pop' | 'blip' | 'knock' | 'low' | 'rise' | 'off'
 
+/** A task's starting point: its description's outline, and what done means. */
+export interface TaskTemplate {
+  name: string
+  desc: string
+  criteria: string[]
+}
+
 /** Claude Code's permission modes (--permission-mode; Shift+Tab while it runs). */
 export type PermMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypassPermissions' | 'dontAsk'
 
@@ -863,6 +870,8 @@ export interface Prefs {
   sound: boolean
   /** Buttons under the agent's answer in the conversation: each sends its text (a project can have its own). */
   quickReplies: string[]
+  /** Offered when a task's description is empty: an outline and acceptance criteria (a project can have its own). */
+  taskTemplates: TaskTemplate[]
   /** How many agents need you, on the app's icon. */
   badge: boolean
   /** The taskbar button flashes (the dock icon bounces) when an agent starts needing you. */

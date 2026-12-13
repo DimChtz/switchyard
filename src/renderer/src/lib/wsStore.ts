@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { ShellOption } from '@shared/types'
-import { closeWhere, defaultLayout, groupsOf, openBeside, openTab, readBars, readLayout, renameTabs, showView, type Layout, type SideBars, type TabId, type ViewId, type Zone } from './wsLayout'
+import { closeTab, closeWhere, defaultLayout, dropTab, groupsOf, openBeside, openTab, readBars, readLayout, renameTabs, showView, type Layout, type SideBars, type TabId, type ViewId, type Zone } from './wsLayout'
 import { shellPrefix } from './agentControl'
 
 /**
@@ -118,6 +118,37 @@ export function forgetLayout(taskId: string): void {
 }
 
 /** Shows a tab in a task's workspace (opening it in the focused group when it isn't open). */
+// The tabs closed in each task's workspace, the last one last (Ctrl+Shift+T opens it again).
+const closedTabs = new Map<string, { id: TabId; gid: string; next: TabId | null }[]>()
+
+/** Closes a tab in a group and remembers it, to open again (a terminal's tab isn't: its shell is gone). */
+export function closeTabRemembered(taskId: string, id: TabId, gid: string): void {
+  if (!id.startsWith('shell:')) {
+    const list = (closedTabs.get(taskId) ?? []).filter((x) => x.id !== id)
+    // (And the tab after it: it opens again in its place.)
+    const tabs = groupsOf(getLayout(taskId).root).find((g) => g.g === gid)?.tabs ?? []
+    closedTabs.set(taskId, [...list, { id, gid, next: tabs[tabs.indexOf(id) + 1] ?? null }].slice(-30))
+  }
+  setLayout(taskId, (L) => closeTab(L, id, gid))
+}
+
+/** Opens the tab closed last that isn't open again - in its group, when that's still there. False: none. */
+export function reopenClosedTab(taskId: string): boolean {
+  const list = closedTabs.get(taskId) ?? []
+  const L = getLayout(taskId)
+  const groups = groupsOf(L.root)
+  const open = new Set(groups.flatMap((g) => g.tabs))
+  while (list.length) {
+    const last = list.pop()!
+    if (open.has(last.id)) continue
+    const group = groups.find((g) => g.g === last.gid)
+    if (group) setLayout(taskId, (l) => dropTab(l, last.id, null, group.g, 'bar', last.next && group.tabs.includes(last.next) ? last.next : null))
+    else wsOpen(taskId, last.id)
+    return true
+  }
+  return false
+}
+
 export function wsOpen(taskId: string, id: TabId, inGroup?: string): void {
   setLayout(taskId, (L) => openTab(L, id, inGroup))
 }

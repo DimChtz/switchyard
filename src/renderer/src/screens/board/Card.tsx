@@ -1,5 +1,5 @@
 import { useRenderCount } from '../../lib/perf'
-import { clearSelection, selectRange, toggleSelect, useIsSelected } from '../../lib/boardSelection'
+import { DRAG_TASKS, clearSelection, dragLabel, selectRange, selection, toggleSelect, useIsSelected } from '../../lib/boardSelection'
 import React, { useEffect, useRef, useState } from 'react'
 import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../store/AppStore'
 import { useHover } from '../../lib/useHover'
@@ -147,6 +147,13 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
       data-card-id={task.id}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', task.id)
+        // A picked card takes the others picked with it (in the order the board shows them).
+        const picked = selection()
+        if (picked.size > 1 && picked.has(task.id)) {
+          const ids = [...document.querySelectorAll<HTMLElement>('[data-card-id]')].map((el) => el.dataset.cardId ?? '').filter((id) => picked.has(id))
+          e.dataTransfer.setData(DRAG_TASKS, JSON.stringify(ids))
+          dragLabel(e.dataTransfer, `${ids.length} tasks`)
+        }
       }}
       onClick={(e) => {
         // Ctrl/⌘+click picks it (with others), Shift+click the cards between; a plain click lets them go.

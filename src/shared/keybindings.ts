@@ -70,6 +70,7 @@ export function keyCommands(mac: boolean): KeyCommand[] {
     { id: 'open-editor', title: 'Open in external editor', category: 'File', key: `${mod}+shift+e`, when: '!workspace' },
     { id: 'reveal-worktree', title: 'Reveal worktree in the file manager', category: 'File' },
     { id: 'close-workspace', title: 'Close workspace', category: 'File', key: `${mod}+w`, when: notInTerminal },
+    { id: 'reopen-tab', title: 'Reopen closed tab', category: 'Workspace', key: `${mod}+shift+t`, when: 'workspace' },
     { id: 'find', title: 'Find… (command palette)', category: 'Edit', key: `${mod}+k` },
     { id: 'quick-open', title: 'Go to file…', category: 'Edit', key: `${mod}+p` },
     // (Ctrl+E is end-of-line in a Windows/Linux shell.)

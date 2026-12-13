@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { XIcon } from './ui'
 import { useAppStore } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
 import { busyAgents } from '../lib/derive'
@@ -465,8 +466,8 @@ function RepoPicker({ task, project, agentName }: { task: Task; project: Project
 
 function HoverX({ onClick }: { onClick: () => void }): React.JSX.Element {
   return (
-    <HoverSpan onClick={onClick} title="Remove" style={{ color: 'var(--t3)', padding: '0 4px', borderRadius: 4, cursor: 'pointer', fontFamily: 'var(--font-ui)' }} hover={{ color: 'var(--t1)', background: 'color-mix(in srgb, var(--ov) 8%, transparent)' }}>
-      ×
+    <HoverSpan onClick={onClick} title="Remove" style={{ color: 'var(--t3)', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, cursor: 'pointer' }} hover={{ color: 'var(--t1)', background: 'color-mix(in srgb, var(--ov) 8%, transparent)' }}>
+      <XIcon size={11} />
     </HoverSpan>
   )
 }

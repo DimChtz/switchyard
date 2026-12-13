@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { XIcon } from '../../components/ui'
 import { Button, IconButton, Segmented, SectionLabel, Select as MenuSelect, TextArea as UITextArea, TextInput, Toggle as UIToggle } from '../../components/ui'
 import { APP_PREF_KEYS, COLUMN_LABEL, COLUMN_ORDER } from '@shared/constants'
 import type { Prefs, Project, SavedCommand } from '@shared/types'
@@ -232,7 +233,7 @@ export function SavedCommands({ value, onChange }: { value: SavedCommand[]; onCh
           <TextField value={c.name} placeholder="name" onChange={(name) => set(rows.map((r, j) => (j === i ? { ...r, name } : r)))} />
           <TextField value={c.cmd} placeholder="npm run lint" onChange={(cmd) => set(rows.map((r, j) => (j === i ? { ...r, cmd } : r)))} />
           <IconButton title="Remove" onClick={() => set(rows.filter((_, j) => j !== i))}>
-            ×
+            <XIcon />
           </IconButton>
         </div>
       ))}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { XIcon } from './ui'
 import { useAppStore } from '../store/AppStore'
 import { cancelVoice, toggleVoice, useVoice, type VoiceOptions } from '../lib/voice/voice'
 import { shortcut } from '../lib/shortcuts'
@@ -88,8 +89,8 @@ export function VoiceIndicator(): React.JSX.Element | null {
       <span style={{ font: '11px var(--font-mono)', color: 'var(--t4)' }}>
         {v.phase === 'listening' ? `${key ? `${key} stop · ` : ''}Esc cancel` : 'Esc cancel'}
       </span>
-      <span onClick={cancelVoice} title="Cancel" style={{ cursor: 'pointer', color: 'var(--t3)' }}>
-        ✕
+      <span onClick={cancelVoice} title="Cancel" style={{ cursor: 'pointer', color: 'var(--t3)', display: 'inline-flex' }}>
+        <XIcon size={11} />
       </span>
     </div>
   )

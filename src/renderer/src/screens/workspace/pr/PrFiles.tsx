@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { XIcon } from '../../../components/ui'
 import { Chevron } from '../../../components/ui'
 import type { DiffLine, FileDiff, PrFull, Task } from '@shared/types'
 import { Button } from '../../../components/ui'
@@ -312,7 +313,7 @@ function InlineDiff({ diff, loading, error, pr, task, threads, pending, busy, ac
                       <span style={{ font: '500 10.5px var(--font-ui)', color: 'var(--c-amber)', flex: 'none', marginTop: 2 }}>PENDING</span>
                       <span style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{p.body}</span>
                       <Icon title="Remove it from your review" onClick={() => removePending(pr.url, p.id)}>
-                        ×
+                        <XIcon />
                       </Icon>
                     </div>
                   ))}

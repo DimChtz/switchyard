@@ -94,7 +94,8 @@ export function WebTab({ tabId, task, visible }: { tabId: string; task: Task; vi
           placeholder="Search or type a web address"
           onChange={(e) => setAddress(e.target.value)}
           onKeyDown={(e) => {
-            e.stopPropagation()
+            // Typing stays in the bar; the app's Ctrl/⌘ shortcuts (reopen a tab, the palette…) still work.
+            if (!e.ctrlKey && !e.metaKey) e.stopPropagation()
             if (e.key === 'Enter') go(address)
             if (e.key === 'Escape') {
               setAddress(current())
