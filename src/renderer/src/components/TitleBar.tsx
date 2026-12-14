@@ -1,51 +1,19 @@
 import React, { useRef, useState } from 'react'
-import { useAppSelector, useDispatch } from '../store/AppStore'
+import { useAppSelector } from '../store/AppStore'
 import { isMac, keyLabel } from '../lib/commands'
 import { Menu, type MenuItem } from './ui'
 import type { MenuEntry, MenuModel } from '@shared/types'
-import { canGo } from '../store/history'
-import { inParens, shortcut } from '../lib/shortcuts'
+import { inParens } from '../lib/shortcuts'
+import { TitleNav } from './TitleNav'
 import { useHover } from '../lib/useHover'
 import { useSidebarMini } from '../lib/sidebarMini'
 import { LayoutButtons } from '../screens/workspace/layout/LayoutButtons'
 
-const VIEW_TITLE: Record<string, string> = {
-  dashboard: 'Projects',
-  board: 'Board',
-  agents: 'Agents',
-  worktrees: 'Worktrees',
-  workspace: 'Workspace',
-  settings: 'Settings',
-  notes: 'Notes',
-  usage: 'Usage',
-  team: 'Team',
-  inbox: 'Inbox',
-  summary: 'Summary',
-  map: 'Map',
-  prs: 'Pull requests',
-  processes: 'Processes',
-  ask: 'Ask the repo'
-}
-
 function TitleBarImpl({ menus, run }: { menus: MenuModel[]; run: (id: string) => void }): React.JSX.Element {
   // (Only what it shows: a task's activity doesn't re-render the title bar.)
-  const dispatch = useDispatch()
   const view = useAppSelector((s) => s.view)
   const zen = useAppSelector((s) => s.zen)
   const workspaceTaskId = useAppSelector((s) => (s.view === 'workspace' ? s.taskId : null))
-  const canBack = useAppSelector((s) => canGo(s, -1))
-  const canForward = useAppSelector((s) => canGo(s, 1))
-  const title = useAppSelector((s) => {
-    if (s.view === 'workspace' && s.taskId) {
-      const t = s.tasks.find((x) => x.id === s.taskId)
-      if (t) return t.title
-    }
-    if (s.view === 'board' && s.projectId) {
-      const p = s.projects.find((x) => x.id === s.projectId)
-      if (p) return p.name
-    }
-    return VIEW_TITLE[s.view] ?? ''
-  })
   const sidebarMini = useSidebarMini()
   const [open, setOpen] = useState<number | null>(null)
   // Moved to with ← / →: the first item is highlighted, as in a native menu bar.
@@ -112,15 +80,8 @@ function TitleBarImpl({ menus, run }: { menus: MenuModel[]; run: (id: string) =>
             ))}
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <div style={{ display: 'flex', gap: 2, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            <NavButton dir={-1} enabled={canBack} title={`Go back${inParens('go-back')}`} onClick={() => run('go-back')} />
-            <NavButton dir={1} enabled={canForward} title={`Go forward${inParens('go-forward')}`} onClick={() => run('go-forward')} />
-          </div>
-          <CommandCenter title={title} onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })} />
-          {/* As wide as the buttons, so the box stays in the middle. */}
-          <span style={{ width: 46, flex: 'none' }} />
-        </div>
+        {/* Where you are and where you can go: back and forward, the project and task (each a switcher), search. */}
+        <TitleNav run={run} />
         <div style={{ justifySelf: 'end', display: 'flex', alignItems: 'center', gap: 1, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
           {workspaceTaskId && view === 'workspace' && !zen ? <LayoutButtons taskId={workspaceTaskId} /> : null}
           <BarIcon title={`Toggle sidebar${inParens('toggle-sidebar')}`} onClick={() => run('toggle-sidebar')}>
@@ -133,47 +94,6 @@ function TitleBarImpl({ menus, run }: { menus: MenuModel[]; run: (id: string) =>
       {/* Clicking anywhere else closes an open menu. */}
       {open !== null ? <div onMouseDown={() => setOpen(null)} style={{ position: 'absolute', inset: 0, zIndex: 45 }} /> : null}
     </>
-  )
-}
-
-/** VS Code's command center: where you are, and a click (or ⌘K) to search or run anything. */
-function CommandCenter({ title, onClick }: { title: string; onClick: () => void }): React.JSX.Element {
-  const [hover, hoverProps] = useHover()
-  const key = shortcut('find')
-  return (
-    <div
-      onClick={onClick}
-      title={`Search tasks, files and commands${key ? ` (${key})` : ''}`}
-      {...hoverProps}
-      style={
-        {
-          width: 'clamp(240px, 38vw, 560px)',
-          height: 24,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          padding: '0 10px',
-          boxSizing: 'border-box',
-          borderRadius: 6,
-          border: `1px solid ${hover ? 'var(--bd-5)' : 'var(--bd-3)'}`,
-          background: hover ? 'color-mix(in srgb, var(--ov) 7%, transparent)' : 'color-mix(in srgb, var(--ov) 4%, transparent)',
-          color: hover ? 'var(--t1)' : 'var(--t2)',
-          font: '12px var(--font-ui)',
-          cursor: 'pointer',
-          userSelect: 'none',
-          minWidth: 0,
-          WebkitAppRegion: 'no-drag'
-        } as React.CSSProperties
-      }
-    >
-      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ flex: 'none', opacity: 0.8 }}>
-        <circle cx="6" cy="6" r="4" />
-        <path d="M9 9l3.5 3.5" />
-      </svg>
-      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{title}</span>
-      {key ? <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', flex: 'none' }}>{key}</span> : null}
-    </div>
   )
 }
 
@@ -192,39 +112,6 @@ export function BarIcon({ title, onClick, dim, children }: { title: string; onCl
         {children}
       </svg>
     </span>
-  )
-}
-
-/** ← or → (as VS Code's title bar): back to the place before, or forward again. */
-function NavButton({ dir, enabled, title, onClick }: { dir: -1 | 1; enabled: boolean; title: string; onClick: () => void }): React.JSX.Element {
-  const [hover, setHover] = useState(false)
-  const on = hover && enabled
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      disabled={!enabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        width: 22,
-        height: 22,
-        borderRadius: 4,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: !enabled ? 'var(--t5)' : on ? 'var(--t1)' : 'var(--t3)',
-        background: on ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent',
-        cursor: enabled ? 'pointer' : 'default'
-      }}
-    >
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-        {dir < 0 ? <path d="M11.5 7H2.5M6 3.5 2.5 7 6 10.5" /> : <path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" />}
-      </svg>
-    </button>
   )
 }
 

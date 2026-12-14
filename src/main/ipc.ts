@@ -21,7 +21,7 @@ import * as repos from './services/repos'
 import * as system from './services/system'
 import * as hooks from './services/hooks'
 import * as transcript from './services/transcript'
-import { conversationFor, insightFor, searchConversations } from './services/agentInsightTask'
+import { conversationEarlierFor, conversationFor, insightFor, searchConversations } from './services/agentInsightTask'
 import { cancelQuick, runQuick, type QuickRun } from './services/quickAgent'
 import { prAct, prCheckLog, prDiff, prFull, prOptions } from './services/prPage'
 import { forkClaudeSession, handoffFile, handoffReady } from './services/agentHandoff'
@@ -340,6 +340,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.agentsTranscript, (_e, path: string) => transcript.summarize(path))
   ipcMain.handle(IPC.agentsInsight, (_e, taskId: string) => insightFor(taskId))
   ipcMain.handle(IPC.agentsConversation, (_e, taskId: string) => conversationFor(taskId))
+  ipcMain.handle(IPC.agentsConversationEarlier, (_e, taskId: string, from: number, count: number) => conversationEarlierFor(taskId, from, count))
   ipcMain.handle(IPC.agentsSearchConversations, (_e, query: string) => searchConversations(String(query ?? '').slice(0, 200)))
   ipcMain.handle(IPC.quickRun, (e, r: QuickRun) => runQuick(r, e.sender))
   ipcMain.on(IPC.quickCancel, (_e, id: string) => cancelQuick(id))

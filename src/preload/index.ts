@@ -77,7 +77,7 @@ import type {
   RewindResult,
   Task,
   UpdateState,
-  WorktreeStatus, AgentInsight, Conversation, ConvHit, RepeatRule, SatelliteSpec, PrFull, PrAction, PrCheckLog } from '@shared/types'
+  WorktreeStatus, AgentInsight, Conversation, ConvHit, ConvItem, RepeatRule, SatelliteSpec, PrFull, PrAction, PrCheckLog } from '@shared/types'
 
 // In development, every call to the main process is timed (window.api.perf, and slow ones logged).
 const DEV = !!process.env['ELECTRON_RENDERER_URL']
@@ -775,6 +775,8 @@ const api = {
     /** The task's agent's to-dos, plan, context window and artifacts (Claude Code, Codex); null otherwise. */
     insight: (taskId: string): Promise<AgentInsight | null> => invoke(IPC.agentsInsight, taskId),
     conversation: (taskId: string): Promise<Conversation | null> => invoke(IPC.agentsConversation, taskId),
+    /** The entries before index `from` (oldest 0) - `count` of them - for the conversation view's "Load earlier". */
+    conversationEarlier: (taskId: string, from: number, count: number): Promise<ConvItem[]> => invoke(IPC.agentsConversationEarlier, taskId, from, count),
     /** Every task's conversation searched for all of the words, newest first. */
     searchConversations: (query: string): Promise<ConvHit[]> => invoke(IPC.agentsSearchConversations, query),
     /** A quick read-only run (draft a task, split one, Ask the repo): its answer, and what it's doing as it goes. */

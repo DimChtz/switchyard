@@ -552,10 +552,17 @@ export type ConvItem =
       diff: string | null
       /** The agent asking you (Claude Code's AskUserQuestion): its questions and their options. */
       questions?: AgentQuestion[]
+      /** A subagent (Task / Agent): what it was asked, and how many steps it has taken so far. */
+      sub?: { type: string; prompt: string; steps: number; last: string | null }
     }
   | { kind: 'plan'; id: string; at: number; text: string }
   | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }
-  | { kind: 'compact'; id: string; at: number }
+  /** The context was compacted - with the summary it kept, when the log has it. */
+  | { kind: 'compact'; id: string; at: number; summary?: string | null }
+  /** What it thought before answering (its thinking, or Codex's reasoning summary). */
+  | { kind: 'thinking'; id: string; at: number; text: string }
+  /** Something that happened to the turn: you interrupted it, or the API failed (rate limit, overloaded…). */
+  | { kind: 'note'; id: string; at: number; tone: 'interrupt' | 'error'; text: string }
   /** A slash command you ran (/model, /effort…), and what it said back. */
   | { kind: 'command'; id: string; at: number; text: string; output: string | null }
 

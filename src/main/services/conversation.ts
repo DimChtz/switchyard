@@ -23,6 +23,8 @@ interface Parsed {
   /** Tool calls waiting for their result (tool_use / call id → the item). */
   tools: Map<string, Extract<ConvItem, { kind: 'tool' }>>
   seq: number
+  /** The ids given out (an id is never given twice: the view keys its rows by them). */
+  used: Set<string>
   /** Keep every entry (the search index takes them as they come). */
   noTrim?: boolean
 }
@@ -30,10 +32,18 @@ interface Parsed {
 const cache = new Map<string, Parsed>()
 
 function fresh(kind: Parsed['kind']): Parsed {
-  return { kind, offset: 0, rest: '', items: [], total: 0, tools: new Map(), seq: 0 }
+  return { kind, offset: 0, rest: '', items: [], total: 0, tools: new Map(), seq: 0, used: new Set() }
+}
+
+/** `want`, or - given out before - a new one made from it. */
+function uniqueId(p: Parsed, want: string): string {
+  const id = p.used.has(want) ? `${want}.${p.seq++}` : want
+  p.used.add(id)
+  return id
 }
 
 function push(p: Parsed, item: ConvItem): void {
+  p.used.add(item.id)
   p.items.push(item)
   p.total++
   if (!p.noTrim && p.items.length > KEEP * 1.5) p.items = p.items.slice(-KEEP)
@@ -49,9 +59,59 @@ function textOf(c: unknown): string {
 
 const cut = (s: string, n = OUTPUT_MAX): string => (s.length > n ? `${s.slice(0, n)}\n…` : s)
 
-/** An edit as -/+ lines (the first few). */
-function diffOf(before: string[], after: string[]): string | null {
-  const out = [...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]
+/** Lines kept around a change, for where it is. */
+const CONTEXT = 2
+
+/**
+ * An edit as a real line diff: the lines it removed ("-"), added ("+") and a couple around them (" "),
+ * "…" where unchanged ones were left out - and how many it really added and removed (not the whole
+ * old and new text an Edit carries). Too big to compare: everything old out, everything new in.
+ */
+export function lineDiff(a: string[], b: string[]): { lines: string[]; added: number; removed: number } {
+  // (The common start and end first: an Edit's text is mostly the same.)
+  let pre = 0
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++
+  let post = 0
+  while (post < a.length - pre && post < b.length - pre && a[a.length - 1 - post] === b[b.length - 1 - post]) post++
+  const x = a.slice(pre, a.length - post)
+  const y = b.slice(pre, b.length - post)
+  const ops: string[] = []
+  if (x.length * y.length > 250_000) ops.push(...x.map((l) => `-${l}`), ...y.map((l) => `+${l}`))
+  else {
+    // Longest common subsequence, then walked from the start.
+    const n = x.length
+    const m = y.length
+    const L: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
+    let i = 0
+    let j = 0
+    while (i < n || j < m) {
+      if (i < n && j < m && x[i] === y[j]) {
+        ops.push(` ${x[i]}`)
+        i++
+        j++
+      } else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) ops.push(`-${x[i++]}`)
+      else ops.push(`+${y[j++]}`)
+    }
+  }
+  const all = [...a.slice(0, pre).map((l) => ` ${l}`), ...ops, ...a.slice(a.length - post).map((l) => ` ${l}`)]
+  const added = all.filter((l) => l[0] === '+').length
+  const removed = all.filter((l) => l[0] === '-').length
+  // Unchanged lines more than CONTEXT away from a change: left out ("…" once for each run).
+  const near = all.map((l, k) => l[0] !== ' ' || all.slice(Math.max(0, k - CONTEXT), k + CONTEXT + 1).some((o) => o[0] !== ' '))
+  const lines: string[] = []
+  all.forEach((l, k) => {
+    if (near[k]) lines.push(l)
+    else if (lines[lines.length - 1] !== '…') lines.push('…')
+  })
+  if (lines[0] === '…') lines.shift()
+  if (lines[lines.length - 1] === '…') lines.pop()
+  return { lines, added, removed }
+}
+
+/** An edit as -/+ lines (and a few around them), cut short. */
+function diffOf(d: { lines: string[] }): string | null {
+  const out = d.lines
   if (!out.length) return null
   return out.length > DIFF_MAX ? `${out.slice(0, DIFF_MAX).join('\n')}\n… ${out.length - DIFF_MAX} more lines` : out.join('\n')
 }
@@ -64,36 +124,29 @@ export function toolItem(id: string, at: number, name: string, input: Record<str
   let added = 0
   let removed = 0
   let diff: string | null = null
-  if (name === 'Edit') {
-    const a = lines(s('old_string'))
-    const b = lines(s('new_string'))
-    removed = a.length
-    added = b.length
-    diff = diffOf(a, b)
-  } else if (name === 'MultiEdit' && Array.isArray(input.edits)) {
-    const a: string[] = []
-    const b: string[] = []
-    for (const e of input.edits as { old_string?: string; new_string?: string }[]) {
-      a.push(...lines(e.old_string))
-      b.push(...lines(e.new_string))
-    }
-    removed = a.length
-    added = b.length
-    diff = diffOf(a, b)
+  const edits: { old_string?: string; new_string?: string }[] =
+    name === 'Edit' ? [{ old_string: s('old_string'), new_string: s('new_string') }] : name === 'MultiEdit' && Array.isArray(input.edits) ? (input.edits as { old_string?: string; new_string?: string }[]) : []
+  if (edits.length) {
+    const parts = edits.map((e) => lineDiff(lines(e.old_string), lines(e.new_string)))
+    added = parts.reduce((n, d) => n + d.added, 0)
+    removed = parts.reduce((n, d) => n + d.removed, 0)
+    diff = diffOf({ lines: parts.flatMap((d, k) => (k ? ['…', ...d.lines] : d.lines)) })
   } else if (name === 'Write') {
     const b = lines(s('content'))
     added = b.length
-    diff = diffOf([], b)
+    diff = diffOf({ lines: b.map((l) => `+${l}`) })
   }
   const command = s('command') || s('pattern') || s('query') || s('url') || null
-  return { kind: 'tool', id, at, name, what: describeTool(name, input), file, added, removed, command, status: 'running', output: null, diff }
+  const item: Extract<ConvItem, { kind: 'tool' }> = { kind: 'tool', id, at, name, what: describeTool(name, input), file, added, removed, command, status: 'running', output: null, diff }
+  if (name === 'Task' || name === 'Agent') item.sub = { type: s('subagent_type') || 'general-purpose', prompt: s('prompt'), steps: 0, last: null }
+  return item
 }
 
 function todoStatus(s: unknown): InsightTodo['status'] {
   return s === 'completed' || s === 'done' ? 'completed' : s === 'in_progress' || s === 'in-progress' || s === 'active' ? 'in_progress' : 'pending'
 }
 
-type Block = { type?: string; name?: string; id?: string; input?: Record<string, unknown>; tool_use_id?: string; content?: unknown; text?: string; is_error?: boolean }
+type Block = { type?: string; name?: string; id?: string; input?: Record<string, unknown>; tool_use_id?: string; content?: unknown; text?: string; thinking?: string; is_error?: boolean }
 
 /** A user message's text as you typed it: a slash command's name, not its wrapping tags; Claude Code's own notes left out. */
 function userText(raw: string): string | null {
@@ -126,11 +179,25 @@ export function questionsOf(input: Record<string, unknown>): AgentQuestion[] {
     }))
 }
 
+/** A subagent's own step (a sidechain line): counted on the subagent's entry - its latest tool call shown. */
+function sideStep(p: Parsed, line: Record<string, unknown>): void {
+  if (line.type !== 'assistant') return
+  const msg = line.message as { content?: unknown } | undefined
+  const uses = ((Array.isArray(msg?.content) ? msg.content : []) as Block[]).filter((b) => b.type === 'tool_use' && b.name)
+  if (!uses.length) return
+  const sub = [...p.tools.values()].reverse().find((t) => t.sub)
+  if (!sub?.sub) return
+  sub.sub.steps += uses.length
+  const b = uses[uses.length - 1]
+  sub.sub.last = describeTool(b.name!, b.input ?? {})
+}
+
 /** One line of a Claude Code transcript. */
 export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
-  if (line.isSidechain || line.isMeta) return
+  if (line.isSidechain) return sideStep(p, line)
+  if (line.isMeta) return
   const at = Date.parse(String(line.timestamp ?? '')) || 0
-  if (line.type === 'system' && line.subtype === 'compact_boundary') return push(p, { kind: 'compact', id: `c${p.seq++}`, at })
+  if (line.type === 'system' && line.subtype === 'compact_boundary') return push(p, { kind: 'compact', id: `c${p.seq++}`, at, summary: null })
   // A message you sent while it worked: Claude Code hands it over mid-turn, logged as a queued command
   // (not a user message) - its text, or its blocks with images.
   const att = line.attachment as { type?: string; commandMode?: string; prompt?: unknown } | undefined
@@ -152,7 +219,18 @@ export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
   const msg = line.message as { id?: string; content?: unknown } | undefined
   if (!msg) return
   if (line.type === 'user') {
-    if (line.isCompactSummary) return
+    if (line.isCompactSummary) {
+      // The summary it kept: on the compaction it came from.
+      const c = [...p.items].reverse().find((i): i is Extract<ConvItem, { kind: 'compact' }> => i.kind === 'compact')
+      const text = textOf(msg.content).trim()
+      if (c && text && !c.summary) c.summary = cut(text, 20_000)
+      return
+    }
+    // You stopped it (Esc): a quiet line where it happened.
+    if (/^\[Request interrupted by user/.test(textOf(msg.content).trim())) {
+      push(p, { kind: 'note', id: `n${p.seq++}`, at, tone: 'interrupt', text: /for tool use/.test(textOf(msg.content)) ? 'You stopped it while it was using a tool' : 'You stopped it' })
+      return
+    }
     if (typeof msg.content === 'string') {
       // A slash command you ran: its own entry - and what it said back, on it.
       if (/<command-name>/.test(msg.content)) {
@@ -192,12 +270,22 @@ export function claudeLine(p: Parsed, line: Record<string, unknown>): void {
     return
   }
   if (line.type !== 'assistant') return
+  // The API failed (rate limit, overloaded, a bad request…): Claude Code logs it as its answer.
+  if (line.isApiErrorMessage) {
+    const text = textOf(msg.content).trim()
+    if (text) push(p, { kind: 'note', id: `n${p.seq++}`, at, tone: 'error', text: cut(text, 600) })
+    return
+  }
   for (const b of (Array.isArray(msg.content) ? msg.content : []) as Block[]) {
-    if (b.type === 'text' && b.text?.trim()) {
+    if (b.type === 'thinking' && typeof b.thinking === 'string' && b.thinking.trim()) {
+      const last = p.items[p.items.length - 1]
+      if (last?.kind === 'thinking' && msg.id && (last.id === `h${msg.id}` || last.id.startsWith(`h${msg.id}.`))) last.text += `\n\n${b.thinking.trim()}`
+      else push(p, { kind: 'thinking', id: uniqueId(p, `h${msg.id ?? p.seq++}`), at, text: b.thinking.trim() })
+    } else if (b.type === 'text' && b.text?.trim()) {
       // A message's blocks come as separate lines: text right after text is one answer.
       const last = p.items[p.items.length - 1]
-      if (last?.kind === 'assistant' && last.id === `a${msg.id}`) last.text += `\n\n${b.text.trim()}`
-      else push(p, { kind: 'assistant', id: `a${msg.id ?? p.seq++}`, at, text: b.text.trim() })
+      if (last?.kind === 'assistant' && msg.id && (last.id === `a${msg.id}` || last.id.startsWith(`a${msg.id}.`))) last.text += `\n\n${b.text.trim()}`
+      else push(p, { kind: 'assistant', id: uniqueId(p, `a${msg.id ?? p.seq++}`), at, text: b.text.trim() })
     } else if (b.type === 'tool_use' && b.name) {
       const input = b.input ?? {}
       if (b.name === 'TodoWrite' && Array.isArray(input.todos)) {
@@ -241,9 +329,24 @@ function patchItem(id: string, at: number, patch: string): Extract<ConvItem, { k
 
 /** One line of a Codex rollout log. */
 export function codexLine(p: Parsed, line: Record<string, unknown>): void {
-  if (line.type !== 'response_item') return
   const pl = (line.payload ?? {}) as Record<string, unknown>
   const at = Date.parse(String(line.timestamp ?? '')) || 0
+  // Its events: a turn you stopped, an error.
+  if (line.type === 'event_msg') {
+    if (pl.type === 'turn_aborted') push(p, { kind: 'note', id: `n${p.seq++}`, at, tone: 'interrupt', text: 'You stopped it' })
+    else if (pl.type === 'error' && typeof pl.message === 'string') push(p, { kind: 'note', id: `n${p.seq++}`, at, tone: 'error', text: cut(pl.message, 600) })
+    return
+  }
+  if (line.type !== 'response_item') return
+  // Its reasoning (the summary it gives of it).
+  if (pl.type === 'reasoning') {
+    const text = (Array.isArray(pl.summary) ? (pl.summary as { text?: string }[]) : [])
+      .map((s) => (typeof s?.text === 'string' ? s.text.trim() : ''))
+      .filter(Boolean)
+      .join('\n\n')
+    if (text) push(p, { kind: 'thinking', id: `h${p.seq++}`, at, text })
+    return
+  }
   if (pl.type === 'message') {
     const text = textOf(pl.content).trim()
     if (pl.role === 'user') {
@@ -333,6 +436,22 @@ export async function readConversation(path: string, kind: Parsed['kind']): Prom
   // (A copy: the parser keeps changing its own.)
   const items = p.items.slice(-KEEP).map((i) => ({ ...i }))
   return { kind: p.kind, items, total: p.total }
+}
+
+/** The whole log, every entry kept: read when earlier entries are asked for (the last one asked, read on from where it was). */
+let whole: { path: string; parsed: Parsed } | null = null
+
+/**
+ * Entries before the ones the view has: those from `from - count` up to `from` (indexes into all of
+ * them, oldest 0). Read again from the start the first time (a long log takes a moment), then on.
+ */
+export async function readEarlier(path: string, kind: Parsed['kind'], from: number, count: number): Promise<ConvItem[]> {
+  const st = await fs.stat(path).catch(() => null)
+  if (!st) return []
+  if (!whole || whole.path !== path || whole.parsed.kind !== kind || st.size < whole.parsed.offset) whole = { path, parsed: { ...fresh(kind), noTrim: true } }
+  await feed(whole.parsed, path, st.size)
+  const end = Math.max(0, Math.min(from, whole.parsed.items.length))
+  return whole.parsed.items.slice(Math.max(0, end - count), end).map((i) => ({ ...i }))
 }
 
 /** What a search looks through: what was said, plans, and the tools' commands (not their output). */

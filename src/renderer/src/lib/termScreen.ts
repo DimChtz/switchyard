@@ -32,7 +32,8 @@ export function screenLines(id: string): string[] | null {
   if (!term) return null
   const buf = term.buffer.active
   const out: string[] = []
-  for (let i = buf.viewportY; i < buf.viewportY + term.rows; i++) {
+  // (Its bottom page - where it's writing - not wherever its terminal was scrolled to.)
+  for (let i = buf.baseY; i < buf.baseY + term.rows; i++) {
     const line = buf.getLine(i)
     const text = line?.translateToString(true) ?? ''
     if (line?.isWrapped && out.length) out[out.length - 1] += text

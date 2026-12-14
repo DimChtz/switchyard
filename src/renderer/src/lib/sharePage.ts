@@ -126,6 +126,8 @@ function convHtml(items: ConvItem[], agent: string, images: Map<string, string>)
     else if (it.kind === 'todos') out.push(`<div class="card todos">${it.todos.map((t) => `<div class="todo ${t.status}">${t.status === 'completed' ? '☑' : t.status === 'in_progress' ? '◐' : '☐'} ${esc(t.text)}</div>`).join('')}</div>`)
     else if (it.kind === 'compact') out.push(`<div class="sep">context compacted</div>`)
     else if (it.kind === 'command') out.push(`<div class="sep">${esc(it.text)}${it.output ? ` · ${esc(it.output)}` : ''}</div>`)
+    else if (it.kind === 'thinking') out.push(`<details class="tool"><summary>Thinking</summary><pre>${esc(it.text)}</pre></details>`)
+    else if (it.kind === 'note') out.push(`<div class="sep">${it.tone === 'error' ? '⚠ ' : ''}${esc(it.text)}</div>`)
   }
   flush()
   return out.join('\n')

@@ -467,7 +467,7 @@ export function WorkspaceBody({ task, project, pane }: { task: Task; project: Pr
       {/* Zen mode keeps only the editor groups. */}
       <div
         style={{
-          height: 40,
+          height: 36,
           flex: 'none',
           display: state.zen ? 'none' : 'flex',
           alignItems: 'center',
@@ -482,22 +482,14 @@ export function WorkspaceBody({ task, project, pane }: { task: Task; project: Pr
           {compact ? (
             <Crumb label={task.scratch ? project.name : task.key} title={`${project.name} · ${columnName(prefsFor(state, project.id), task.col)} - its board, or another task there`} items={() => crumbItems(project, null)} />
           ) : null}
-          {compact ? null : repoProjects.map((p, i) => (
-            <React.Fragment key={p.id}>
-              {i ? <span style={{ fontSize: 13, color: 'var(--t4)', flex: 'none' }}>+</span> : null}
-              <Crumb label={p.name} title={`${p.name} - its board, or another of its tasks`} items={() => crumbItems(p, null)} />
-            </React.Fragment>
-          ))}
-          {compact ? null : <span style={{ color: 'var(--bd-5)', flex: 'none' }}>/</span>}
+          {/* Alone: the title bar already says which project and task this is, so only its stage stays here. */}
           {task.scratch || compact ? null : (
-            <>
-              <Crumb
-                label={columnName(prefsFor(state, project.id), task.col)}
-                title="This column on the board, or another task in it"
-                items={() => crumbItems(project, task.col)}
-              />
-              <span style={{ color: 'var(--bd-5)', flex: 'none' }}>/</span>
-            </>
+            <Crumb
+              chip
+              label={columnName(prefsFor(state, project.id), task.col)}
+              title="This task's column - show it on the board, or open another task in it"
+              items={() => crumbItems(project, task.col)}
+            />
           )}
           {task.scratch ? (
             <span title="Terminals, agents and files in the project's own folder - outside any task" style={{ font: '500 13px var(--font-ui)', whiteSpace: 'nowrap' }}>
@@ -564,11 +556,15 @@ export function WorkspaceBody({ task, project, pane }: { task: Task; project: Pr
               ⌂ project folder{headBranch ? ` · ${headBranch}` : ''}
             </span>
           ) : null}
-          <span title={task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'} style={{ display: 'flex', alignItems: 'center', gap: 6, color: task.agentKind ? statusColor(task.st) : 'var(--t3)', flex: 'none' }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: task.agentKind ? statusColor(task.st) : 'var(--t4)' }} />
-            {compact ? null : task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'}
-          </span>
-          <ContextRing task={task} />
+          {/* Side by side, each half says how its agent is doing; alone, the title bar's dot and the status bar say it. */}
+          {compact ? (
+            <>
+              <span title={task.agentKind ? `${agentShort(task.agentKind)} · ${statusLabel(task) || 'stopped'}` : 'No agent'} style={{ display: 'flex', alignItems: 'center', flex: 'none' }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: task.agentKind ? statusColor(task.st) : 'var(--t4)' }} />
+              </span>
+              <ContextRing task={task} />
+            </>
+          ) : null}
         </span>
         {pane ? (
           <IconButton title="Close this side (the other task stays)" onClick={pane.onClose}>
@@ -635,25 +631,43 @@ function prColor(state: PullRequest['state']): string {
 }
 
 export /** A part of the header's path (a project, a column): click it for a menu of where to go. */
-function Crumb({ label, title, items }: { label: string; title: string; items: () => MenuItem[] }): React.JSX.Element {
+function Crumb({ label, title, items, chip }: { label: string; title: string; items: () => MenuItem[]; chip?: boolean }): React.JSX.Element {
   const [hover, hoverProps] = useHover()
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
+  const on = hover || !!anchor
   return (
     <>
       <span
         {...hoverProps}
         title={title}
         onClick={(e) => setAnchor({ el: e.currentTarget })}
-        style={{
-          fontSize: 13,
-          color: hover || anchor ? 'var(--t1)' : 'var(--t3)',
-          flex: 'none',
-          cursor: 'pointer',
-          padding: '2px 5px',
-          margin: '0 -5px',
-          borderRadius: 6,
-          background: hover || anchor ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
-        }}
+        style={
+          chip
+            ? {
+                font: '500 11px var(--font-ui)',
+                color: on ? 'var(--t1)' : 'var(--t2)',
+                flex: 'none',
+                cursor: 'pointer',
+                height: 20,
+                padding: '0 8px',
+                display: 'flex',
+                alignItems: 'center',
+                boxSizing: 'border-box',
+                borderRadius: 10,
+                border: '1px solid var(--bd-3)',
+                background: `color-mix(in srgb, var(--ov) ${on ? 9 : 4}%, transparent)`
+              }
+            : {
+                fontSize: 13,
+                color: on ? 'var(--t1)' : 'var(--t3)',
+                flex: 'none',
+                cursor: 'pointer',
+                padding: '2px 5px',
+                margin: '0 -5px',
+                borderRadius: 6,
+                background: on ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : 'transparent'
+              }
+        }
       >
         {label}
       </span>

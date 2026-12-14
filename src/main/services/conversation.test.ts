@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claudeLine, codexLine, conversationIndex, newConversation, searchEntries, toolItem } from './conversation'
+import { claudeLine, codexLine, conversationIndex, lineDiff, newConversation, searchEntries, toolItem } from './conversation'
 import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -127,5 +127,67 @@ describe('searching conversations', () => {
     const idx = await conversationIndex(path, 'claude')
     expect(idx).toHaveLength(1000)
     expect(searchEntries(idx, 'number 3').some((h) => h.entry.text === 'message number 3')).toBe(true)
+  })
+})
+
+describe('what else happened in a turn', () => {
+  it('shows its thinking, an interruption and an API error', () => {
+    const p = newConversation('claude')
+    claudeLine(p, assistant('m1', [{ type: 'thinking', thinking: 'Hmm, the cache.' }]))
+    claudeLine(p, assistant('m1', [{ type: 'text', text: 'Fixing it.' }]))
+    claudeLine(p, user([{ type: 'text', text: '[Request interrupted by user for tool use]' }]))
+    claudeLine(p, { ...assistant('m2', [{ type: 'text', text: 'API Error: 529 Overloaded' }]), isApiErrorMessage: true })
+    expect(p.items).toMatchObject([
+      { kind: 'thinking', text: 'Hmm, the cache.' },
+      { kind: 'assistant', text: 'Fixing it.' },
+      { kind: 'note', tone: 'interrupt' },
+      { kind: 'note', tone: 'error', text: 'API Error: 529 Overloaded' }
+    ])
+  })
+
+  it('keeps the summary a compaction left, on it', () => {
+    const p = newConversation('claude')
+    claudeLine(p, { type: 'system', subtype: 'compact_boundary', timestamp: at })
+    claudeLine(p, { ...user('This session is being continued… Summary: fixed the flicker.'), isCompactSummary: true })
+    expect(p.items).toMatchObject([{ kind: 'compact', summary: 'This session is being continued… Summary: fixed the flicker.' }])
+  })
+
+  it('counts a subagent’s steps on it', () => {
+    const p = newConversation('claude')
+    claudeLine(p, assistant('m1', [{ type: 'tool_use', id: 's1', name: 'Task', input: { description: 'Find uses', prompt: 'Find every use of x', subagent_type: 'Explore' } }]))
+    claudeLine(p, { ...assistant('x1', [{ type: 'tool_use', id: 'g1', name: 'Grep', input: { pattern: 'x' } }]), isSidechain: true })
+    claudeLine(p, { ...assistant('x2', [{ type: 'tool_use', id: 'r1', name: 'Read', input: { file_path: 'a.ts' } }]), isSidechain: true })
+    expect(p.items).toMatchObject([{ kind: 'tool', sub: { type: 'Explore', prompt: 'Find every use of x', steps: 2, last: 'Reading a.ts' } }])
+  })
+
+  it('never gives two entries the same id', () => {
+    const p = newConversation('claude')
+    claudeLine(p, assistant('m1', [{ type: 'text', text: 'One' }]))
+    claudeLine(p, assistant('m1', [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'ls' } }]))
+    claudeLine(p, assistant('m1', [{ type: 'text', text: 'Two' }]))
+    const ids = p.items.map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('reads Codex’s reasoning and a turn you stopped', () => {
+    const p = newConversation('codex')
+    codexLine(p, { type: 'response_item', timestamp: at, payload: { type: 'reasoning', summary: [{ type: 'summary_text', text: 'Checking the tests' }] } })
+    codexLine(p, { type: 'event_msg', timestamp: at, payload: { type: 'turn_aborted' } })
+    expect(p.items).toMatchObject([{ kind: 'thinking', text: 'Checking the tests' }, { kind: 'note', tone: 'interrupt' }])
+  })
+})
+
+describe('an edit as a line diff', () => {
+  it('counts only the lines that changed, with a couple around them', () => {
+    const a = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const b = ['a', 'b', 'c', 'd', 'E', 'f', 'g', 'h']
+    expect(lineDiff(a, b)).toEqual({ lines: [' c', ' d', '-e', '+E', ' f', ' g'], added: 1, removed: 1 })
+    expect(toolItem('e', 0, 'Edit', { file_path: 'x.ts', old_string: a.join('\n'), new_string: b.join('\n') })).toMatchObject({ added: 1, removed: 1 })
+  })
+
+  it('marks the unchanged lines it leaves out between changes', () => {
+    const a = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+    const b = ['X', '2', '3', '4', '5', '6', '7', '8', 'Y']
+    expect(lineDiff(a, b).lines).toEqual(['-1', '+X', ' 2', ' 3', '…', ' 7', ' 8', '-9', '+Y'])
   })
 })

@@ -1,8 +1,8 @@
 import * as store from './store'
 import { readInsight } from './agentInsight'
-import { conversationIndex, readConversation, searchEntries } from './conversation'
+import { conversationIndex, readConversation, readEarlier, searchEntries } from './conversation'
 import { codexSessionsIn } from './codexUsage'
-import type { AgentInsight, ConvHit, Conversation, Task } from '@shared/types'
+import type { AgentInsight, ConvHit, ConvItem, Conversation, Task } from '@shared/types'
 
 /** A Codex task's log, found once a minute (finding it reads the day folders). */
 const codexLogs = new Map<string, { path: string | null; at: number }>()
@@ -45,6 +45,13 @@ export async function conversationFor(taskId: string): Promise<Conversation | nu
   const task = store.getTasks().find((t) => t.id === taskId)
   const log = task ? await logOf(task) : null
   return log ? readConversation(log.path, log.kind) : null
+}
+
+/** Entries of the task's conversation before index `from` (the view's "Load earlier"). */
+export async function conversationEarlierFor(taskId: string, from: number, count: number): Promise<ConvItem[]> {
+  const task = store.getTasks().find((t) => t.id === taskId)
+  const log = task ? await logOf(task) : null
+  return log ? readEarlier(log.path, log.kind, from, Math.min(Math.max(1, count), 5000)) : []
 }
 
 /** At most this many hits from one task, and in all. */

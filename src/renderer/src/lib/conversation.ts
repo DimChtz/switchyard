@@ -1,11 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { Conversation, Task } from '@shared/types'
+import type { ConvItem, Conversation, Task } from '@shared/types'
 import { useTicker } from './ticker'
 
 // A task's agent's conversation (Claude Code and Codex, from their session logs), read only while a
 // conversation view shows it: on the agent's activity, and every 1.5s while it works.
 
-const entries = new Map<string, { key: string; conv: Conversation | null }>()
+const entries = new Map<string, { key: string; conv: Conversation | null; loaded: boolean }>()
 const listeners = new Set<() => void>()
 let version = 0
 
@@ -19,16 +19,51 @@ export function hasConversation(t: Pick<Task, 'agentKind' | 'worktreePath'> | un
   return !!t && (t.agentKind === 'claude' || t.agentKind === 'codex') && !!t.worktreePath
 }
 
+/**
+ * The new read, with the entries that didn't change kept as the objects they were: what's drawn from
+ * them (an answer's Markdown) isn't drawn again every 1.5s while it works.
+ */
+export function keepSame(prev: Conversation | null, next: Conversation | null): Conversation | null {
+  if (!prev || !next) return next
+  const had = new Map(prev.items.map((i) => [i.id, i]))
+  let same = prev.items.length === next.items.length && prev.total === next.total
+  const items = next.items.map((i, k) => {
+    const old = had.get(i.id)
+    const keep = old && sameItem(old, i) ? old : i
+    if (keep !== prev.items[k]) same = false
+    return keep
+  })
+  return same ? prev : { ...next, items }
+}
+
+/** The same entry, field by field (the nested ones - questions, to-dos, a subagent's steps - as JSON). */
+function sameItem(a: ConvItem, b: ConvItem): boolean {
+  const x = a as unknown as Record<string, unknown>
+  const y = b as unknown as Record<string, unknown>
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)])
+  for (const k of keys) {
+    const u = x[k]
+    const v = y[k]
+    if (u === v) continue
+    if (u && v && typeof u === 'object' && typeof v === 'object' && JSON.stringify(u) === JSON.stringify(v)) continue
+    return false
+  }
+  return true
+}
+
 function request(t: Task, key: string): void {
   const had = entries.get(t.id)
   if (had?.key === key) return
-  entries.set(t.id, { key, conv: had?.conv ?? null })
+  entries.set(t.id, { key, conv: had?.conv ?? null, loaded: had?.loaded ?? false })
   window.api.agents
     .conversation(t.id)
     .then((conv) => {
       const cur = entries.get(t.id)
       if (cur?.key !== key) return
-      cur.conv = conv
+      const next = keepSame(cur.conv, conv)
+      if (next === cur.conv && cur.loaded) return
+      cur.conv = next
+      cur.loaded = true
       version++
       listeners.forEach((f) => f())
     })
@@ -37,6 +72,11 @@ function request(t: Task, key: string): void {
 
 /** The task's agent's conversation (null until read, or when its log isn't found). */
 export function useConversation(task: Task, on = true): Conversation | null {
+  return useConversationState(task, on).conv
+}
+
+/** The conversation, and whether it was read yet (read, but null: its log isn't there - not yet, or not at all). */
+export function useConversationState(task: Task, on = true): { conv: Conversation | null; loaded: boolean } {
   useSyncExternalStore(subscribe, () => version)
   const live = on && hasConversation(task)
   const tick = useTicker(1500, live && task.st === 'working')
@@ -45,5 +85,11 @@ export function useConversation(task: Task, on = true): Conversation | null {
     if (live) request(task, key)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return live ? (entries.get(task.id)?.conv ?? null) : null
+  const e = live ? entries.get(task.id) : undefined
+  return { conv: e?.conv ?? null, loaded: !!e?.loaded }
+}
+
+/** The entries before the first one shown (index `from` among all, oldest 0): `count` of them. */
+export function readEarlier(taskId: string, from: number, count: number): Promise<ConvItem[]> {
+  return window.api.agents.conversationEarlier(taskId, from, count).catch(() => [])
 }

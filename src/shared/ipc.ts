@@ -150,6 +150,7 @@ export const IPC = {
   agentsTranscript: 'agents:transcript',
   agentsInsight: 'agents:insight',
   agentsConversation: 'agents:conversation',
+  agentsConversationEarlier: 'agents:conversationEarlier',
   agentsSearchConversations: 'agents:searchConversations',
   quickRun: 'quickAgent:run',
   prFull: 'pr:full',

@@ -6,6 +6,7 @@ import { agentSessionId } from './agentControl'
 import { useTicker } from './ticker'
 import { noteSlash } from './termScreen'
 import { noteSent } from './sentNow'
+import { IMAGES_NOTE, PLAN_ASK } from './sentPhrases'
 
 /**
  * The message box under a task's agent: what you're writing (kept per task, across switching away),
@@ -89,8 +90,8 @@ export function useQueue(taskId: string): Queued[] {
 export function messageOf(d: Draft): string {
   const refs = d.chips.filter((c) => c.kind !== 'image').map((c) => c.text)
   const images = d.chips.filter((c) => c.kind === 'image').map((c) => c.text)
-  const ask = d.plan ? 'Plan this first: tell me what you will change and why, and wait for my go-ahead before you edit any files.' : ''
-  return [d.text.trim(), ...refs, ask, images.length ? `Images (open and look at them): ${images.join(', ')}` : ''].filter(Boolean).join('\n\n')
+  const ask = d.plan ? PLAN_ASK : ''
+  return [d.text.trim(), ...refs, ask, images.length ? `${IMAGES_NOTE}${images.join(', ')}` : ''].filter(Boolean).join('\n\n')
 }
 
 export function enqueue(taskId: string, text: string): void {

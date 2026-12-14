@@ -219,3 +219,19 @@ h3.md-h, h4.md-h { font-size: 13px; }
 .sy-float > * {
   pointer-events: auto;
 }
+
+/* ── The conversation view ── */
+/* A message's actions (copy, quote…): shown while it's hovered or has the focus, the space kept. */
+.sy-msg-actions { opacity: 0; transition: opacity .12s; }
+.sy-msg:hover .sy-msg-actions, .sy-msg:focus-within .sy-msg-actions { opacity: 1; }
+/* What's clickable there, reached with Tab too. */
+.sy-conv [role='button']:focus-visible, .sy-conv button:focus-visible { outline: 2px solid color-mix(in srgb, var(--c-blue) 70%, transparent); outline-offset: 2px; border-radius: 6px; }
+/* Find in the conversation: every match, and the one it's on. */
+::highlight(sy-find) { background-color: color-mix(in srgb, var(--c-amber) 30%, transparent); color: inherit; }
+::highlight(sy-find-now) { background-color: color-mix(in srgb, var(--c-amber) 75%, transparent); color: var(--bg-app); }
+/* Its working line keeps still for those who asked for less motion. */
+@media (prefers-reduced-motion: reduce) { .sy-motion, .sy-motion * { animation: none !important; transition: none !important; } }
+/* A working agent's dot: breathing (the title bar's and the status bar's). */
+@keyframes sy-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); } 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-green) 0%, transparent); } }
+.sy-breathe { animation: sy-breathe 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sy-breathe { animation: none; } }
