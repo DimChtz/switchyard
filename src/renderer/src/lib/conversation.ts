@@ -5,7 +5,7 @@ import { useTicker } from './ticker'
 // A task's agent's conversation (Claude Code and Codex, from their session logs), read only while a
 // conversation view shows it: on the agent's activity, and every 1.5s while it works.
 
-const entries = new Map<string, { key: string; conv: Conversation | null; loaded: boolean }>()
+const entries = new Map<string, { key: string; log: string; gen: number; conv: Conversation | null; loaded: boolean; busy: boolean; again: boolean }>()
 const listeners = new Set<() => void>()
 let version = 0
 
@@ -51,23 +51,50 @@ function sameItem(a: ConvItem, b: ConvItem): boolean {
   return true
 }
 
+/**
+ * Reads it again: one read at a time - asked again while one runs, one more follows it. (Every read is
+ * kept: one is never thrown away because something changed while it ran - while it works, something
+ * always has, and its answer would never show.) A new log (another session) starts over.
+ */
 function request(t: Task, key: string): void {
-  const had = entries.get(t.id)
-  if (had?.key === key) return
-  entries.set(t.id, { key, conv: had?.conv ?? null, loaded: had?.loaded ?? false })
-  window.api.agents
-    .conversation(t.id)
-    .then((conv) => {
-      const cur = entries.get(t.id)
-      if (cur?.key !== key) return
-      const next = keepSame(cur.conv, conv)
-      if (next === cur.conv && cur.loaded) return
-      cur.conv = next
-      cur.loaded = true
-      version++
-      listeners.forEach((f) => f())
-    })
-    .catch(() => {})
+  const log = t.session?.transcript ?? ''
+  let e = entries.get(t.id)
+  if (e?.key === key) return
+  if (!e) entries.set(t.id, (e = { key, log, gen: 0, conv: null, loaded: false, busy: false, again: false }))
+  e.key = key
+  if (e.log !== log) {
+    // Another session's log: a read of the last one still under way doesn't count. (What it shows
+    // stays until the new one is read - not a blank view in between.)
+    e.log = log
+    e.gen++
+  }
+  if (e.busy) {
+    e.again = true
+    return
+  }
+  const entry = e
+  const read = (): void => {
+    entry.busy = true
+    entry.again = false
+    const gen = entry.gen
+    window.api.agents
+      .conversation(t.id)
+      .then((conv) => {
+        if (gen !== entry.gen) return
+        const next = keepSame(entry.conv, conv)
+        if (next === entry.conv && entry.loaded) return
+        entry.conv = next
+        entry.loaded = true
+        version++
+        listeners.forEach((f) => f())
+      })
+      .catch(() => {})
+      .finally(() => {
+        entry.busy = false
+        if (entry.again) read()
+      })
+  }
+  read()
 }
 
 /** The task's agent's conversation (null until read, or when its log isn't found). */
@@ -79,8 +106,11 @@ export function useConversation(task: Task, on = true): Conversation | null {
 export function useConversationState(task: Task, on = true): { conv: Conversation | null; loaded: boolean } {
   useSyncExternalStore(subscribe, () => version)
   const live = on && hasConversation(task)
-  const tick = useTicker(1500, live && task.st === 'working')
-  const key = live ? `${task.session?.transcript ?? ''}|${task.st}|${task.lastActivityAt ?? 0}|${task.st === 'working' ? tick : ''}` : ''
+  // Every 1.5s while it works - and every 4s otherwise: its log can get its last answer after it says
+  // it's done (and you can type into its terminal). An unchanged log costs a stat.
+  const fast = useTicker(1500, live && task.st === 'working')
+  const slow = useTicker(4000, live && task.st !== 'working')
+  const key = live ? `${task.session?.transcript ?? ''}|${task.st}|${task.lastActivityAt ?? 0}|${task.st === 'working' ? `f${fast}` : `s${slow}`}` : ''
   useEffect(() => {
     if (live) request(task, key)
     // eslint-disable-next-line react-hooks/exhaustive-deps

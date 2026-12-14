@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { claudeLine, codexLine, conversationIndex, lineDiff, newConversation, searchEntries, toolItem } from './conversation'
-import { mkdtempSync, writeFileSync } from 'fs'
+import { claudeLine, codexLine, conversationIndex, lineDiff, readConversation, newConversation, searchEntries, toolItem } from './conversation'
+import { appendFileSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -189,5 +189,26 @@ describe('an edit as a line diff', () => {
     const a = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
     const b = ['X', '2', '3', '4', '5', '6', '7', '8', 'Y']
     expect(lineDiff(a, b).lines).toEqual(['-1', '+X', ' 2', ' 3', '…', ' 7', ' 8', '-9', '+Y'])
+  })
+})
+
+describe('reading a log while it grows', () => {
+  it('loses nothing when reads overlap', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sy-conv-'))
+    const path = join(dir, 'grow.jsonl')
+    const line = (n: number): string => `${JSON.stringify({ type: 'assistant', timestamp: '2026-12-14T08:00:00Z', message: { id: `m${n}`, content: [{ type: 'text', text: `answer ${n}` }] } })}\n`
+    writeFileSync(path, line(0))
+    const reads: Promise<unknown>[] = []
+    for (let n = 1; n <= 40; n++) {
+      // Half a line, a read, the rest of it, another read - all at once.
+      const s = line(n)
+      appendFileSync(path, s.slice(0, 30))
+      reads.push(readConversation(path, 'claude'))
+      appendFileSync(path, s.slice(30))
+      reads.push(readConversation(path, 'claude'))
+    }
+    await Promise.all(reads)
+    const conv = await readConversation(path, 'claude')
+    expect(conv?.items.map((i) => (i.kind === 'assistant' ? i.text : i.kind))).toEqual(Array.from({ length: 41 }, (_, n) => `answer ${n}`))
   })
 })

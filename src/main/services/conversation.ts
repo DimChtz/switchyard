@@ -425,17 +425,35 @@ async function feed(p: Parsed, path: string, size: number): Promise<void> {
   }
 }
 
+/**
+ * One read of a log at a time (per log): two at once would parse the same state together - and the
+ * second's bytes could land before the first's, a line cut in two failing to parse and lost for good.
+ */
+const queues = new Map<string, Promise<unknown>>()
+function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const prev = queues.get(key) ?? Promise.resolve()
+  const next = prev.then(run, run)
+  const tail = next.catch(() => {})
+  queues.set(key, tail)
+  void tail.then(() => {
+    if (queues.get(key) === tail) queues.delete(key)
+  })
+  return next
+}
+
 /** Parses what was added to the log since the last read. */
-export async function readConversation(path: string, kind: Parsed['kind']): Promise<Conversation | null> {
-  let p = cache.get(path)
-  const st = await fs.stat(path).catch(() => null)
-  if (!st) return null
-  if (!p || p.kind !== kind || st.size < p.offset) p = fresh(kind)
-  await feed(p, path, st.size)
-  cache.set(path, p)
-  // (A copy: the parser keeps changing its own.)
-  const items = p.items.slice(-KEEP).map((i) => ({ ...i }))
-  return { kind: p.kind, items, total: p.total }
+export function readConversation(path: string, kind: Parsed['kind']): Promise<Conversation | null> {
+  return oneAtATime(`conv:${path}`, async () => {
+    let p = cache.get(path)
+    const st = await fs.stat(path).catch(() => null)
+    if (!st) return null
+    if (!p || p.kind !== kind || st.size < p.offset) p = fresh(kind)
+    await feed(p, path, st.size)
+    cache.set(path, p)
+    // (A copy: the parser keeps changing its own - nested parts too, a subagent's steps.)
+    const items = structuredClone(p.items.slice(-KEEP))
+    return { kind: p.kind, items, total: p.total }
+  })
 }
 
 /** The whole log, every entry kept: read when earlier entries are asked for (the last one asked, read on from where it was). */
@@ -445,13 +463,15 @@ let whole: { path: string; parsed: Parsed } | null = null
  * Entries before the ones the view has: those from `from - count` up to `from` (indexes into all of
  * them, oldest 0). Read again from the start the first time (a long log takes a moment), then on.
  */
-export async function readEarlier(path: string, kind: Parsed['kind'], from: number, count: number): Promise<ConvItem[]> {
-  const st = await fs.stat(path).catch(() => null)
-  if (!st) return []
-  if (!whole || whole.path !== path || whole.parsed.kind !== kind || st.size < whole.parsed.offset) whole = { path, parsed: { ...fresh(kind), noTrim: true } }
-  await feed(whole.parsed, path, st.size)
-  const end = Math.max(0, Math.min(from, whole.parsed.items.length))
-  return whole.parsed.items.slice(Math.max(0, end - count), end).map((i) => ({ ...i }))
+export function readEarlier(path: string, kind: Parsed['kind'], from: number, count: number): Promise<ConvItem[]> {
+  return oneAtATime('whole', async () => {
+    const st = await fs.stat(path).catch(() => null)
+    if (!st) return []
+    if (!whole || whole.path !== path || whole.parsed.kind !== kind || st.size < whole.parsed.offset) whole = { path, parsed: { ...fresh(kind), noTrim: true } }
+    await feed(whole.parsed, path, st.size)
+    const end = Math.max(0, Math.min(from, whole.parsed.items.length))
+    return structuredClone(whole.parsed.items.slice(Math.max(0, end - count), end))
+  })
 }
 
 /** What a search looks through: what was said, plans, and the tools' commands (not their output). */
@@ -474,7 +494,11 @@ function entryOf(i: ConvItem): IndexEntry | null {
  * Every entry of a conversation, as text to search - all of it, from the start (the view keeps only the
  * last few hundred). Kept small: the text, not the tools' output; and read on from where it was.
  */
-export async function conversationIndex(path: string, kind: Parsed['kind']): Promise<IndexEntry[]> {
+export function conversationIndex(path: string, kind: Parsed['kind']): Promise<IndexEntry[]> {
+  return oneAtATime(`index:${path}`, () => indexOf(path, kind))
+}
+
+async function indexOf(path: string, kind: Parsed['kind']): Promise<IndexEntry[]> {
   const st = await fs.stat(path).catch(() => null)
   if (!st) return []
   let ix = indexes.get(path)

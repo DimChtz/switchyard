@@ -290,16 +290,20 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
   const planAsk = items[items.length - 1]?.kind === 'plan'
   // From its screen: what it's doing this moment (its log has only what's finished), and a menu it opened.
   // (What it writes that the log has already - its answer, a tool call it's running - isn't shown twice.)
+  const onScreen = useMemo(() => (screen && task.st === 'working' ? liveWorkIn(screen) : null), [screen, task.st])
+  const seenWork = useHeld(onScreen, task.st === 'working' ? 900 : 0)
   const live = useMemo(() => {
-    const w = screen && task.st === 'working' ? liveWorkIn(screen) : null
+    const w = seenWork
     if (!w?.text.length || !items.length) return w
-    const said = items[items.length - 1]
+    // (Against its last few entries, not only the last: its thinking, a to-do list or a tool's result
+    // can be logged after what's still on its screen - which would show again, then go, then show.)
+    const recent = items.slice(-12)
     const flat = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+    const tool = /^([\w.-]+)\(/.exec(w.text[0].trim())?.[1]
+    if (tool) return recent.some((i) => i.kind === 'tool' && i.name === tool) ? { ...w, text: [] } : w
     const now = flat(w.text.join(' ')).slice(0, 80)
-    const tool = /^[\w.-]+\(/.test(w.text[0].trim())
-    if ((tool && said?.kind === 'tool' && said.status === 'running') || (!tool && said?.kind === 'assistant' && flat(said.text).includes(now))) return { ...w, text: [] }
-    return w
-  }, [screen, task.st, items])
+    return now && recent.some((i) => i.kind === 'assistant' && flat(i.text).includes(now)) ? { ...w, text: [] } : w
+  }, [seenWork, items])
   // What you just sent that its log doesn't have yet: shown now, not once the log catches up.
   const pending = useSent(task.id, conv?.items ?? null)
   const queue = useQueue(task.id)
@@ -1347,6 +1351,24 @@ function CopyButton({ text }: { text: string }): React.JSX.Element {
       {done ? '✓ Copied' : 'Copy'}
     </button>
   )
+}
+
+/**
+ * What its screen said, kept through a moment of nothing (`ms`): it redraws all the time, and a read in the
+ * middle of one has no spinner on it - the row would go and come back. Something again: shown at once.
+ */
+function useHeld(value: LiveWork | null, ms: number): LiveWork | null {
+  const [held, setHeld] = useState<LiveWork | null>(value)
+  const same = (a: LiveWork | null, b: LiveWork | null): boolean => a === b || (!!a && !!b && a.verb === b.verb && a.meta === b.meta && a.text.join('\n') === b.text.join('\n'))
+  useEffect(() => {
+    if (value || !ms) {
+      setHeld((h) => (same(h, value) ? h : value))
+      return
+    }
+    const t = setTimeout(() => setHeld(null), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return value ?? (ms ? held : null)
 }
 
 /**
