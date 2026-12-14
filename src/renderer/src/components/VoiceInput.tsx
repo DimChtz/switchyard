@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { XIcon } from './ui'
+import { BarButton } from './BarButton'
 import { useAppStore } from '../store/AppStore'
 import { cancelVoice, toggleVoice, useVoice, type VoiceOptions } from '../lib/voice/voice'
 import { shortcut } from '../lib/shortcuts'
-import { useHover } from '../lib/useHover'
 import type { Action } from '../store/types'
 import type { Prefs } from '@shared/types'
 
@@ -100,12 +100,10 @@ export function VoiceIndicator(): React.JSX.Element | null {
 export function VoiceButton(): React.JSX.Element {
   const { state, dispatch } = useAppStore()
   const v = useVoice()
-  const [hover, hoverProps] = useHover()
   const on = v.phase !== 'idle'
   const key = shortcut('voice-input')
   return (
-    <span
-      {...hoverProps}
+    <BarButton
       // (Not taking the focus: the text goes where the cursor is.)
       onMouseDown={(e) => {
         e.preventDefault()
@@ -113,12 +111,13 @@ export function VoiceButton(): React.JSX.Element {
         toggleVoice(voiceOptions(state.prefs, dispatch))
       }}
       title={on ? 'Stop and type it in' : `Voice input - dictate into what has the cursor${key ? ` (${key}; hold it to talk)` : ''}`}
-      style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', color: on ? 'var(--c-red)' : hover ? 'var(--t1)' : 'var(--t4)' }}
+      active={on}
+      color={on ? 'var(--c-red)' : undefined}
     >
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
         <rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" />
         <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
       </svg>
-    </span>
+    </BarButton>
   )
 }

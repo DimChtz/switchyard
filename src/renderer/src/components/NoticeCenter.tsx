@@ -4,6 +4,7 @@ import { useHover } from '../lib/useHover'
 import { clearNotices, markRead, useNotices } from '../lib/notices'
 import { actOnUpdate, useUpdate } from '../lib/updates'
 import { shortcut } from '../lib/shortcuts'
+import { BarButton } from './BarButton'
 import type { Notice } from '@shared/types'
 
 const COLOR: Record<Notice['kind'], string> = {
@@ -43,7 +44,6 @@ export function NoticeBell(): React.JSX.Element {
   const notices = useNotices()
   const [open, setOpen] = useState(false)
   const [errorsOnly, setErrorsOnly] = useState(false)
-  const [hover, hoverProps] = useHover()
   const close = useCallback(() => setOpen(false), [])
   const unread = notices.filter((n) => !n.read).length
   const needsYou = notices.some((n) => !n.read && (n.kind === 'failed' || n.kind === 'permission' || n.kind === 'waiting' || n.kind === 'tests-failed' || n.kind === 'agent-question' || n.kind === 'error'))
@@ -62,20 +62,19 @@ export function NoticeBell(): React.JSX.Element {
 
   return (
     <>
-      <span
+      <BarButton
         onClick={() => setOpen((o) => !o)}
-        {...hoverProps}
-        title={`Notifications${shortcut('notifications') ? ` (${shortcut('notifications')})` : ''}`}
-        style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: open || hover ? 'var(--t1)' : unread ? 'var(--t2)' : 'var(--t4)' }}
+        title={`Notifications${unread ? ` - ${unread} new` : ''}${shortcut('notifications') ? ` (${shortcut('notifications')})` : ''}`}
+        active={open}
       >
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3.5 10.2V6.3a3.5 3.5 0 0 1 7 0v3.9l1 1.1h-9z" />
           <path d="M5.8 12.4a1.3 1.3 0 0 0 2.4 0" />
         </svg>
         {unread ? (
           <span style={{ font: '600 10.5px/15px var(--font-mono)', padding: '0 5px', borderRadius: 4, color: 'var(--bg-chrome)', background: needsYou ? 'var(--c-amber)' : 'var(--c-blue)' }}>{unread}</span>
         ) : null}
-      </span>
+      </BarButton>
       {open ? <NoticePanel onClose={close} errorsOnly={errorsOnly} setErrorsOnly={setErrorsOnly} /> : null}
     </>
   )

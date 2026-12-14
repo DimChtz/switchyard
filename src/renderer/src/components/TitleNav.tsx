@@ -13,7 +13,7 @@ import { scratchId } from '@shared/scratch'
  * The title bar's middle: one capsule for where you are and where you can go. Back and forward (right-click
  * either: the places themselves), where you are as a path whose every step is a switcher - the project
  * (any other project), then the task or the screen (the project's other tasks, its board) - and search.
- * Beside it, when agents wait on you, how many: a click goes to the next one.
+ * (Agents waiting on you are on the status bar's right.)
  */
 
 export const VIEW_TITLE: Record<string, string> = {
@@ -75,7 +75,6 @@ export function TitleNav({ run }: { run: (id: string) => void }): React.JSX.Elem
     },
     shallowEqual
   )
-  const needs = useAppSelector((s) => s.tasks.filter((t) => !t.archivedAt && needsYou(t)).length)
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[]; width?: number } | null>(null)
   const open = (el: HTMLElement, items: MenuItem[], width?: number): void => setMenu({ anchor: { el, align: 'start' }, items, width })
 
@@ -209,12 +208,6 @@ export function TitleNav({ run }: { run: (id: string) => void }): React.JSX.Elem
         </div>
         <SearchButton keyLabel={find} onClick={() => dispatch({ type: 'TOGGLE_PALETTE' })} />
       </div>
-      {/* (Beside it, out of the layout: the capsule stays in the middle.) */}
-      {needs ? (
-        <div style={{ position: 'absolute', left: 'calc(100% + 8px)', top: '50%', transform: 'translateY(-50%)' }}>
-          <NeedsYou count={needs} onClick={() => run('next-blocked')} />
-        </div>
-      ) : null}
       {menu ? <Menu anchor={menu.anchor} items={menu.items} width={menu.width} onClose={() => setMenu(null)} /> : null}
     </div>
   )
@@ -299,28 +292,6 @@ function NavArrow({ dir, enabled, title, onClick, onMenu }: { dir: -1 | 1; enabl
     >
       <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
         {dir < 0 ? <path d="M8.5 3 4.5 7l4 4" /> : <path d="M5.5 3l4 4-4 4" />}
-      </svg>
-    </button>
-  )
-}
-
-/** Agents waiting on you: how many - a click goes to the next. */
-function NeedsYou({ count, onClick }: { count: number; onClick: () => void }): React.JSX.Element {
-  const [hover, hoverProps] = useHover()
-  const key = shortcut('next-blocked')
-  return (
-    <button
-      type="button"
-      title={`${count} agent${count > 1 ? 's' : ''} waiting on you - go to the next${key ? ` (${key})` : ''}`}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      {...hoverProps}
-      style={{ flex: 'none', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6, height: 24, padding: '0 9px 0 7px', borderRadius: 12, cursor: 'pointer', font: '500 11.5px var(--font-ui)', color: 'var(--c-amber)', border: '1px solid color-mix(in srgb, var(--c-amber) 40%, transparent)', background: `color-mix(in srgb, var(--c-amber) ${hover ? 18 : 10}%, transparent)` }}
-    >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--c-amber)' }} />
-      {count} need{count === 1 ? 's' : ''} you
-      <svg width="9" height="9" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M5.5 3l4 4-4 4" />
       </svg>
     </button>
   )

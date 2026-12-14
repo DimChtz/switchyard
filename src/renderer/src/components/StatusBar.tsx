@@ -5,7 +5,7 @@ import { useHover } from '../lib/useHover'
 import { needsYou, statusColor, statusLabel, TEST_COLOR, TEST_LABEL } from '../lib/status'
 import { liveTasks } from '../lib/derive'
 import { NoticeBell } from './NoticeCenter'
-import { Menu, Tooltip, type MenuAnchor, type MenuItem } from './ui'
+import { Menu, type MenuAnchor, type MenuItem } from './ui'
 import { actOnUpdate, useUpdate } from '../lib/updates'
 import { useAgentInsight, contextShare, CONTEXT_WARN, tokens } from '../lib/agentInsight'
 import { wsOpen } from '../lib/wsStore'
@@ -158,76 +158,107 @@ function ProjectContext({ projectId }: { projectId: string }): React.JSX.Element
   )
 }
 
-/** Every agent at work, as a dot: waiting on you, failed, working (breathing). Hover: which; click: go there. */
+type FleetTask = { id: string; key: string; title: string; st: Task['st']; askKind: Task['askKind']; ask: Task['ask']; scratch: Task['scratch']; projectId: string; inQueue: boolean }
+type Group = { id: 'you' | 'failed' | 'working' | 'queued'; label: string; color: string; tasks: FleetTask[] }
+
+/**
+ * The agents at work, in words: "2 need you", "1 failed", "3 working", "1 queued" - each in its own
+ * colour. One task: a click opens it; more: a click lists them (where they are, what they're doing).
+ */
 function Fleet(): React.JSX.Element | null {
   const dispatch = useDispatch()
   const tasks = useAppSelector(
-    (s) =>
-      liveTasks(s)
-        .filter((t) => !t.archivedAt)
-        .map((t) => ({ id: t.id, key: t.key, title: t.title, st: t.st, askKind: t.askKind, ask: t.ask, scratch: t.scratch, projectId: t.projectId })),
+    (s) => {
+      const live = liveTasks(s).filter((t) => !t.archivedAt)
+      const queued = s.tasks.filter((t) => t.queued && !t.archivedAt && !live.includes(t))
+      return [...live, ...queued].map((t) => ({ id: t.id, key: t.key, title: t.title, st: t.st, askKind: t.askKind, ask: t.ask, scratch: t.scratch, projectId: t.projectId, inQueue: !!t.queued }))
+    },
     (a, b) => a.length === b.length && a.every((x, i) => shallowEqual(x, b[i]))
   )
   const projects = useAppSelector((s) => s.projects.map((p) => [p.id, p.name] as const), (a, b) => a.length === b.length && a.every((x, i) => x[0] === b[i][0] && x[1] === b[i][1]))
   const openId = useAppSelector((s) => (s.view === 'workspace' ? s.taskId : null))
-  const queued = useAppSelector((s) => s.tasks.filter((t) => t.queued).length)
-  const [more, setMore] = useState<MenuAnchor | null>(null)
-  const rank = (t: (typeof tasks)[number]): number => (needsYou(t as Task) ? 0 : t.st === 'failed' ? 1 : 2)
-  const sorted = [...tasks].sort((a, b) => rank(a) - rank(b))
-  const working = tasks.filter((t) => t.st === 'working').length
-  const MAX = 10
-  const shown = sorted.slice(0, MAX)
-  const rest = sorted.slice(MAX)
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; group: Group['id'] } | null>(null)
   const name = (pid: string): string => projects.find(([id]) => id === pid)?.[1] ?? ''
-  if (!tasks.length && !queued)
+  const place = (t: FleetTask): string => (t.scratch ? `${name(t.projectId)} scratchpad` : t.title)
+
+  const groups: Group[] = (
+    [
+      { id: 'you', label: 'need you', color: 'var(--c-amber)', tasks: tasks.filter((t) => needsYou(t) && t.st !== 'failed') },
+      { id: 'failed', label: 'failed', color: 'var(--c-red)', tasks: tasks.filter((t) => t.st === 'failed') },
+      { id: 'working', label: 'working', color: 'var(--c-green)', tasks: tasks.filter((t) => t.st === 'working') },
+      { id: 'queued', label: 'queued', color: 'var(--t4)', tasks: tasks.filter((t) => t.inQueue && t.st !== 'working') }
+    ] satisfies Group[]
+  ).filter((g) => g.tasks.length)
+
+  if (!groups.length)
     return (
-      <Item title="No agent is working">
+      <span title="No agent is working right now" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', font: '11.5px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap' }}>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--t5)' }} />
-        <span style={{ color: 'var(--t4)' }}>No agents working</span>
-      </Item>
+        No agents working
+      </span>
     )
-  const restItems: MenuItem[] = rest.map((t) => ({ label: t.title, sub: t.key, dot: statusColor(t.st), desc: `${statusLabel(t as Task)} · ${name(t.projectId)}`, onClick: () => dispatch({ type: 'OPEN_TASK', taskId: t.id }) }))
+
+  const go = (t: FleetTask): void => dispatch({ type: 'OPEN_TASK', taskId: t.id })
+  const open = menu ? groups.find((g) => g.id === menu.group) : undefined
+  const items: MenuItem[] = (open?.tasks ?? []).map((t) => ({
+    label: place(t),
+    sub: t.scratch ? undefined : t.key,
+    dot: statusColor(t.st),
+    desc: `${t.id === openId ? 'open now · ' : ''}${t.inQueue && t.st !== 'working' ? 'waiting for a free slot' : statusLabel(t)} · ${name(t.projectId)}`,
+    onClick: () => go(t)
+  }))
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 1, padding: '0 2px' }}>
-        {shown.map((t) => (
-          <Tooltip
-            key={t.id}
-            content={
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ font: '500 12px var(--font-ui)', color: 'var(--t1)' }}>{t.scratch ? `${name(t.projectId)} scratchpad` : t.title}</span>
-                <span style={{ font: '11px var(--font-ui)', color: 'var(--t3)' }}>
-                  <span style={{ font: '10.5px var(--font-mono)' }}>{t.scratch ? '' : `${t.key} · `}</span>
-                  <span style={{ color: statusColor(t.st) }}>{statusLabel(t as Task)}</span> · {name(t.projectId)}
-                </span>
-              </span>
-            }
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+      {groups.map((g) => {
+        const one = g.tasks.length === 1 ? g.tasks[0] : null
+        const n = g.tasks.length
+        const text = g.id === 'you' ? (n === 1 ? 'needs you' : 'need you') : g.label
+        return (
+          <FleetChip
+            key={g.id}
+            color={g.color}
+            breathe={g.id === 'working'}
+            loud={g.id === 'you' || g.id === 'failed'}
+            title={one ? `${place(one)}${one.scratch ? '' : ` (${one.key})`} - ${statusLabel(one) || g.label}. Click to open it` : `${n} agents ${g.label === 'need you' ? 'waiting on you' : g.label} - click to see which`}
+            onClick={(el) => (one ? go(one) : setMenu({ anchor: { el, align: 'end' }, group: g.id }))}
           >
-            <button
-              type="button"
-              aria-label={`${t.key} ${t.title} - ${statusLabel(t as Task)}`}
-              onClick={() => dispatch({ type: 'OPEN_TASK', taskId: t.id })}
-              style={{ width: 16, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, borderRadius: 4 }}
-            >
-              <span
-                className={t.st === 'working' ? 'sy-breathe' : undefined}
-                style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor(t.st), outline: t.id === openId ? '1.5px solid var(--t2)' : 'none', outlineOffset: 2 }}
-              />
-            </button>
-          </Tooltip>
-        ))}
-        {rest.length ? (
-          <Item title={`${rest.length} more`} onClick={(e) => setMore({ el: e.currentTarget, align: 'end' })}>
-            +{rest.length}
-          </Item>
-        ) : null}
-      </div>
-      <Item title="Agents working now (and waiting for a free slot)">
-        {working} working
-        {queued ? <span style={{ color: 'var(--t4)' }}>· {queued} queued</span> : null}
-      </Item>
-      {more ? <Menu anchor={more} items={restItems} width={300} onClose={() => setMore(null)} /> : null}
+            <span style={{ font: '600 11.5px var(--font-ui)' }}>{n}</span>
+            <span>{one && g.id !== 'queued' ? `${text} · ${one.scratch ? 'scratchpad' : one.key}` : text}</span>
+          </FleetChip>
+        )
+      })}
+      {menu && open ? <Menu anchor={menu.anchor} items={items} width={320} onClose={() => setMenu(null)} /> : null}
     </div>
+  )
+}
+
+/** One kind of agent at work: its colour's dot (breathing while they work), how many, and what. */
+function FleetChip({ color, breathe, loud, title, onClick, children }: { color: string; breathe: boolean; loud: boolean; title: string; onClick: (el: HTMLElement) => void; children: React.ReactNode }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={(e) => onClick(e.currentTarget)}
+      {...hoverProps}
+      style={{
+        height: 20,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '0 8px 0 7px',
+        borderRadius: 10,
+        whiteSpace: 'nowrap',
+        cursor: 'pointer',
+        font: '11.5px var(--font-ui)',
+        color: loud ? color : hover ? 'var(--t1)' : 'var(--t2)',
+        border: `1px solid ${loud ? `color-mix(in srgb, ${color} 40%, transparent)` : 'var(--bd-3)'}`,
+        background: loud ? `color-mix(in srgb, ${color} ${hover ? 18 : 10}%, transparent)` : `color-mix(in srgb, var(--ov) ${hover ? 9 : 3}%, transparent)`
+      }}
+    >
+      <span className={breathe ? 'sy-breathe' : undefined} style={{ width: 6, height: 6, borderRadius: '50%', background: color, flex: 'none' }} />
+      {children}
+    </button>
   )
 }
 
@@ -272,7 +303,7 @@ function StatusBarImpl(): React.JSX.Element {
   return (
     <div
       style={{
-        height: 24,
+        height: 28,
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
