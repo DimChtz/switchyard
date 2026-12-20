@@ -1069,11 +1069,18 @@ function ToolLine({ tool: t, root, onOpen, onDiff, stopped }: { tool: Tool; root
             <span style={{ color: 'var(--t4)' }}>
               {' '}
               · {sub.type}
+              {sub.background ? ' · in the background' : ''}
               {sub.steps ? ` · ${sub.steps} step${sub.steps > 1 ? 's' : ''}` : ''}
-              {t.status === 'running' && !stopped && sub.last ? ` · ${sub.last}` : ''}
+              {((t.status === 'running' && !stopped) || sub.working) && sub.last ? ` · ${sub.last}` : ''}
             </span>
           ) : null}
         </span>
+        {sub?.working && !stopped ? (
+          <span title={`The subagent is still at work${sub.background ? ' - in the background, while the main agent goes on' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 5, font: '11px var(--font-ui)', color: 'var(--c-green)', flex: 'none' }}>
+            <span className="sy-breathe" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-green)' }} />
+            working
+          </span>
+        ) : null}
         {stopped ? <span style={{ font: '11px var(--font-ui)', color: 'var(--t5)', flex: 'none' }}>stopped</span> : null}
         {t.added || t.removed ? (
           <span style={{ font: '11px var(--font-mono)', flex: 'none' }}>

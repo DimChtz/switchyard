@@ -441,6 +441,103 @@ function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
   return next
 }
 
+// ── Subagents ───────────────────────────────────────────────────────
+// Claude Code writes each subagent's steps to a log of its own - <session>/subagents/agent-<id>.jsonl -
+// next to a .meta.json naming the tool call that started it ("toolUseId"), how ("requestShape":
+// "foreground" waits for it) and, once it's done, "finished". Its main log says nothing while one works.
+
+/** A subagent still writing within this long counts as at work (an older Claude Code never says "finished"). */
+const SUB_FRESH = 5 * 60_000
+
+interface SubLog {
+  toolUseId: string
+  background: boolean
+  finished: boolean
+  mtime: number
+  offset: number
+  rest: string
+  steps: number
+  last: string | null
+}
+const subLogs = new Map<string, SubLog>()
+
+/** The subagents of a session (by the tool call that started each): their steps so far, read on from where it was. */
+export async function subagentsOf(transcript: string): Promise<SubLog[]> {
+  const dir = `${transcript.replace(/\.jsonl$/, '')}/subagents`
+  const names = await fs.readdir(dir).catch(() => [] as string[])
+  const out: SubLog[] = []
+  for (const name of names) {
+    if (!name.endsWith('.jsonl')) continue
+    const path = `${dir}/${name}`
+    let s = subLogs.get(path)
+    if (!s?.finished) {
+      const meta = await fs
+        .readFile(path.replace(/\.jsonl$/, '.meta.json'), 'utf-8')
+        .then((t) => JSON.parse(t) as { toolUseId?: string; requestShape?: string; finished?: boolean })
+        .catch(() => null)
+      if (!meta?.toolUseId) continue
+      const st = await fs.stat(path).catch(() => null)
+      if (!st) continue
+      if (!s) subLogs.set(path, (s = { toolUseId: meta.toolUseId, background: meta.requestShape !== undefined && meta.requestShape !== 'foreground', finished: false, mtime: 0, offset: 0, rest: '', steps: 0, last: null }))
+      s.finished = meta.finished === true
+      s.mtime = st.mtimeMs
+      if (st.size > s.offset) await subFeed(s, path, st.size)
+    }
+    out.push(s)
+  }
+  return out
+}
+
+async function subFeed(s: SubLog, path: string, size: number): Promise<void> {
+  const f = await fs.open(path, 'r')
+  try {
+    const buf = Buffer.alloc(size - s.offset)
+    await f.read(buf, 0, buf.length, s.offset)
+    s.offset = size
+    const all = (s.rest + buf.toString('utf-8')).split('\n')
+    s.rest = all.pop() ?? ''
+    for (const text of all) {
+      if (!text.includes('"tool_use"')) continue
+      try {
+        const line = JSON.parse(text) as { type?: string; message?: { content?: unknown } }
+        if (line.type !== 'assistant') continue
+        const uses = ((Array.isArray(line.message?.content) ? line.message.content : []) as Block[]).filter((b) => b.type === 'tool_use' && b.name)
+        if (!uses.length) continue
+        s.steps += uses.length
+        const b = uses[uses.length - 1]
+        s.last = describeTool(b.name!, b.input ?? {})
+      } catch {
+        // (A line still being written.)
+      }
+    }
+  } finally {
+    await f.close()
+  }
+}
+
+/** Still at work: not finished, and written to lately. */
+export const subWorking = (s: SubLog, now = Date.now()): boolean => !s.finished && now - s.mtime < SUB_FRESH
+
+/** The subagents started in the background that are still at work (the main agent's turn may be over). */
+export async function backgroundSubagents(transcript: string): Promise<SubLog[]> {
+  return (await subagentsOf(transcript)).filter((s) => s.background && subWorking(s))
+}
+
+/** Each subagent entry, with what its own log says: steps, the last of them, whether it's still at work. */
+async function withSubagents(transcript: string, items: ConvItem[]): Promise<void> {
+  if (!items.some((i) => i.kind === 'tool' && i.sub)) return
+  const subs = new Map((await subagentsOf(transcript)).map((s) => [s.toolUseId, s]))
+  for (const i of items) {
+    if (i.kind !== 'tool' || !i.sub) continue
+    const s = subs.get(i.id)
+    if (!s) continue
+    i.sub.steps = Math.max(i.sub.steps, s.steps)
+    i.sub.last = s.last ?? i.sub.last
+    i.sub.background = s.background
+    i.sub.working = i.status === 'running' || (s.background && subWorking(s))
+  }
+}
+
 /** Parses what was added to the log since the last read. */
 export function readConversation(path: string, kind: Parsed['kind']): Promise<Conversation | null> {
   return oneAtATime(`conv:${path}`, async () => {
@@ -452,6 +549,7 @@ export function readConversation(path: string, kind: Parsed['kind']): Promise<Co
     cache.set(path, p)
     // (A copy: the parser keeps changing its own - nested parts too, a subagent's steps.)
     const items = structuredClone(p.items.slice(-KEEP))
+    if (kind === 'claude') await withSubagents(path, items).catch(() => {})
     return { kind: p.kind, items, total: p.total }
   })
 }

@@ -8,6 +8,7 @@ import { AGENTS, COLUMN_ORDER, DEFAULT_PREFS, branchFor, firstMessage } from '@s
 import { agentShort, busyAgents, nextTaskKey, raiseKeyHigh } from '../lib/derive'
 import { clock, needsYou, waitingText } from '../lib/status'
 import { prefsFor } from '../lib/projectPrefs'
+import { lastPicks } from '../lib/startPicks'
 import { waitsFor, wouldLoop } from '@shared/stack'
 import { isStarted, makeScratch, scratchId } from '@shared/scratch'
 import { branchProblem } from '@shared/branchName'
@@ -339,6 +340,9 @@ function reduce(state: AppState, action: Action): AppState {
       const enabled = AGENTS.filter((a) => !state.prefs.agentsOff.includes(a.kind)).map((a) => a.kind)
       const wanted = [task.agentKind, project?.agentKind, state.prefs.defaultAgent]
       const defaultAgent = wanted.find((k): k is NonNullable<typeof k> => !!k && enabled.includes(k)) ?? enabled[0] ?? AGENTS[0].kind
+      // What it was last started with in this project (its model only for the same agent).
+      const last = lastPicks(task.projectId)
+      const lastHere = last?.agentKind === defaultAgent ? last : null
       return {
         ...state,
         start: {
@@ -357,8 +361,12 @@ function reduce(state: AppState, action: Action): AppState {
           error: null,
           repos: (task.repos ?? []).filter((r) => r !== task.projectId && state.projects.some((p) => p.id === r)),
           taskDir: null,
-          model: task.model ?? '',
-          planFirst: task.planFirst ?? false,
+          model: task.model ?? lastHere?.model ?? '',
+          planFirst: task.planFirst ?? last?.planFirst ?? false,
+          effort: task.effort ?? last?.effort ?? null,
+          permMode: task.permMode ?? last?.permMode ?? null,
+          finishOnMerge: task.finishOnMerge ?? null,
+          stay: !prefsFor(state, task.projectId).openAfterStart,
           images: [],
           inPlace: task.inPlace ?? false,
           existingWorktree: null,
@@ -413,13 +421,14 @@ function reduce(state: AppState, action: Action): AppState {
       const task = state.tasks.find((t) => t.id === state.start!.taskId)
       const waiting = task ? waitsFor(task, state.tasks) : undefined
       if ((max > 0 && busy >= max) || waiting) {
-        const { taskId, agentKind, branch, message, repos, model, planFirst, images, inPlace, existingWorktree, baseBranch } = state.start
+        const { taskId, agentKind, branch, message, repos, model, planFirst, images, inPlace, existingWorktree, baseBranch, effort, permMode, finishOnMerge } = state.start
         return withToast(
-          { ...state, start: null, tasks: mapTask(state, taskId, (t) => ({ ...t, repos, queued: { agentKind, branch, message, at: Date.now(), model, planFirst, images, inPlace, existingWorktree, baseBranch } })) },
+          { ...state, start: null, tasks: mapTask(state, taskId, (t) => ({ ...t, repos, queued: { agentKind, branch, message, at: Date.now(), model, planFirst, images, inPlace, existingWorktree, baseBranch, effort, permMode, finishOnMerge } })) },
           waiting ? `Queued - starts from ${waiting.key}'s branch once ${waiting.key} is in Review.` : `Queued - ${busy} agent${busy > 1 ? 's are' : ' is'} working (limit ${max}).`
         )
       }
-      return { ...state, start: { ...state.start, phase: 'launch', step: 0, launchedAt: Date.now() } }
+      // Staying where you are: the launch goes on in the background.
+      return { ...state, start: { ...state.start, phase: 'launch', step: 0, launchedAt: Date.now(), background: state.start.stay } }
     }
 
     case 'QUEUE_TASKS': {
@@ -431,7 +440,7 @@ function reduce(state: AppState, action: Action): AppState {
         // The Start modal's defaults: agent, branch and first message.
         const s = reduce({ ...next, start: null }, { type: 'OPEN_START_MODAL', taskId: id }).start
         if (!s) continue
-        const queued = { agentKind: s.agentKind, branch: s.branch, message: s.message, at: Date.now() + n++, model: s.model, planFirst: s.planFirst }
+        const queued = { agentKind: s.agentKind, branch: s.branch, message: s.message, at: Date.now() + n++, model: s.model, planFirst: s.planFirst, effort: s.effort, permMode: s.permMode, finishOnMerge: s.finishOnMerge }
         next = { ...next, tasks: mapTask(next, id, (t) => ({ ...t, queued })) }
       }
       return n ? withToast(next, `Queued ${n} task${n > 1 ? 's' : ''}.`) : state
@@ -449,7 +458,7 @@ function reduce(state: AppState, action: Action): AppState {
       return {
         ...opened,
         tasks: mapTask(opened, task.id, (t) => ({ ...t, queued: null })),
-        start: { ...opened.start, agentKind: q.agentKind, branch: q.branch, message: q.message, model: q.model ?? '', planFirst: q.planFirst ?? false, images: q.images ?? [], inPlace: q.inPlace ?? false, existingWorktree: q.existingWorktree ?? null, baseBranch: q.baseBranch ?? opened.start.baseBranch, phase: 'launch', step: 0, background: true, launchedAt: Date.now() }
+        start: { ...opened.start, agentKind: q.agentKind, branch: q.branch, message: q.message, model: q.model ?? '', planFirst: q.planFirst ?? false, images: q.images ?? [], inPlace: q.inPlace ?? false, existingWorktree: q.existingWorktree ?? null, baseBranch: q.baseBranch ?? opened.start.baseBranch, effort: q.effort ?? null, permMode: q.permMode ?? null, finishOnMerge: q.finishOnMerge ?? null, phase: 'launch', step: 0, background: true, launchedAt: Date.now() }
       }
     }
 
@@ -535,7 +544,7 @@ function reduce(state: AppState, action: Action): AppState {
 
     case 'FINISH_START': {
       if (!state.start) return state
-      const { taskId, agentKind, branch, background, worktreePath, message, repos, taskDir, model, planFirst, inPlace, baseBranch } = state.start
+      const { taskId, agentKind, branch, background, worktreePath, message, repos, taskDir, model, planFirst, inPlace, baseBranch, effort, permMode, finishOnMerge } = state.start
       const task = state.tasks.find((t) => t.id === taskId)
       if (!task) return { ...state, start: null }
       const worktreeId = inPlace ? null : `wt-${taskId.toLowerCase()}`
@@ -554,6 +563,9 @@ function reduce(state: AppState, action: Action): AppState {
         firstMessage: message,
         model: model.trim() || null,
         planFirst,
+        effort,
+        permMode,
+        finishOnMerge,
         st: 'working',
         activity: null,
         session: null,
@@ -561,7 +573,8 @@ function reduce(state: AppState, action: Action): AppState {
         startedAt: Date.now(),
         lastActivityAt: Date.now()
       }))
-      const goWorkspace = !background && prefsFor(state, task.projectId).openAfterStart
+      // (Started from the modal: as it said - open, or stay; a queued start never pulls you away.)
+      const goWorkspace = !background
       return {
         ...state,
         tasks: nextTasks,
@@ -822,6 +835,12 @@ function reduce(state: AppState, action: Action): AppState {
 
     case 'SET_TASK_PERM_MODE':
       return { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, permMode: action.mode })) }
+
+    case 'SET_TASK_FINISH_ON_MERGE':
+      return withToast(
+        { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, finishOnMerge: action.finish })) },
+        action.finish ? 'It goes to Done when its pull request is merged.' : 'It stays open when its pull request is merged.'
+      )
 
     case 'SET_TASK_EFFORT':
       return { ...state, tasks: mapTask(state, action.taskId, (t) => ({ ...t, effort: action.effort })) }

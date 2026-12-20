@@ -1,9 +1,11 @@
 import type { WebContents } from 'electron'
+import { promises as fs } from 'fs'
 import * as usage from './usage'
 import type { AgentSession, AgentStatusUpdate } from '@shared/types'
 import * as ptyService from './pty'
 import type { HookEvent } from './hooks'
 import { describeTool } from './transcript'
+import { backgroundSubagents } from './conversation'
 import { takeReplies } from './review'
 import * as checkpoints from './checkpoints'
 import * as inbox from './inbox'
@@ -42,6 +44,11 @@ interface Watch {
   /** Hooks: the tool it last started, and its session. */
   lastTool: string | null
   session: AgentSession | null
+  /** Hooks: when the last one came. */
+  lastEventAt?: number
+  /** Its turn ended with subagents still at work in the background: the "finished" it said, held back till they're done. */
+  held?: AgentStatusUpdate | null
+  subPoll?: NodeJS.Timeout | null
 }
 
 const watches = new Map<string, Watch>()
@@ -136,6 +143,9 @@ export function fromHook(taskId: string, ev: HookEvent): Record<string, unknown>
   }
   if (w.timer) clearTimeout(w.timer)
   w.timer = null
+  w.lastEventAt = Date.now()
+  // A new turn (or a question): what was held back for its subagents doesn't count any more.
+  if (ev.hook_event_name !== 'PreToolUse' && ev.hook_event_name !== 'PostToolUse') endHold(w)
   if (ev.session_id && ev.transcript_path) w.session = { id: ev.session_id, transcript: ev.transcript_path }
   // What it has used so far: after each turn, and now and then while it works.
   if (w.session && (ev.hook_event_name === 'Stop' || ev.hook_event_name === 'PostToolUse' || ev.hook_event_name === 'SessionEnd'))
@@ -194,9 +204,59 @@ export function fromHook(taskId: string, ev: HookEvent): Record<string, unknown>
       checkpoints.turnEnded(taskId, { said: ev.last_assistant_message?.trim().slice(0, 1500) || null, lastSent: ptyService.takeLastSent(id), transcript: w.session?.transcript })
       const said = ev.last_assistant_message ? oneLine(ev.last_assistant_message, 200) : null
       // Ending on a question, it asked you something; otherwise it finished and the next message is yours.
-      return emit(w, { ...base, st: 'waiting', askKind: 'input', ask: closingQuestion(ev.last_assistant_message), activity: said })
+      const done: AgentStatusUpdate = { ...base, st: 'waiting', askKind: 'input', ask: closingQuestion(ev.last_assistant_message), activity: said }
+      const transcript = w.session?.transcript
+      if (!transcript) return emit(w, done)
+      // Unless subagents it started in the background are still at work: it's working until they're done.
+      const at = w.lastEventAt
+      const watch = w
+      backgroundSubagents(transcript)
+        .then((subs) => {
+          if (watch.lastEventAt !== at) return
+          if (!subs.length) return emit(watch, done)
+          watch.held = done
+          watch.st = 'working'
+          emitSubs(watch, base, subs)
+          watch.subPoll = setInterval(() => void holdTick(id, watch, base, transcript), 3000)
+        })
+        .catch(() => emit(watch, done))
+      return
     }
   }
+}
+
+/** Subagents at work: how many, and what the last of them is doing. */
+function emitSubs(w: Watch, base: Pick<AgentStatusUpdate, 'taskId' | 'exitCode' | 'session'>, subs: { last: string | null }[]): void {
+  const last = subs.find((s) => s.last)?.last
+  emit(w, { ...base, st: 'working', askKind: null, ask: null, activity: `${subs.length} subagent${subs.length > 1 ? 's' : ''} working${last ? ` · ${last}` : ''}` })
+}
+
+function endHold(w: Watch): void {
+  if (w.subPoll) clearInterval(w.subPoll)
+  w.subPoll = null
+  w.held = null
+}
+
+/**
+ * While its turn's "finished" is held back: are its subagents still at work? Once none is - and it has
+ * been quiet a while (it usually takes their reports in a new turn of its own) - the turn is over.
+ */
+async function holdTick(id: string, w: Watch, base: Pick<AgentStatusUpdate, 'taskId' | 'exitCode' | 'session'>, transcript: string): Promise<void> {
+  if (!w.held || !ptyService.exists(id) || watches.get(id) !== w) return endHold(w)
+  const subs = await backgroundSubagents(transcript).catch(() => [])
+  if (!w.held) return
+  const now = Date.now()
+  if (subs.length) {
+    // (Not over a hook's own news of what it's doing this moment.)
+    if (now - (w.lastEventAt ?? 0) > 2000) emitSubs(w, base, subs)
+    return
+  }
+  const written = await fs.stat(transcript).then((s) => s.mtimeMs).catch(() => 0)
+  if (now - Math.max(w.lastEventAt ?? 0, written) < 15_000) return
+  const done = w.held
+  endHold(w)
+  w.st = 'waiting'
+  emit(w, done)
 }
 
 function taskIdOf(sessionId: string): string {

@@ -13,7 +13,8 @@ import { useHeadBranch } from '../lib/headBranch'
 import { branchProblem } from '@shared/branchName'
 import { repoDir, reposOf } from '../lib/multiRepo'
 import { baseFor, parentFinished, parentOf, waitsFor } from '@shared/stack'
-import { MODEL_INFO, MODEL_SUGGESTIONS, canPlanFirst } from '../lib/agentControl'
+import { EFFORT_LEVELS, MODEL_INFO, MODEL_SUGGESTIONS, canPlanFirst, canSetEffort } from '../lib/agentControl'
+import { PERM_MODES } from '../lib/permMode'
 import { LOCAL_SUPPORT, PROVIDER_LABEL, localModelId, runsLocal, type LocalModel } from '@shared/localModels'
 import { formatBytes } from '@shared/diskSpace'
 import { droppedImages, fileName, pastedImages } from '../lib/attachments'
@@ -295,8 +296,38 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
               </span>
             </>
           )}
-          <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Model</span>
+          <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Runs with</span>
           <ModelField />
+          {start.inPlace ? null : (
+            <>
+              <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>PR merged</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+                <Segmented
+                  value={(start.finishOnMerge ?? prefsFor(state, task.projectId).finishOnPrMerge) ? 'finish' : 'keep'}
+                  options={[
+                    ['finish', 'Finish the task'],
+                    ['keep', 'Keep it open']
+                  ]}
+                  onChange={(v) => dispatch({ type: 'SET_START_OPTIONS', patch: { finishOnMerge: v === 'finish' } })}
+                />
+                <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {start.finishOnMerge === null ? "the project's setting" : start.finishOnMerge ? 'to Done, its worktree removed' : 'it stays where it is'}
+                </span>
+              </span>
+            </>
+          )}
+          <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Then</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+            <Segmented
+              value={start.stay ? 'stay' : 'open'}
+              options={[
+                ['open', 'Open its workspace'],
+                ['stay', 'Stay here']
+              ]}
+              onChange={(v) => dispatch({ type: 'SET_START_OPTIONS', patch: { stay: v === 'stay' } })}
+            />
+            {start.stay ? <span style={{ font: '11.5px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>it starts in the background</span> : null}
+          </span>
           {taskNotes.length ? (
             <>
               <span style={{ color: 'var(--t4)', fontFamily: 'var(--font-ui)' }}>Notes</span>
@@ -378,10 +409,10 @@ function ConfigPhase({ task, project, head, wtPath, agentName, baseBehind = 0 }:
               : parent && !parentFinished(task, state.tasks)
                 ? `${parent.key} is still in progress - this starts from its branch as it is now; Update brings in its later commits.`
                 : start.inPlace
-                  ? `Launches ${agentName} in ${project.name}'s folder and opens the workspace.`
+                  ? `Launches ${agentName} in ${project.name}'s folder${start.stay ? ' - in the background' : ' and opens the workspace'}.`
                   : start.existingWorktree
-                    ? `Takes over the worktree, launches ${agentName} there, opens the workspace.`
-                  : `Creates the worktree and branch, runs setup, launches ${agentName}, opens the workspace.`}
+                    ? `Takes over the worktree, launches ${agentName} there${start.stay ? ' - in the background' : ', opens the workspace'}.`
+                  : `Creates the worktree and branch, runs setup, launches ${agentName}${start.stay ? ' - in the background' : ', opens the workspace'}.`}
         </FooterNote>
         <Button size="lg" onClick={() => dispatch({ type: 'CLOSE_START_MODAL' })}>
           Cancel
@@ -732,8 +763,11 @@ function ModelField(): React.JSX.Element {
   }, [])
   const usable = local.filter((m) => supports.includes(m.provider))
   const isLocal = runsLocal(start.agentKind, start.model)
+  const effort = canSetEffort(start.agentKind)
+  const modes = start.agentKind === 'claude'
+  const modeNow = PERM_MODES.find((m) => m.mode === start.permMode)
   return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
       <ModelPicker
         value={start.model.trim()}
         items={[
@@ -752,9 +786,31 @@ function ModelField(): React.JSX.Element {
             ? [{ label: `${local.length} model${local.length === 1 ? '' : 's'} on this machine`, desc: 'Aider or Codex can run them', separatorBefore: true, disabled: true, onClick: () => {} }]
             : [])
         ]}
-        label={!start.model.trim() ? 'Default' : (usable.find((m) => localModelId(m) === start.model.trim())?.name ?? start.model.trim())}
-        sub={!start.model.trim() ? "the agent's own choice" : MODEL_INFO[start.model.trim()]}
+        title="Its model"
+        label={!start.model.trim() ? 'Default model' : (usable.find((m) => localModelId(m) === start.model.trim())?.name ?? start.model.trim())}
       />
+      {effort ? (
+        <ModelPicker
+          value={start.effort ?? ''}
+          title="How hard it thinks (Claude Code's effort)"
+          items={[
+            { label: 'Default effort', desc: "the model's own", checked: !start.effort, onClick: () => dispatch({ type: 'SET_START_OPTIONS', patch: { effort: null } }) },
+            ...EFFORT_LEVELS.map(([level, desc], i) => ({ label: level === 'xhigh' ? 'Extra high' : level[0].toUpperCase() + level.slice(1), desc, checked: start.effort === level, separatorBefore: i === 0, onClick: () => dispatch({ type: 'SET_START_OPTIONS', patch: { effort: level } }) }))
+          ]}
+          label={!start.effort ? 'Default effort' : `${start.effort === 'xhigh' ? 'Extra high' : start.effort[0].toUpperCase() + start.effort.slice(1)} effort`}
+        />
+      ) : null}
+      {modes ? (
+        <ModelPicker
+          value={start.permMode ?? ''}
+          title="What it may do without asking (its permission mode)"
+          items={[
+            { label: 'Default mode', desc: 'as Settings → Agents says', checked: !start.permMode, onClick: () => dispatch({ type: 'SET_START_OPTIONS', patch: { permMode: null } }) },
+            ...PERM_MODES.filter((m) => m.mode !== 'plan').map((m, i) => ({ label: m.label, desc: m.desc, checked: start.permMode === m.mode, separatorBefore: i === 0, onClick: () => dispatch({ type: 'SET_START_OPTIONS', patch: { permMode: m.mode } }) }))
+          ]}
+          label={modeNow ? modeNow.label : 'Default mode'}
+        />
+      ) : null}
       {isLocal ? (
         <span title="Runs on this machine - free, private, offline" style={{ flex: 'none', font: '11px var(--font-mono)', color: 'var(--c-green)' }}>
           local
@@ -764,7 +820,7 @@ function ModelField(): React.JSX.Element {
         <span
           onClick={() => dispatch({ type: 'SET_START_OPTIONS', patch: { planFirst: !start.planFirst } })}
           title="It plans first and waits for your go-ahead before changing anything (plan mode)"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px', borderRadius: 13, cursor: 'pointer', flex: 'none', font: '12px var(--font-ui)', color: start.planFirst ? 'var(--c-blue)' : 'var(--t3)', border: `1px solid ${start.planFirst ? 'color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'var(--bd-3)'}`, background: start.planFirst ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'transparent' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 9px', borderRadius: 13, cursor: 'pointer', flex: 'none', font: '12px var(--font-ui)', color: start.planFirst ? 'var(--c-blue)' : 'var(--t3)', border: `1px solid ${start.planFirst ? 'color-mix(in srgb, var(--c-blue) 45%, transparent)' : 'var(--bd-3)'}`, background: start.planFirst ? 'color-mix(in srgb, var(--c-blue) 10%, transparent)' : 'transparent' }}
         >
           <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
             <path d="M3 3.5h8M3 7h8M3 10.5h5" />
@@ -911,7 +967,7 @@ function BranchField({ task, project, branches, free }: { task: Task; project: P
 }
 
 /** A model picked from a list - the agent's own models, and the ones on this machine; nothing typed in. */
-function ModelPicker({ items, label, sub }: { value: string; items: MenuItem[]; label: string; sub?: string }): React.JSX.Element {
+function ModelPicker({ items, label, sub, title }: { value: string; items: MenuItem[]; label: string; sub?: string; title?: string }): React.JSX.Element {
   const [menu, setMenu] = useState<MenuAnchor | null>(null)
   const [hover, hoverProps] = useHover()
   return (
@@ -919,9 +975,10 @@ function ModelPicker({ items, label, sub }: { value: string; items: MenuItem[]; 
       <span
         role="button"
         aria-haspopup="listbox"
+        title={title}
         {...hoverProps}
         onClick={(e) => setMenu(menu ? null : { el: e.currentTarget })}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px 0 10px', borderRadius: 6, border: `1px solid ${hover || menu ? 'var(--bd-5)' : 'var(--bd-3)'}`, background: 'var(--bg-panel)', cursor: 'pointer', minWidth: 0, maxWidth: 340 }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 6px 0 9px', borderRadius: 6, border: `1px solid ${hover || menu ? 'var(--bd-5)' : 'var(--bd-3)'}`, background: 'var(--bg-panel)', cursor: 'pointer', minWidth: 0, maxWidth: 340 }}
       >
         <span style={{ font: '500 12.5px var(--font-ui)', color: 'var(--t1)', whiteSpace: 'nowrap' }}>{label}</span>
         {sub ? <span style={{ font: '12px var(--font-ui)', color: 'var(--t4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{sub}</span> : null}

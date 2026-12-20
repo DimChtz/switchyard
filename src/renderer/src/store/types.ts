@@ -31,6 +31,13 @@ export interface StartModalState {
   model: string
   planFirst: boolean
   images: string[]
+  /** How hard it thinks (null: the model's default), and its permission mode (null: Settings → Agents'). */
+  effort: EffortLevel | null
+  permMode: PermMode | null
+  /** Its pull request merged: finish it or keep it (null: as the project's setting says). */
+  finishOnMerge: boolean | null
+  /** Once it's started, stay where you are (its workspace isn't opened). */
+  stay: boolean
   /** No branch or worktree: it works in the project's own checkout, as it is (Task.inPlace). */
   inPlace: boolean
   /** A worktree that's already there (no task holds it): the task takes it over, on its branch - nothing is created. */
@@ -252,7 +259,7 @@ export type Action =
   | { type: 'OPEN_OUTSIDE'; projectId: string | null }
   | { type: 'UPDATE_PROJECT'; id: string; patch: Partial<Project> }
   | { type: 'REMOVE_PROJECT'; id: string }
-  | { type: 'SET_START_OPTIONS'; patch: Partial<Pick<StartModalState, 'model' | 'planFirst' | 'images' | 'inPlace' | 'existingWorktree' | 'baseBranch'>> }
+  | { type: 'SET_START_OPTIONS'; patch: Partial<Pick<StartModalState, 'model' | 'planFirst' | 'images' | 'inPlace' | 'existingWorktree' | 'baseBranch' | 'effort' | 'permMode' | 'finishOnMerge' | 'stay'>> }
   /** The project's scratchpad in the workspace (made the first time). */
   | { type: 'OPEN_SCRATCH'; projectId: string }
   /** An agent starts in the scratchpad (or another task without one): it becomes the task's. */
@@ -272,6 +279,7 @@ export type Action =
   | { type: 'PIN_TASK'; taskId: string; pinned: boolean }
   /** How hard its agent thinks (null: the model's default). */
   | { type: 'SET_TASK_EFFORT'; taskId: string; effort: EffortLevel | null }
+  | { type: 'SET_TASK_FINISH_ON_MERGE'; taskId: string; finish: boolean }
   /** Its agent's permission mode (Claude Code), as picked or as its terminal shows it. */
   | { type: 'SET_TASK_PERM_MODE'; taskId: string; mode: PermMode }
   | { type: 'SET_ZEN'; on: boolean }

@@ -6,6 +6,7 @@ import { errText } from './errors'
 import { choose, confirm, type MenuItem } from '../components/ui'
 import { baseOf, unmergedParent } from './stack'
 import { prepareWorktree } from './worktreePrep'
+import { setDeleting } from './deleting'
 
 type Dispatch = (action: Action) => void
 
@@ -314,17 +315,28 @@ export async function recreateWorktree(task: Task, project: Project, dispatch: D
  * show up under Worktrees.
  */
 export async function deleteTask(task: Task, project: Project, dispatch: Dispatch, removeWorktree: boolean, projects: Project[] = [project]): Promise<void> {
-  await killTaskSessions(task.id)
-  // (One in the project's own checkout has no worktree of its own: that folder is never removed.)
-  if (removeWorktree && task.worktreePath && task.branch && !task.inPlace) {
-    try {
-      for (const w of worktreesOf(task, projects).slice(1)) await window.api.git.discardWorktree(w.project.repoPath, w.path, task.branch)
-      await window.api.git.discardWorktree(project.repoPath, task.worktreePath, task.branch)
-      if (task.taskDir) await window.api.git.removeTaskDir(task.taskDir)
-    } catch (err) {
-      dispatch({ type: 'TOAST', text: `Could not remove the worktree: ${errText(err)}` })
-      return
+  // (Its card and row say what's happening until it's gone.)
+  setDeleting(task.id, task.agentKind ? 'Stopping its agent…' : 'Deleting…')
+  try {
+    await killTaskSessions(task.id)
+    // (One in the project's own checkout has no worktree of its own: that folder is never removed.)
+    if (removeWorktree && task.worktreePath && task.branch && !task.inPlace) {
+      try {
+        const others = worktreesOf(task, projects).slice(1)
+        setDeleting(task.id, others.length ? `Removing its ${others.length + 1} worktrees…` : 'Removing its worktree…')
+        for (const w of others) await window.api.git.discardWorktree(w.project.repoPath, w.path, task.branch)
+        await window.api.git.discardWorktree(project.repoPath, task.worktreePath, task.branch)
+        if (task.taskDir) {
+          setDeleting(task.id, 'Removing its folder…')
+          await window.api.git.removeTaskDir(task.taskDir)
+        }
+      } catch (err) {
+        dispatch({ type: 'TOAST', text: `Could not remove the worktree: ${errText(err)}` })
+        return
+      }
     }
+  } finally {
+    setDeleting(task.id, null)
   }
   const kept = !removeWorktree && task.worktreePath
   dispatch({ type: 'DELETE_TASK', taskId: task.id, toast: kept ? `Deleted ${task.key} - its worktree is kept (see Worktrees).` : `Deleted ${task.key}.` })

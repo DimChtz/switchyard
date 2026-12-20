@@ -29,10 +29,30 @@ export interface MenuItem {
   /** A glyph before the label (what kind of thing it opens), in its color. */
   glyph?: string
   glyphColor?: string
+  /** A submenu: hovering (or clicking, or →) opens these beside it; its own onClick isn't called. */
+  items?: MenuItem[]
 }
 
-/** Where the menu opens: at a point (a right-click), or under an element (a button). */
-export type MenuAnchor = { x: number; y: number } | { el: HTMLElement; align?: 'start' | 'end' }
+/** A submenu's entry: a label and what it opens (empty: left out). */
+export function submenu(label: string, items: MenuItem[], extra: Partial<MenuItem> = {}): MenuItem[] {
+  return items.length ? [{ label, items, onClick: () => {}, ...extra }] : []
+}
+
+/** Where the menu opens: at a point (a right-click), under an element (a button), or beside one (a submenu). */
+export type MenuAnchor = { x: number; y: number } | { el: HTMLElement; align?: 'start' | 'end'; side?: boolean }
+
+/** A submenu's link to the menu it opened from. */
+interface Parent {
+  /** The whole family's mark: a press inside any of its panels is inside. */
+  family: string
+  /** Back to the menu it came from (← or Escape). */
+  back: () => void
+  /** Closes every menu of the family (an item was picked). */
+  closeAll: () => void
+}
+let families = 0
+/** How long the pointer rests on an entry before its submenu opens (or another one closes). */
+const SUB_DELAY = 140
 
 const C = {
   panel: 'var(--bg-menu)',
@@ -57,7 +77,8 @@ export function Menu({
   minWidth = 180,
   initialActive = -1,
   onNavigate,
-  intro
+  intro,
+  parent
 }: {
   anchor: MenuAnchor
   items: MenuItem[]
@@ -71,18 +92,38 @@ export function Menu({
   onNavigate?: (dir: -1 | 1) => void
   /** A line of explanation above the items. */
   intro?: React.ReactNode
+  /** (A submenu: the menu it opened from.) */
+  parent?: Parent
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const [active, setActive] = useState(initialActive)
-  const live = useRef({ items, active, anchor, onClose, onNavigate })
-  live.current = { items, active, anchor, onClose, onNavigate }
+  const [family] = useState(() => parent?.family ?? `m${++families}`)
+  // The submenu open (an index into items), and whether the keyboard opened it (its first item highlighted).
+  const [sub, setSub] = useState<{ i: number; keys: boolean } | null>(null)
+  const subTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(subTimer.current), [])
+  const closeAll = parent?.closeAll ?? onClose
+  const live = useRef({ items, active, anchor, onClose, onNavigate, sub, closeAll, parent })
+  live.current = { items, active, anchor, onClose, onNavigate, sub, closeAll, parent }
 
-  const pick = (i: number): void => {
+  const pick = (i: number, keys = false): void => {
     const item = live.current.items[i]
     if (!item || item.disabled || item.heading) return
-    if (!item.stayOpen) live.current.onClose()
+    if (item.items) {
+      clearTimeout(subTimer.current)
+      setSub({ i, keys })
+      return
+    }
+    if (!item.stayOpen) live.current.closeAll()
     item.onClick()
+  }
+  // The pointer on an entry: its submenu opens (another one closes) after a moment's rest.
+  const hoverSub = (i: number): void => {
+    clearTimeout(subTimer.current)
+    const item = live.current.items[i]
+    if (live.current.sub?.i === i) return
+    subTimer.current = setTimeout(() => setSub(item?.items && !item.disabled ? { i, keys: false } : null), SUB_DELAY)
   }
 
   // Place it before it's painted: flip or shift to stay inside the window.
@@ -90,6 +131,7 @@ export function Menu({
   const anchorX = 'x' in anchor ? anchor.x : 0
   const anchorY = 'y' in anchor ? anchor.y : 0
   const align = 'el' in anchor ? (anchor.align ?? 'start') : 'start'
+  const side = 'el' in anchor && !!anchor.side
   useLayoutEffect(() => {
     const panel = ref.current
     if (!panel) return
@@ -99,7 +141,13 @@ export function Menu({
     const h = Math.min(panel.offsetHeight, vh - 2 * EDGE)
     const clampX = (x: number): number => Math.max(EDGE, Math.min(x, vw - w - EDGE))
     const clampY = (y: number): number => Math.max(EDGE, Math.min(y, vh - h - EDGE))
-    if (anchorEl) {
+    if (anchorEl && side) {
+      // Beside its entry: to the right (or the left, where there's no room), its first item level with it.
+      const r = anchorEl.getBoundingClientRect()
+      const right = r.right + 2
+      const left = right + w <= vw - EDGE ? right : Math.max(EDGE, r.left - 2 - w)
+      setPos({ left, top: clampY(r.top - 6) })
+    } else if (anchorEl) {
       const r = anchorEl.getBoundingClientRect()
       const below = r.bottom + GAP
       const above = r.top - GAP - h
@@ -110,7 +158,7 @@ export function Menu({
       const top = anchorY + h <= vh - EDGE ? anchorY : anchorY - h >= EDGE ? anchorY - h : clampY(anchorY)
       setPos({ left, top })
     }
-  }, [anchorEl, anchorX, anchorY, align, items.length])
+  }, [anchorEl, anchorX, anchorY, align, side, items.length])
 
   // Keyboard: it's driven from the window, so focus stays where it was
   // (Cut/Copy/Paste act on the editor's selection) and nothing else sees these keys.
@@ -126,19 +174,25 @@ export function Menu({
       return -1
     }
     const onKey = (e: KeyboardEvent): void => {
+      // (A submenu open: the keys are its.)
+      if (live.current.sub) return
       const { active: cur, items: list } = live.current
       let handled = true
-      if (e.key === 'Escape') live.current.onClose()
+      if (e.key === 'Escape') {
+        if (live.current.parent) live.current.parent.back()
+        else live.current.onClose()
+      } else if (e.key === 'ArrowRight' && cur >= 0 && list[cur]?.items) pick(cur, true)
+      else if (e.key === 'ArrowLeft' && live.current.parent) live.current.parent.back()
       else if (e.key === 'ArrowDown') setActive(step(cur, 1))
       else if (e.key === 'ArrowUp') setActive(step(cur, -1))
       else if (e.key === 'Home') setActive(step(-1, 1))
       else if (e.key === 'End') setActive(step(-1, -1))
       else if (e.key === 'Enter' || e.key === ' ') {
-        if (cur >= 0) pick(cur)
+        if (cur >= 0) pick(cur, true)
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && live.current.onNavigate) {
         live.current.onNavigate(e.key === 'ArrowLeft' ? -1 : 1)
       } else if (e.key === 'Tab') {
-        live.current.onClose()
+        live.current.closeAll()
         handled = false
       } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // Type-ahead: the next item starting with that letter.
@@ -158,17 +212,19 @@ export function Menu({
       }
     }
     // A press anywhere else closes it; on its own button, the button decides.
+    // (Inside any of the family's panels - a submenu's, the menu's it came from - counts as inside.)
+    const inFamily = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(`[data-menu-family="${family}"]`)
     const onDown = (e: MouseEvent): void => {
       const t = e.target as Node
       const { anchor: a } = live.current
-      if (ref.current?.contains(t)) return
+      if (ref.current?.contains(t) || inFamily(e.target)) return
       if ('el' in a && a.el.contains(t)) return
-      live.current.onClose()
+      live.current.closeAll()
     }
     const onWheel = (e: WheelEvent): void => {
-      if (!ref.current?.contains(e.target as Node)) live.current.onClose()
+      if (!ref.current?.contains(e.target as Node) && !inFamily(e.target)) live.current.closeAll()
     }
-    const close = (): void => live.current.onClose()
+    const close = (): void => live.current.closeAll()
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('mousedown', onDown, true)
     window.addEventListener('contextmenu', onDown, true)
@@ -183,7 +239,7 @@ export function Menu({
       window.removeEventListener('blur', close)
       window.removeEventListener('resize', close)
     }
-  }, [])
+  }, [family])
 
   // Keep the highlighted item in view in a long list.
   useEffect(() => {
@@ -196,6 +252,7 @@ export function Menu({
     <div
       ref={ref}
       role="menu"
+      data-menu-family={family}
       // Keeps focus (and the selection) where it was. And the menu's events
       // stay its own: React passes a portal's events up to the element that
       // rendered it (a row whose click would navigate).
@@ -247,8 +304,13 @@ export function Menu({
             role={checks ? 'menuitemradio' : 'menuitem'}
             aria-disabled={item.disabled || undefined}
             aria-checked={checks ? !!item.checked : undefined}
-            onMouseEnter={() => setActive(item.disabled ? -1 : i)}
-            onMouseLeave={() => setActive((a) => (a === i ? -1 : a))}
+            aria-haspopup={item.items ? 'menu' : undefined}
+            aria-expanded={item.items ? sub?.i === i : undefined}
+            onMouseEnter={() => {
+              setActive(item.disabled ? -1 : i)
+              hoverSub(i)
+            }}
+            onMouseLeave={() => setActive((a) => (a === i && sub?.i !== i ? -1 : a))}
             onClick={() => pick(i)}
             style={{
               height: item.desc ? undefined : 28,
@@ -261,7 +323,7 @@ export function Menu({
               gap: 16,
               font: '13px var(--font-ui)',
               color: item.disabled ? C.disabled : item.danger ? C.danger : C.text,
-              background: active === i && !item.disabled ? (item.danger ? C.dangerHover : C.hover) : 'transparent',
+              background: (active === i || sub?.i === i) && !item.disabled ? (item.danger ? C.dangerHover : C.hover) : 'transparent',
               cursor: 'default',
               userSelect: 'none'
             }}
@@ -281,10 +343,25 @@ export function Menu({
             )}
             {item.sub ? <span style={{ font: "11px var(--font-mono)", color: C.shortcut, whiteSpace: 'nowrap' }}>{item.sub}</span> : null}
             {item.shortcut ? <span style={{ font: "11.5px var(--font-mono)", color: C.shortcut, whiteSpace: 'nowrap' }}>{item.shortcut}</span> : null}
+            {item.items ? (
+              <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden style={{ flex: 'none', color: C.shortcut, marginRight: -2 }}>
+                <path d="M3 1.5 5.5 4 3 6.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            ) : null}
           </div>
           )}
         </React.Fragment>
       ))}
+      {sub && items[sub.i]?.items && ref.current?.querySelector(`[data-i="${sub.i}"]`) ? (
+        <Menu
+          key={sub.i}
+          anchor={{ el: ref.current.querySelector(`[data-i="${sub.i}"]`) as HTMLElement, side: true }}
+          items={items[sub.i].items!}
+          initialActive={sub.keys ? items[sub.i].items!.findIndex((it) => !it.disabled && !it.heading) : -1}
+          onClose={() => setSub(null)}
+          parent={{ family, back: () => setSub(null), closeAll }}
+        />
+      ) : null}
     </div>,
     document.body
   )

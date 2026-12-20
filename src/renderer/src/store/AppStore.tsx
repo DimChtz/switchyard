@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { savePicks } from '../lib/startPicks'
 import { addNotice as recordNotice, loadNotices, recordError } from '../lib/notices'
 import { soundFor } from '../lib/sounds'
 import { dueForPark, summaryDue } from '../lib/autoPark'
@@ -230,6 +231,11 @@ ${u.ask}` : ''}`, task.id, actions)
           rawDispatch({ type: 'TOAST', text: `Could not run tests: ${errText(err)}` })
         })
       return
+    } else if (action.type === 'LAUNCH_START' && s.start?.phase === 'config') {
+      // The next start in this project begins from these.
+      const st = s.start
+      const t = s.tasks.find((x) => x.id === st.taskId)
+      if (t) savePicks(t.projectId, { agentKind: st.agentKind, model: st.model, effort: st.effort, permMode: st.permMode, planFirst: st.planFirst })
     } else if (action.type === 'CLOSE_START_MODAL' && s.start?.phase === 'launch') {
       // Cancelling a launch (after a step failed) undoes the worktree and
       // branch it created, so nothing half-made is left behind. A branch
@@ -660,7 +666,8 @@ ${u.ask}` : ''}`, task.id, actions)
       if (t.pr?.state !== 'MERGED' || !prev.has(t.id) || prev.get(t.id) === 'MERGED') continue
       if (t.col === 'done' || !t.worktreePath) continue
       const project = s.projects.find((p) => p.id === t.projectId)
-      if (!project || !prefsFor(s, project.id).finishOnPrMerge) continue
+      // (The task's own choice, from its Start - else the project's setting.)
+      if (!project || !(t.finishOnMerge ?? prefsFor(s, project.id).finishOnPrMerge)) continue
       if (t.st === 'working') {
         dispatch({ type: 'TOAST', text: `PR #${t.pr.number ?? ''} of ${t.key} is merged - it goes to Done once its agent stops (or finish it now).` })
         continue
@@ -890,7 +897,9 @@ ${u.ask}` : ''}`, task.id, actions)
             repos: start.repos,
             firstMessage: message,
             model: start.model.trim() || null,
-            planFirst: start.planFirst
+            planFirst: start.planFirst,
+            effort: start.effort,
+            permMode: start.permMode
           }
           await startAgent(launching, project, prefsFor(state, project.id), 'fresh')
           next()

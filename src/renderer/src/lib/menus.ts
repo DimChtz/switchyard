@@ -6,7 +6,7 @@ import { draftTask, quickState } from './quickAgent'
 import { askSplit } from '../components/SplitTaskModal'
 import { popOutTask, thisSatellite } from './satellites'
 import type { Action } from '../store/types'
-import type { MenuItem } from '../components/ui'
+import { submenu, type MenuItem } from '../components/ui'
 import { deleteTaskItems, removeProject } from './taskActions'
 import { revealLabel } from './keys'
 import { errText } from './errors'
@@ -21,6 +21,16 @@ type Dispatch = (action: Action) => void
  * The right-click menus of a task and of a project - the same wherever the
  * task or project shows up (board, sidebar, dashboard, agents, workspace).
  */
+
+/** A folder's "Open in" items - file manager, terminal, editor - as one submenu (and its path to copy, kept apart). */
+function openFolderIn(path: string, dispatch: Dispatch): MenuItem[] {
+  const toastErr = (err: unknown): void => dispatch({ type: 'TOAST', text: errText(err) })
+  return submenu('Open folder in', [
+    { label: revealLabel.replace(/^Reveal in /, ''), onClick: () => window.api.sys.showItem(path).catch(toastErr) },
+    { label: 'External terminal', onClick: () => window.api.sys.openTerminal(path).catch(toastErr) },
+    { label: 'Editor', onClick: () => window.api.sys.openInEditor(path).catch(toastErr) }
+  ])
+}
 
 /** Open-in-the-system items for a folder: file manager, terminal, editor, path. */
 export function folderItems(path: string, dispatch: Dispatch): MenuItem[] {
@@ -43,6 +53,7 @@ export function taskMenuItems(
   // The scratchpad: just the folder it's in.
   if (task.scratch) return [...(opts.inWorkspace ? [] : [{ label: 'Open scratchpad', onClick: () => dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId }) }]), ...folderItems(task.worktreePath ?? project?.repoPath ?? '', dispatch)]
   const startable = !task.worktreePath && (task.col === 'backlog' || task.col === 'ready')
+  const finishes = task.finishOnMerge ?? prefs.finishOnPrMerge
   const newWindow: MenuItem[] = task.worktreePath && !thisSatellite ? [{ label: 'Open in new window', onClick: () => popOutTask(task, dispatch) }] : []
   const open: MenuItem[] = opts.inWorkspace
     ? newWindow
@@ -66,21 +77,21 @@ export function taskMenuItems(
     : startable
       ? [{ label: prefs.maxAgents ? 'Add to queue' : 'Start in background', onClick: () => dispatch({ type: 'QUEUE_TASKS', taskIds: [task.id] }) }]
       : []
-  const links: MenuItem[] = [
-    ...(task.issue ? [{ label: `Open issue #${task.issue.number}`, onClick: () => window.api.sys.openExternal(task.issue!.url) }] : []),
-    ...(task.pr
-      ? [
-          {
-            label: `Open PR #${task.pr.number ?? ''}`,
-            onClick: () => {
-              if (!opts.inWorkspace) dispatch({ type: 'OPEN_TASK', taskId: task.id })
-              openPr(task.pr!.url, task.id)
-            }
-          },
-          { label: `Open PR #${task.pr.number ?? ''} in browser`, onClick: () => window.api.sys.openExternal(task.pr!.url) }
-        ]
-      : [])
-  ]
+  // Its pull request (and issue): one entry, opening onto where to see it.
+  const issue: MenuItem[] = task.issue ? [{ label: `Open issue #${task.issue.number}`, onClick: () => window.api.sys.openExternal(task.issue!.url) }] : []
+  const links: MenuItem[] = task.pr
+    ? submenu(`Pull request${task.pr.number ? ` #${task.pr.number}` : ''}`, [
+        {
+          label: 'Open in Switchyard',
+          onClick: () => {
+            if (!opts.inWorkspace) dispatch({ type: 'OPEN_TASK', taskId: task.id })
+            openPr(task.pr!.url, task.id)
+          }
+        },
+        { label: 'Open in browser', onClick: () => window.api.sys.openExternal(task.pr!.url) },
+        ...issue.map((it) => ({ ...it, separatorBefore: true }))
+      ])
+    : issue
   const edits: MenuItem[] = [
     { label: task.pinnedAt ? 'Unpin' : 'Pin', onClick: () => dispatch({ type: 'PIN_TASK', taskId: task.id, pinned: !task.pinnedAt }) },
     // Set aside (its agent paused, out of the other tasks' sight) - and back.
@@ -90,7 +101,21 @@ export function taskMenuItems(
         ? [{ label: 'Park', onClick: () => dispatch({ type: 'MOVE_TASK', id: task.id, col: 'parked' }) }]
         : []),
     ...(opts.rename ? [{ label: 'Rename', onClick: opts.rename }] : []),
+    // What its pull request's merge does to it: finish it, or keep it (its own choice - else the project's setting).
+    ...(task.branch && !task.inPlace && task.col !== 'done'
+      ? submenu('When its PR is merged', [
+          { label: 'Finish the task', desc: 'to Done, its worktree removed', checked: finishes, onClick: () => dispatch({ type: 'SET_TASK_FINISH_ON_MERGE', taskId: task.id, finish: true }) },
+          { label: 'Keep it open', desc: 'it stays where it is', checked: !finishes, onClick: () => dispatch({ type: 'SET_TASK_FINISH_ON_MERGE', taskId: task.id, finish: false }) }
+        ])
+      : []),
     ...(opts.editDesc ? [{ label: 'Edit description', onClick: opts.editDesc }] : []),
+    // Not started yet: an agent reads the code and writes it up.
+    ...(!task.worktreePath && (task.col === 'backlog' || task.col === 'ready') && project?.repoPath
+      ? [{ label: 'Write it up with the agent', onClick: () => void draftTask(task.id, quickState, dispatch) }]
+      : [])
+  ]
+  // New tasks from this one: one that builds on it, a fork, smaller ones, the same again on a schedule.
+  const spawn: MenuItem[] = [
     // A next step that needs this one's changes: its branch starts from this one's (one in the project folder has none).
     ...(task.col !== 'done' && !task.inPlace
       ? [
@@ -105,29 +130,36 @@ export function taskMenuItems(
       : []),
     // Another way from here: its work and conversation copied to a new task (beside it).
     ...(task.col !== 'done' && !cantFork(task) ? [{ label: 'Fork…', onClick: () => askFork(task.id) }] : []),
-    ...(task.agentKind ? [{ label: 'Share as a page…', onClick: () => void shareTaskPage(task, project, dispatch) }] : []),
-    { label: 'Repeat on a schedule…', onClick: () => openRepeat({ kind: 'edit', rule: draftRepeat(task.projectId, { title: task.title.replace(/ · [A-Z][a-z]{2} \d{1,2}$/, ''), desc: task.desc }) }) },
-    // Not started yet: an agent reads the code and writes it up, or splits it.
-    ...(!task.worktreePath && (task.col === 'backlog' || task.col === 'ready') && project?.repoPath
-      ? [
-          { label: 'Write it up with the agent', onClick: () => void draftTask(task.id, quickState, dispatch) },
-          { label: 'Split into smaller tasks…', onClick: () => askSplit(task.id) }
-        ]
-      : [])
+    ...(!task.worktreePath && (task.col === 'backlog' || task.col === 'ready') && project?.repoPath ? [{ label: 'Split into smaller tasks…', onClick: () => askSplit(task.id) }] : []),
+    { label: 'Repeat on a schedule…', onClick: () => openRepeat({ kind: 'edit', rule: draftRepeat(task.projectId, { title: task.title.replace(/ · [A-Z][a-z]{2} \d{1,2}$/, ''), desc: task.desc }) }) }
   ]
+  // Copy what names it (or where it is), or share it as a page.
+  const root = task.worktreePath ? taskRoot(task) : null
   const copies: MenuItem[] = [
-    { label: 'Copy key', onClick: () => window.api.sys.copy(task.key) },
-    ...(task.branch ? [{ label: 'Copy branch name', onClick: () => window.api.sys.copy(task.branch!) }] : [])
+    { label: 'Key', sub: task.key, onClick: () => window.api.sys.copy(task.key) },
+    ...(task.branch ? [{ label: 'Branch name', sub: task.branch, onClick: () => window.api.sys.copy(task.branch!) }] : []),
+    ...(root ? [{ label: 'Folder path', onClick: () => window.api.sys.copy(root) }] : []),
+    ...(task.agentKind ? [{ label: 'Share as a page…', separatorBefore: true, onClick: () => void shareTaskPage(task, project, dispatch) }] : [])
   ]
+  const del = deleteTaskItems(task, project, dispatch, opts.projects)
   return [
     ...open,
     ...sleep,
     ...queue,
     ...links,
     ...sep(edits),
-    ...sep(copies),
-    ...(task.worktreePath ? folderItems(taskRoot(task)!, dispatch) : []),
-    ...deleteTaskItems(task, project, dispatch, opts.projects)
+    ...sep([...submenu('New task from this', spawn), ...submenu('Copy', copies), ...(root ? openFolderIn(root, dispatch) : [])]),
+    // (Two ways to delete: one entry opening onto both.)
+    ...(del.length > 1
+      ? submenu(
+          'Delete',
+          [
+            { ...del[0], separatorBefore: false, label: 'Task only - keep its worktree…' },
+            { ...del[1], separatorBefore: false, label: 'Task and its worktree…' }
+          ],
+          { danger: true, separatorBefore: true }
+        )
+      : del)
   ]
 }
 

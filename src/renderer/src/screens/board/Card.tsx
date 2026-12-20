@@ -1,4 +1,5 @@
 import { useRenderCount } from '../../lib/perf'
+import { useDeleting } from '../../lib/deleting'
 import { DRAG_TASKS, clearSelection, dragLabel, selectRange, selection, toggleSelect, useIsSelected } from '../../lib/boardSelection'
 import React, { useEffect, useRef, useState } from 'react'
 import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../../store/AppStore'
@@ -65,8 +66,10 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
   const queue = useAppSelector((s) => (task.queued ? queuedTasks(s.tasks).map((t) => t.id) : NO_IDS), shallowEqual)
   const busy = useAppSelector((s) => (task.queued && s.prefs.maxAgents ? busyAgents(s.tasks) : 0))
   const queuePos = task.queued ? queue.indexOf(task.id) + 1 : 0
-  const note =
-    task.col === 'done'
+  const deleting = useDeleting(task.id)
+  const note = deleting
+    ? { text: deleting, color: 'var(--c-red)', bg: 'color-mix(in srgb, var(--c-red) 8%, transparent)' }
+    : task.col === 'done'
       ? null
       : task.sleeping
         ? {
@@ -187,8 +190,13 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
         flexDirection: 'column',
         gap: 9,
         cursor: 'pointer',
-        flex: 'none'
+        flex: 'none',
+        // Being deleted: dimmed and out of reach until it's gone.
+        opacity: deleting ? 0.55 : 1,
+        pointerEvents: deleting ? 'none' : undefined,
+        transition: 'opacity .2s'
       }}
+      aria-busy={deleting ? true : undefined}
     >
       {/* What it is (its key, issue, pull request) and how it stands, above its title - which gets the card's whole width. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>

@@ -9,12 +9,13 @@ import { needsYou, statusColor, statusLabel } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
 import { IconButton, Menu, PinIcon, Tooltip, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
+import { useDeleting } from '../lib/deleting'
 import { scratchId } from '@shared/scratch'
 import { inParens, shortcut } from '../lib/shortcuts'
 import { prefsFor } from '../lib/projectPrefs'
 import { useInboxCount } from '../lib/inbox'
 import { summaryUnseen, useActivity } from '../lib/activity'
-import { toggleSidebar, useSidebarMini } from '../lib/sidebarMini'
+import { dragSidebarEdge, setSidebarWidth, SIDEBAR_WIDTH, toggleSidebar, useSidebarMini, useSidebarWidth } from '../lib/sidebarMini'
 import { useRealDiffStats } from '../lib/realGit'
 import { useRenderCount } from '../lib/perf'
 import { CONTEXT_WARN, contextShare, useAgentInsight } from '../lib/agentInsight'
@@ -254,6 +255,7 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
   const todo = todoProgress(insight)
   const full = contextShare(insight)
   const active = useAppSelector((s) => s.view === 'workspace' && s.taskId === taskId)
+  const deleting = useDeleting(taskId)
   const ctx = useContextMenu(() => {
     const state = getState()
     const beside = state.view === 'workspace' && state.taskId && state.taskId !== taskId ? () => void openToSide(getState(), taskId, dispatch) : undefined
@@ -263,7 +265,14 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
   const waiting = needsYou(task)
   // Two lines under the title: its agent (state, to-dos, context), then its work (pull request, changes).
   const agentMeta: React.ReactNode[] = []
-  if (task.agentKind) agentMeta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
+  if (deleting)
+    agentMeta.push(
+      <span key="x" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--c-red)' }}>
+        <span className="sy-breathe" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--c-red)' }} />
+        {deleting}
+      </span>
+    )
+  else if (task.agentKind) agentMeta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
   if (todo && task.col !== 'done') agentMeta.push(<span key="t" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{todo.done}/{todo.total}</span>)
   if (full !== null && full >= CONTEXT_WARN && task.col !== 'done' && (task.st === 'working' || task.st === 'waiting')) agentMeta.push(<span key="c" style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>ctx {Math.round(full * 100)}%</span>)
   const workMeta: React.ReactNode[] = []
@@ -281,11 +290,14 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
     <div
       onClick={(e) => {
         // Alt-click: next to the task that's open (as VS Code's "open to the side").
+        if (deleting) return
         if (e.altKey && !task.scratch && openToSide(getState(), taskId, dispatch)) return
         if (task.scratch) dispatch({ type: 'OPEN_SCRATCH', projectId: task.projectId })
         else dispatch({ type: 'OPEN_TASK', taskId })
       }}
-      onContextMenu={ctx.onContextMenu}
+      onContextMenu={deleting ? (e) => e.preventDefault() : ctx.onContextMenu}
+      aria-busy={deleting ? true : undefined}
+      title={deleting ? `Deleting ${task.key} - ${deleting.replace(/…$/, '').toLowerCase()}` : undefined}
       // Dragged onto the workspace: it opens beside the open task.
       draggable={!task.scratch}
       onDragStart={(e) => {
@@ -301,7 +313,9 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
         borderRadius: 7,
         background: active ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
         color: active ? 'var(--t1)' : 'var(--t2)',
-        cursor: 'pointer'
+        cursor: deleting ? 'progress' : 'pointer',
+        opacity: deleting ? 0.55 : 1,
+        transition: 'opacity .2s'
       }}
     >
       <span style={{ width: 6, height: 6, marginTop: 6, borderRadius: '50%', background: statusColor(task.st), flex: 'none', boxShadow: waiting ? '0 0 0 3px color-mix(in srgb, var(--c-amber) 22%, transparent)' : 'none' }} />
@@ -439,12 +453,14 @@ function TaskSidebar(): React.JSX.Element {
     if (state.view !== 'board' || state.projectId !== project.id) dispatch({ type: 'NAV', view: 'board', projectId: project.id })
     dispatch({ type: 'BEGIN_ADD_TASK' })
   }
+  const width = useSidebarWidth()
 
   return (
     <div
       style={{
-        width: 248,
+        width,
         flex: 'none',
+        position: 'relative',
         background: 'var(--bg-chrome)',
         display: 'flex',
         flexDirection: 'column',
@@ -468,6 +484,37 @@ function TaskSidebar(): React.JSX.Element {
           <ProjectList />
         </div>
       </div>
+      <SidebarEdge />
+    </div>
+  )
+}
+
+/** Its right edge: drag to resize (far enough in, it folds to the rail); double-click for its usual width. */
+function SidebarEdge(): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  const [dragging, setDragging] = useState(false)
+  useEffect(() => {
+    if (!dragging) return
+    const up = (): void => setDragging(false)
+    window.addEventListener('mouseup', up)
+    return () => window.removeEventListener('mouseup', up)
+  }, [dragging])
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the sidebar"
+      title="Drag to resize · double-click to reset"
+      onMouseDown={(e) => {
+        if (e.button !== 0) return
+        setDragging(true)
+        dragSidebarEdge(e)
+      }}
+      onDoubleClick={() => setSidebarWidth(SIDEBAR_WIDTH)}
+      {...hoverProps}
+      style={{ position: 'absolute', top: 0, bottom: 0, right: -3, width: 6, cursor: 'col-resize', zIndex: 5, display: 'flex', justifyContent: 'center' }}
+    >
+      <span style={{ width: 2, height: '100%', background: hover || dragging ? 'color-mix(in srgb, var(--c-blue) 55%, transparent)' : 'transparent', transition: 'background .12s .08s' }} />
     </div>
   )
 }

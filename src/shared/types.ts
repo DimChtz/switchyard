@@ -166,7 +166,7 @@ export interface Task {
   /** The GitHub issue it came from; merging closes it. */
   issue?: { number: number; url: string } | null
   /** Waiting for a free agent slot (Settings → Agents: max working at once). */
-  queued?: { agentKind: AgentKind; branch: string; message: string; at: number; model?: string | null; planFirst?: boolean; images?: string[]; inPlace?: boolean; existingWorktree?: string | null; baseBranch?: string | null } | null
+  queued?: { agentKind: AgentKind; branch: string; message: string; at: number; model?: string | null; planFirst?: boolean; images?: string[]; inPlace?: boolean; existingWorktree?: string | null; baseBranch?: string | null; effort?: EffortLevel | null; permMode?: PermMode | null; finishOnMerge?: boolean | null } | null
   /** What done means: checked by the agent (verify_criterion) or you, with evidence. */
   criteria?: Criterion[]
   /** Its agent hit a usage limit: resumed on its own at `until` (unknown: tried again in an hour). */
@@ -182,6 +182,8 @@ export interface Task {
   planFirst?: boolean
   /** How hard it thinks (Claude Code's /effort), as last picked; unset: the model's default. */
   effort?: EffortLevel | null
+  /** Its pull request merged: finish it (Done, worktree removed) or keep it - unset: as the project's setting says. */
+  finishOnMerge?: boolean | null
   /** Its agent's permission mode, as last picked (Claude Code); unset: as Settings → Agents starts it. */
   permMode?: PermMode | null
   /** The repeating task it was made by. */
@@ -553,7 +555,16 @@ export type ConvItem =
       /** The agent asking you (Claude Code's AskUserQuestion): its questions and their options. */
       questions?: AgentQuestion[]
       /** A subagent (Task / Agent): what it was asked, and how many steps it has taken so far. */
-      sub?: { type: string; prompt: string; steps: number; last: string | null }
+      sub?: {
+        type: string
+        prompt: string
+        steps: number
+        last: string | null
+        /** Started to run in the background: its call returned at once, it goes on by itself. */
+        background?: boolean
+        /** Still at work (from its own log): a background one after its call returned, too. */
+        working?: boolean
+      }
     }
   | { kind: 'plan'; id: string; at: number; text: string }
   | { kind: 'todos'; id: string; at: number; todos: InsightTodo[] }

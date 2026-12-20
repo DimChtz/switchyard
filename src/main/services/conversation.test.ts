@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { claudeLine, codexLine, conversationIndex, lineDiff, readConversation, newConversation, searchEntries, toolItem } from './conversation'
-import { appendFileSync, mkdtempSync, writeFileSync } from 'fs'
+import { claudeLine, codexLine, conversationIndex, lineDiff, readConversation, backgroundSubagents, newConversation, searchEntries, toolItem } from './conversation'
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -210,5 +210,35 @@ describe('reading a log while it grows', () => {
     await Promise.all(reads)
     const conv = await readConversation(path, 'claude')
     expect(conv?.items.map((i) => (i.kind === 'assistant' ? i.text : i.kind))).toEqual(Array.from({ length: 41 }, (_, n) => `answer ${n}`))
+  })
+})
+
+describe('subagents, from their own logs', () => {
+  const L = (o: unknown): string => `${JSON.stringify(o)}\n`
+  it('shows a background one at work - its steps and the last - until it says it finished', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sy-sub-'))
+    const main = join(dir, 's.jsonl')
+    writeFileSync(
+      main,
+      L({ type: 'assistant', timestamp: '2026-12-20T08:00:00Z', message: { id: 'm1', content: [{ type: 'tool_use', id: 'tu1', name: 'Agent', input: { description: 'Audit', prompt: 'Audit it', subagent_type: 'general-purpose', run_in_background: true } }] } }) +
+        L({ type: 'user', timestamp: '2026-12-20T08:00:01Z', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'launched' }] } })
+    )
+    mkdirSync(join(dir, 's', 'subagents'), { recursive: true })
+    const meta = join(dir, 's', 'subagents', 'agent-x.meta.json')
+    writeFileSync(meta, JSON.stringify({ toolUseId: 'tu1', requestShape: 'background' }))
+    writeFileSync(
+      join(dir, 's', 'subagents', 'agent-x.jsonl'),
+      L({ isSidechain: true, type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Grep', input: { pattern: 'x' } }] } }) +
+        L({ isSidechain: true, type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b', name: 'Read', input: { file_path: 'src/a.ts' } }] } })
+    )
+    const conv = await readConversation(main, 'claude')
+    const tool = conv?.items.find((i) => i.kind === 'tool')
+    expect(tool?.kind === 'tool' && tool.sub).toMatchObject({ steps: 2, background: true, working: true })
+    expect(await backgroundSubagents(main)).toHaveLength(1)
+    writeFileSync(meta, JSON.stringify({ toolUseId: 'tu1', requestShape: 'background', finished: true }))
+    expect(await backgroundSubagents(main)).toHaveLength(0)
+    const after = await readConversation(main, 'claude')
+    const t2 = after?.items.find((i) => i.kind === 'tool')
+    expect(t2?.kind === 'tool' && t2.sub?.working).toBe(false)
   })
 })
