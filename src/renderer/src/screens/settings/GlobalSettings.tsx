@@ -447,7 +447,7 @@ export function GlobalSettings({ section, scope, onScope }: { section: string; s
           <Row k="cardDensity" label="Cards" sub="Compact: the title and what its agent is doing">
             <Seg value={pf.cardDensity} options={[['detailed', 'Detailed'], ['compact', 'Compact']]} onChange={(v) => set({ cardDensity: v as Prefs['cardDensity'] })} />
           </Row>
-          <Row k="activityStrips" label="Activity strips" sub="A thin timeline under each task in the sidebar and on its card - working, waiting for you, stopped - over the last 4 hours">
+          <Row k="activityStrips" label="To-do bars" sub="A thin bar under each task in the sidebar and on its card - how far its agent is through its to-do list, a step for each">
             <Toggle on={pf.activityStrips} onChange={(v) => set({ activityStrips: v })} />
           </Row>
           <Row k="cardShow" label="A detailed card shows" sub="Cost and the pull request show on compact cards too">

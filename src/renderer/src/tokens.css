@@ -234,4 +234,6 @@ h3.md-h, h4.md-h { font-size: 13px; }
 /* A working agent's dot: breathing (the title bar's and the status bar's). */
 @keyframes sy-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); } 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-green) 0%, transparent); } }
 .sy-breathe { animation: sy-breathe 1.8s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .sy-breathe { animation: none; } }
+@keyframes sy-todo-now { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.sy-todo-now { animation: sy-todo-now 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sy-breathe, .sy-todo-now { animation: none; } }

@@ -4,8 +4,8 @@
  * workspace keeps one layout per task (see wsStore).
  *
  * Tab ids: 'agent', 'setup', 'tests', 'shell:<session id>', 'file:<path>',
- * 'diff:<path>', 'preview', 'notes', 'timeline' (paths are relative to the
- * task's folder).
+ * 'diff:<path>', 'preview', 'note:<id>', 'turn:<checkpoint id>', 'timeline'
+ * (the newest turn) - paths are relative to the task's folder.
  */
 
 export type TabId = string
@@ -32,12 +32,12 @@ export interface Layout {
 }
 export type Zone = 'left' | 'right' | 'top' | 'bottom' | 'center'
 export type Side = 'L' | 'R'
-export type ViewId = 'task' | 'explorer' | 'search' | 'changes' | 'notes' | 'sessions' | 'activity'
+export type ViewId = 'task' | 'explorer' | 'search' | 'changes' | 'notes' | 'sessions' | 'timeline' | 'activity'
 
 export const isGroup = (n: LayoutNode): n is Group => 'g' in n
 
 /** A file's tab can be open in several groups at once (a split of the same file); a terminal can't. */
-export const canDuplicate = (id: TabId): boolean => /^(file|diff|note):/.test(id) || id === 'preview' || id === 'timeline'
+export const canDuplicate = (id: TabId): boolean => /^(file|diff|note|turn):/.test(id) || id === 'preview' || id === 'timeline'
 
 export function defaultLayout(tabs: TabId[] = ['agent']): Layout {
   return { root: { g: 'g1', tabs, a: tabs[0] ?? null }, focus: 'g1', max: null, n: 2 }
@@ -394,6 +394,7 @@ export const DEFAULT_BARS: SideBars = {
     ['changes', 'L'],
     ['notes', 'L'],
     ['sessions', 'L'],
+    ['timeline', 'L'],
     ['activity', 'R']
   ],
   open: { L: 'task', R: null },

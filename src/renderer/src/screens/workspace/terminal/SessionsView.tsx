@@ -101,7 +101,6 @@ export function SessionsView({ task, layout, chrome }: { task: Task; layout: Lay
         ) : null}
         <Head>Tools</Head>
         {row('preview', 'Preview', devPort ? `localhost:${devPort}` : 'no server', '◎', 'var(--c-green)')}
-        {row('timeline', 'Timeline', 'turns · undo', '↺', 'var(--t2)')}
         <NewTerminal
           onClick={() => addShell(task.id, { taskRoot: root })}
           onMenu={profiles.length ? (el) => setProfileMenu((m) => (m ? null : { el })) : undefined}

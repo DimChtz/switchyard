@@ -5,11 +5,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { AgentStatus, Project, Task } from '@shared/types'
 import { shallowEqual, useAppSelector, useDispatch, useGetState } from '../store/AppStore'
 import { useHover } from '../lib/useHover'
-import { needsYou, statusColor, statusLabel } from '../lib/status'
+import { needsYou, statusColor, statusLabel, timeAgo } from '../lib/status'
 import { liveTasks, tasksForProject, agentShort } from '../lib/derive'
 import { IconButton, Menu, PinIcon, Tooltip, useContextMenu, type MenuAnchor, type MenuItem } from './ui'
 import { folderItems, projectMenuItems, taskMenuItems } from '../lib/menus'
 import { useDeleting } from '../lib/deleting'
+import { anyFolded, foldOthers, toggleFold, unfoldAll, useFolded } from '../lib/sidebarFolds'
 import { scratchId } from '@shared/scratch'
 import { inParens, shortcut } from '../lib/shortcuts'
 import { prefsFor } from '../lib/projectPrefs'
@@ -23,7 +24,9 @@ import { todoProgress } from '../screens/workspace/terminal/AgentInsightView'
 import { openToSide, TASK_DRAG_TYPE } from '../lib/taskSplit'
 import { columnName } from '../lib/boardPrefs'
 import { TaskHoverCard } from './TaskHoverCard'
-import { ActivityStrip, useActivityShown } from './ActivityStrip'
+import { TodoBar } from './TodoBar'
+import { sinceOf, useStatusHistory } from '../lib/statusHistory'
+import { useTicker } from '../lib/ticker'
 
 const NAV_ICONS: Record<string, React.JSX.Element> = {
   projects: (
@@ -136,9 +139,19 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
   const liveIds = useAppSelector((s) => agentTasks(tasksForProject(s, projectId)).map((t) => t.id), shallowEqual)
   const worstSt = useAppSelector((s) => agentTasks(tasksForProject(s, projectId))[0]?.st ?? null)
   const active = useAppSelector((s) => s.view === 'board' && s.projectId === projectId)
+  const folded = useFolded(projectId)
+  // Folded: how many of its tasks need you, so none goes unseen.
+  const needCount = useAppSelector((s) => (folded ? agentTasks(tasksForProject(s, projectId)).filter((t) => needsYou(t)).length : 0))
   const ctx = useContextMenu(() => {
     const state = getState()
-    return projectMenuItems(project, state.tasks, dispatch, { muted: state.prefs.mutedProjects })
+    const others = state.projects.filter((p) => p.id !== projectId)
+    const folds: MenuItem[] = [
+      { label: folded ? 'Expand' : 'Collapse', onClick: () => toggleFold(projectId) },
+      ...(others.length ? [{ label: 'Collapse the Others', desc: 'only this one’s tasks', onClick: () => foldOthers(projectId, state.projects.map((p) => p.id)) }] : []),
+      ...(anyFolded() ? [{ label: 'Expand All', onClick: unfoldAll }] : [])
+    ]
+    const rest = projectMenuItems(project, state.tasks, dispatch, { muted: state.prefs.mutedProjects })
+    return [...folds, ...rest.map((m, i) => (i === 0 ? { ...m, separatorBefore: true } : m))]
   })
 
   return (
@@ -151,9 +164,9 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 9,
+          gap: 7,
           height: 28,
-          padding: '0 10px',
+          padding: '0 10px 0 2px',
           borderRadius: 7,
           background: active ? 'color-mix(in srgb, var(--ov) 6%, transparent)' : hover ? 'color-mix(in srgb, var(--ov) 5%, transparent)' : 'transparent',
           color: active ? 'var(--t1)' : 'var(--t2)',
@@ -161,6 +174,7 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
           cursor: 'pointer'
         }}
       >
+        <FoldChevron folded={folded} name={project.name} onToggle={() => toggleFold(projectId)} />
         <span
           style={{
             width: 7,
@@ -173,24 +187,61 @@ function ProjectRow({ projectId }: { projectId: string }): React.JSX.Element {
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {project.name}
         </span>
+        {needCount ? (
+          <span title={`${needCount} ${needCount === 1 ? 'task needs' : 'tasks need'} you`} style={{ font: '10.5px var(--font-mono)', color: 'var(--c-amber)', padding: '0 5px', borderRadius: 8, background: 'color-mix(in srgb, var(--c-amber) 14%, transparent)' }}>
+            {needCount}
+          </span>
+        ) : null}
         <span style={{ font: "11px var(--font-mono)", color: 'var(--t4)' }}>{taskCount}</span>
       </div>
-      <div
-        style={{
-          margin: '2px 0 6px 13px',
-          borderLeft: '1px solid var(--bd-1)',
-          paddingLeft: 6,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 1
-        }}
-      >
-        {project.repoPath ? <ScratchRow project={project} /> : null}
-        {liveIds.map((id) => (
-          <TaskRow key={id} taskId={id} />
-        ))}
-      </div>
+      {folded ? null : (
+        <div
+          style={{
+            margin: '2px 0 6px 13px',
+            borderLeft: '1px solid var(--bd-1)',
+            paddingLeft: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1
+          }}
+        >
+          {project.repoPath ? <ScratchRow project={project} /> : null}
+          {liveIds.map((id) => (
+            <TaskRow key={id} taskId={id} />
+          ))}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** A project's fold toggle: its tasks shown or hidden (the row itself opens its board). */
+function FoldChevron({ folded, name, onToggle }: { folded: boolean; name: string; onToggle: () => void }): React.JSX.Element {
+  const [hover, hoverProps] = useHover()
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      aria-expanded={!folded}
+      aria-label={`${folded ? 'Show' : 'Hide'} ${name}’s tasks`}
+      title={folded ? 'Show its tasks' : 'Hide its tasks'}
+      onClick={(e) => {
+        e.stopPropagation()
+        onToggle()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        e.stopPropagation()
+        onToggle()
+      }}
+      {...hoverProps}
+      style={{ width: 18, height: 20, flex: 'none', borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: hover ? 'var(--t1)' : 'var(--t4)', background: hover ? 'color-mix(in srgb, var(--ov) 8%, transparent)' : 'transparent' }}
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: folded ? 'none' : 'rotate(90deg)', transition: 'transform .12s' }}>
+        <path d="M3.5 2 6.5 5l-3 3" />
+      </svg>
+    </span>
   )
 }
 
@@ -248,7 +299,7 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
   const projects = useAppSelector((s) => s.projects)
   const projectName = useAppSelector((s) => s.projects.find((p) => p.id === task.projectId)?.name ?? '')
   const column = useAppSelector((s) => columnName(prefsFor(s, task.projectId), task.col))
-  const stripShown = useActivityShown(taskId)
+  const barsOn = useAppSelector((s) => s.prefs.activityStrips !== false)
   const forkedFrom = useAppSelector((s) => (task.forkedFrom ? (s.tasks.find((t) => t.id === task.forkedFrom)?.key ?? null) : null))
   const stats = useRealDiffStats([task], projects)[task.id]
   const insight = useAgentInsight(task)
@@ -263,6 +314,10 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
   })
   const label = task.st === 'done' ? 'done' : task.agentKind ? statusLabel(task) || 'stopped' : ''
   const waiting = needsYou(task)
+  // How long it's been waiting for you (moves along once a minute).
+  const since = sinceOf(useStatusHistory(taskId), task.st)
+  useTicker(60_000, waiting && since !== null)
+  const waited = waiting && since !== null && Date.now() - since >= 60_000 ? timeAgo(since) : null
   // Two lines under the title: its agent (state, to-dos, context), then its work (pull request, changes).
   const agentMeta: React.ReactNode[] = []
   if (deleting)
@@ -272,7 +327,17 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
         {deleting}
       </span>
     )
-  else if (task.agentKind) agentMeta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}</span>)
+  else {
+    // Its key first: the title has the row's full width.
+    agentMeta.push(
+      <span key="k" style={{ display: 'flex', alignItems: 'center', gap: 4, font: '10.5px var(--font-mono)', color: 'var(--t4)' }}>
+        {task.pinnedAt ? <PinIcon size={9} title="Pinned - right-click to unpin" /> : null}
+        {task.key}
+      </span>
+    )
+    if (task.agentKind) agentMeta.push(<span key="a" style={{ color: waiting ? 'var(--c-amber)' : task.st === 'working' ? 'var(--c-green)' : 'var(--t4)' }}>{agentShort(task.agentKind)}{label ? ` · ${label}` : ''}{waited ? ` · ${waited}` : ''}</span>)
+    else if (task.st === 'done') agentMeta.push(<span key="a" style={{ color: statusColor(task.st) }}>done</span>)
+  }
   if (todo && task.col !== 'done') agentMeta.push(<span key="t" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{todo.done}/{todo.total}</span>)
   if (full !== null && full >= CONTEXT_WARN && task.col !== 'done' && (task.st === 'working' || task.st === 'waiting')) agentMeta.push(<span key="c" style={{ color: 'var(--c-red)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>ctx {Math.round(full * 100)}%</span>)
   const workMeta: React.ReactNode[] = []
@@ -320,20 +385,13 @@ const TaskRow = React.memo(function TaskRow({ taskId }: { taskId: string }): Rea
     >
       <span style={{ width: 6, height: 6, marginTop: 6, borderRadius: '50%', background: statusColor(task.st), flex: 'none', boxShadow: waiting ? '0 0 0 3px color-mix(in srgb, var(--c-amber) 22%, transparent)' : 'none' }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, flex: 1 }}>
-        {/* The title on up to two lines; its pin, key and (done) check beside its first. */}
-        <span style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: '17px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' } as React.CSSProperties}>{task.title}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 5, height: 17, flex: 'none' }}>
-            {task.pinnedAt ? <PinIcon size={10} title="Pinned - right-click to unpin" /> : null}
-            <span style={{ font: '10.5px var(--font-mono)', color: 'var(--t4)', whiteSpace: 'nowrap' }}>{task.key}</span>
-            {task.st === 'done' ? <span style={{ font: '10.5px var(--font-mono)', color: statusColor(task.st) }}>✓</span> : null}
-          </span>
-        </span>
+        {/* The title on up to two lines, the row's full width. */}
+        <span style={{ minWidth: 0, fontSize: 12.5, lineHeight: '17px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' } as React.CSSProperties}>{task.title}</span>
         <MetaLine items={agentMeta} />
         <MetaLine items={workMeta} />
-        {stripShown ? (
-          <span style={{ display: 'block', marginTop: 3 }}>
-            <ActivityStrip taskId={taskId} height={2} />
+        {barsOn && insight?.todos?.length && task.col !== 'done' ? (
+          <span style={{ display: 'block', marginTop: 4, marginBottom: 1 }}>
+            <TodoBar todos={insight.todos} working={task.st === 'working'} height={2} />
           </span>
         ) : null}
       </span>

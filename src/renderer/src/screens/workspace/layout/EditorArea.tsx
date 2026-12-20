@@ -671,6 +671,7 @@ function SplitHandle({ s, onDown, onReset }: { s: Splitter; onDown: (e: React.Mo
 function tabKind(id: TabId): string {
   if (id === 'agent') return 'agent'
   if (id === 'setup' || id === 'tests' || id.startsWith('shell:')) return 'terminal'
+  if (id.startsWith('turn:')) return 'timeline'
   const m = /^([a-z]+):/.exec(id)
   return m ? m[1] : id
 }

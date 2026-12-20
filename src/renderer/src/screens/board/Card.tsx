@@ -24,7 +24,7 @@ import { formatCost } from '@shared/usage'
 import { conflictLabel, conflictsOf, useConflicts } from '../../lib/conflicts'
 import { plainText } from '../../lib/noteText'
 import { prSummary } from '@shared/pr'
-import { ActivityStrip, ActivitySummary, useActivityShown } from '../../components/ActivityStrip'
+import { TodoBar } from '../../components/TodoBar'
 import { DraftingLine } from '../../components/DraftingLine'
 import { baseFor, parentFinished, parentOf, waitsFor } from '@shared/stack'
 
@@ -32,7 +32,7 @@ const NO_IDS: string[] = []
 
 /** A card on the board (memoized: it re-renders when its task, focus or cost changes - or what it reads of the store). */
 export const Card = React.memo(function Card({ task, focused, cost }: { task: Task; focused: boolean; cost: number }): React.JSX.Element {
-  const stripShown = useActivityShown(task.id)
+  const barsOn = useAppSelector((s) => s.prefs.activityStrips !== false)
   useRenderCount('Board · Card')
   // (What it shows of the store, slice by slice: another task's activity doesn't re-render it.)
   const dispatch = useDispatch()
@@ -436,12 +436,10 @@ export const Card = React.memo(function Card({ task, focused, cost }: { task: Ta
           </span>
         </div>
       ) : null}
-      {stripShown ? (
-        <Tooltip content={<ActivitySummary taskId={task.id} />} maxWidth={360}>
-          <span style={{ display: 'block', margin: '-3px 0 -2px' }}>
-            <ActivityStrip taskId={task.id} height={3} />
-          </span>
-        </Tooltip>
+      {barsOn && insight?.todos?.length && task.col !== 'done' ? (
+        <span style={{ display: 'block', margin: '-3px 0 -2px' }}>
+          <TodoBar todos={insight.todos} working={task.st === 'working'} height={3} />
+        </span>
       ) : null}
       {menu ? <Menu anchor={menu} items={menuItems()} onClose={() => setMenu(null)} /> : null}
     </div>

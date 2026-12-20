@@ -128,3 +128,9 @@ export function span(ms: number): string {
   if (m < 60) return `${m}m`
   return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
 }
+
+/** Since when the task has been in `st` (its status now): null when that change wasn't recorded. */
+export function sinceOf(list: Change[] | undefined, st: St): number | null {
+  const last = list?.[list.length - 1]
+  return last && last[1] === st ? last[0] : null
+}

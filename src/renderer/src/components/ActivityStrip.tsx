@@ -54,14 +54,3 @@ export function ActivitySummary({ taskId, hours = STRIP_HOURS }: { taskId: strin
     </span>
   )
 }
-
-/** Whether the task's strip shows (on, and its agent did something in the window) - for the space around it. */
-export function useActivityShown(taskId: string, hours = STRIP_HOURS): boolean {
-  const on = useAppSelector((s) => s.prefs.activityStrips !== false)
-  const list = useStatusHistory(taskId)
-  const tick = useTicker(60_000, on && !!list?.length)
-  void tick
-  if (!on) return false
-  const to = Date.now()
-  return summarize(segmentsOf(list, to - hours * 3600_000, to)).any
-}

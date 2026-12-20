@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { clearConvFocus, peekConvFocus, useConvFocusTick } from '../../../lib/convFocus'
 import { Chevron, Menu, type MenuAnchor, type MenuItem } from '../../../components/ui'
 import type { ConvItem, Task } from '@shared/types'
@@ -135,7 +136,8 @@ const EARLIER = 400
  * its answers as formatted text, its thinking, each tool call on a line (click for its change or
  * output), its plans and to-do lists where they happened. The terminal stays where it was, a click away.
  */
-export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }: { task: Task; screen: string[] | null; bottomPad?: number; onShowTerminal: () => void }): React.JSX.Element {
+/** `toolSlot`: where its buttons (find, steps, more) go - the tab's header; without one they float top right. */
+export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal, toolSlot = null }: { task: Task; screen: string[] | null; bottomPad?: number; onShowTerminal: () => void; toolSlot?: HTMLElement | null }): React.JSX.Element {
   const dispatch = useDispatch()
   const files = useFilesMaybe()
   const { conv, loaded } = useConversationState(task)
@@ -366,6 +368,23 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
     ...(first > 0 ? [{ label: `Load the whole conversation (${first} earlier)`, separatorBefore: true, onClick: () => void loadEarlier(true) }] : [])
   ]
 
+  const tools = (
+    <>
+      <TopButton title="Find in the conversation (Ctrl+F)" onClick={() => setFind((f) => (f === null ? '' : null))} on={find !== null}>
+        <circle cx="6" cy="6" r="4" />
+        <path d="M9 9l3.5 3.5" />
+      </TopButton>
+      <TopButton title={hideSteps ? 'Show its steps (each tool call)' : 'Hide its steps - only what was said'} onClick={toggleSteps} on={hideSteps}>
+        <path d="M2.5 4h9M2.5 7h6M2.5 10h9" />
+      </TopButton>
+      <TopButton title="More: copy or save it as Markdown…" onClick={(e) => setMore({ el: e.currentTarget, align: 'end' })}>
+        <circle cx="3.5" cy="7" r=".6" fill="currentColor" />
+        <circle cx="7" cy="7" r=".6" fill="currentColor" />
+        <circle cx="10.5" cy="7" r=".6" fill="currentColor" />
+      </TopButton>
+    </>
+  )
+
   let lastDay = ''
   return (
     <div
@@ -385,22 +404,13 @@ export function ConversationView({ task, screen, bottomPad = 0, onShowTerminal }
       }}
       style={{ position: 'absolute', inset: 0, zIndex: 1, overflowY: 'auto', background: 'var(--bg-app)', outline: 'none' }}
     >
-      {/* Its tools, top right: find, the steps shown or not, export. (Sticky, taking no room.) */}
+      {/* Its tools - find, the steps shown or not, export - in the tab's header (or top right, floating);
+          the find bar top right. (Sticky, taking no room.) */}
+      {toolSlot ? createPortal(tools, toolSlot) : null}
       <div style={{ position: 'sticky', top: 0, height: 0, zIndex: 3 }}>
         <div style={{ position: 'absolute', top: 8, right: 12, display: 'flex', alignItems: 'center', gap: 2 }}>
           {find !== null ? <FindBar scroller={scroller} content={content} rows={rows} query={find} onQuery={setFind} onClose={() => setFind(null)} more={first > 0 ? () => void loadEarlier(true) : null} /> : null}
-          <TopButton title="Find in the conversation (Ctrl+F)" onClick={() => setFind((f) => (f === null ? '' : null))} on={find !== null}>
-            <circle cx="6" cy="6" r="4" />
-            <path d="M9 9l3.5 3.5" />
-          </TopButton>
-          <TopButton title={hideSteps ? 'Show its steps (each tool call)' : 'Hide its steps - only what was said'} onClick={toggleSteps} on={hideSteps}>
-            <path d="M2.5 4h9M2.5 7h6M2.5 10h9" />
-          </TopButton>
-          <TopButton title="More: copy or save it as Markdown…" onClick={(e) => setMore({ el: e.currentTarget, align: 'end' })}>
-            <circle cx="3.5" cy="7" r=".6" fill="currentColor" />
-            <circle cx="7" cy="7" r=".6" fill="currentColor" />
-            <circle cx="10.5" cy="7" r=".6" fill="currentColor" />
-          </TopButton>
+          {toolSlot ? null : tools}
         </div>
       </div>
       {more ? <Menu anchor={more} items={moreItems} width={290} onClose={() => setMore(null)} /> : null}

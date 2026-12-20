@@ -6,7 +6,7 @@ import { shortcut } from '../../../lib/shortcuts'
 import { dragWith } from './EditorArea'
 import type { PanelChrome } from './PanelHeader'
 
-export const VIEW_LABEL: Record<ViewId, string> = { task: 'Task', explorer: 'Explorer', search: 'Search', changes: 'Changes', notes: 'Notes', sessions: 'Sessions', activity: 'Activity' }
+export const VIEW_LABEL: Record<ViewId, string> = { task: 'Task', explorer: 'Explorer', search: 'Search', changes: 'Changes', notes: 'Notes', sessions: 'Sessions', timeline: 'Timeline', activity: 'Activity' }
 const VIEW_KEY: Partial<Record<ViewId, string>> = { explorer: 'ws-files', search: 'search-files', changes: 'ws-changes', notes: 'ws-notes' }
 
 /** The icons down one side (VS Code's activity bar): click to show a view, drag to reorder or to the other side. */
@@ -143,6 +143,12 @@ const ICONS: Record<ViewId, React.ReactNode> = {
       <rect x="2" y="3" width="14" height="12" rx="1.5" />
       <path d="M5.5 7.3 8 9.3l-2.5 2" />
       <path d="M9.5 11.5h3" />
+    </>
+  ),
+  timeline: (
+    <>
+      <circle cx="9" cy="9" r="6.5" />
+      <path d="M9 5.2V9l2.6 1.6" />
     </>
   ),
   activity: <path d="M1.8 9h3l2-5 4 10 2-5h3.4" />

@@ -162,6 +162,7 @@ export function showInWorkspace(taskId: string, what: 'terminal' | 'files' | 'ch
   else if (what === 'files') wsShowView('explorer')
   else if (what === 'changes') wsShowView('changes')
   else if (what === 'notes') wsShowView('notes')
+  else if (what === 'timeline') wsShowView('timeline')
   else wsOpen(taskId, what)
 }
 

@@ -73,7 +73,7 @@ function ViewToggle({ view, onChange, compact }: { view: 'term' | 'conv'; onChan
  * The agent tab's header: how its agent stands (running, stopped, exited), what to do when it isn't
  * running (resume it, a new session), and Terminal | Conversation.
  */
-function AgentHeader({ task, session, view, onView, onResume, resumeLabel, danger }: { task: Task; session: PtyInfo | null; view: 'term' | 'conv'; onView: (v: 'term' | 'conv') => void; onResume: () => void; resumeLabel: string; danger: boolean }): React.JSX.Element {
+function AgentHeader({ task, session, view, onView, onResume, resumeLabel, danger, toolSlot }: { task: Task; session: PtyInfo | null; view: 'term' | 'conv'; onView: (v: 'term' | 'conv') => void; onResume: () => void; resumeLabel: string; danger: boolean; /** Where the conversation puts its buttons (find, steps, more). */ toolSlot: (el: HTMLElement | null) => void }): React.JSX.Element {
   const running = !!session?.running
   // (Narrow - beside other groups: shorter labels, the switch as icons.)
   const ref = useRef<HTMLDivElement>(null)
@@ -107,6 +107,7 @@ function AgentHeader({ task, session, view, onView, onResume, resumeLabel, dange
           </IconButton>
         </span>
       ) : null}
+      <span ref={toolSlot} style={{ display: view === 'conv' && hasConversation(task) ? 'flex' : 'none', alignItems: 'center', gap: 2, flex: 'none' }} />
       {hasConversation(task) ? <ViewToggle view={view} onChange={onView} compact={compact} /> : null}
     </div>
   )
@@ -122,6 +123,7 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
   // by opening this - so this only attaches to a session that exists.
   const [session, setSession] = useState<PtyInfo | null | 'loading'>('loading')
   const [view, setView] = useAgentView()
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null)
   const conv = view === 'conv' && hasConversation(task)
 
   useEffect(() => {
@@ -192,7 +194,7 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
   const resume = (): void => dispatch(failed ? { type: 'ANSWER_TASK', taskId: task.id, answer: 'retry' } : { type: 'RESUME_TASK', taskId: task.id })
   return (
     <>
-      {task.scratch ? null : <AgentHeader task={task} session={session} view={view} onView={setView} onResume={resume} resumeLabel={failed ? 'Send failure back' : session ? `Restart ${agentDef.name}` : `Resume ${agentDef.name}`} danger={failed} />}
+      {task.scratch ? null : <AgentHeader task={task} session={session} view={view} onView={setView} onResume={resume} resumeLabel={failed ? 'Send failure back' : session ? `Restart ${agentDef.name}` : `Resume ${agentDef.name}`} danger={failed} toolSlot={setToolSlot} />}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         {/* (Under the conversation, the terminal stays mounted - hidden, and out of the mouse's way: its own
             layers would otherwise take the wheel and the clicks meant for the conversation.) */}
@@ -202,7 +204,7 @@ export function AgentTab({ task, visible }: { task: Task; visible: boolean }): R
           </div>
         ) : null}
         {conv ? (
-          <ConversationView task={task} screen={screen} bottomPad={composerH} onShowTerminal={() => setView('term')} />
+          <ConversationView task={task} screen={screen} bottomPad={composerH} onShowTerminal={() => setView('term')} toolSlot={task.scratch ? null : toolSlot} />
         ) : !session ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center' }}>
             <div style={{ font: '13px var(--font-ui)', color: 'var(--t3)' }}>{agentDef.name} isn&apos;t running for this task.</div>

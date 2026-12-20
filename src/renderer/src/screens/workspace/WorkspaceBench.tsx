@@ -42,7 +42,9 @@ import { AgentTab, OutputTab, ShellTab } from './terminal/TerminalTabs'
 import { WorkspacePreview, previewPortOf } from './WorkspacePreview'
 import { NotesList, NoteTab } from '../../components/notes/NotesPane'
 import { linkOf, noteMenuItems, noteTitle } from '../../lib/notes'
-import { WorkspaceTimeline } from './WorkspaceTimeline'
+import { TimelineView } from './timeline/TimelineView'
+import { TurnTab } from './timeline/TurnTab'
+import { useCheckpoints, useTurnNames } from './timeline/timeline'
 
 // The last request (wsIntent) a workspace carried out - each is done once.
 let appliedIntent = 0
@@ -137,6 +139,9 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
   const groups = groupsOf(layout.root)
   const focused = groups.find((g) => g.g === layout.focus)
   const showing = focused?.a ?? ''
+  // (Its turns' names, for their tabs.)
+  const turnName = useTurnNames()
+  useCheckpoints(task.id, groups.some((g) => g.tabs.some((t) => t.startsWith('turn:'))))
 
   const meta = (id: TabId): TabMeta | null => {
     if (id === 'agent') return { label: agent || 'Agent', ic: '◆', icColor: 'var(--c-blue)', dot: task.agentKind ? statusColor(task.st) : undefined, tip: task.agentKind ? `${agent} session · ${statusLabel(task) || 'stopped'}` : 'No agent on this task' }
@@ -176,7 +181,8 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       const title = n ? noteTitle(n) || 'Untitled' : 'Note'
       return { label: title, ic: '¶', icColor: n?.pinned ? 'var(--c-pin)' : 'var(--t2)', tip: n ? `${title} · ${linkOf(n, getState().tasks, state.projects).label}` : title }
     }
-    if (id === 'timeline') return { label: 'Timeline', ic: '↺', icColor: 'var(--t2)', tip: 'The agent’s turns - and undoing them' }
+    if (id === 'timeline') return { label: 'Latest turn', ic: '↺', icColor: 'var(--c-blue)', tip: 'The agent’s newest turn - what it changed' }
+    if (id.startsWith('turn:')) return { label: turnName(id.slice(5)) ?? 'Turn', ic: '↺', icColor: 'var(--c-blue)', tip: 'A turn of the agent’s - what it changed' }
     if (isPrTab(id)) {
       const url = id.slice(PR_PREFIX.length)
       const n = url.split('/').pop()
@@ -201,7 +207,8 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
     if (id.startsWith('conflict:')) return changes ? <ConflictTab path={id.slice(9)} /> : noFolder
     if (id === 'preview') return <WorkspacePreview task={task} project={project} />
     if (id.startsWith('note:')) return <NoteTab id={id.slice(5)} onOpen={(n) => wsOpen(task.id, `note:${n}`, gid)} />
-    if (id === 'timeline') return <WorkspaceTimeline task={task} active={visible} />
+    if (id === 'timeline') return <TurnTab task={task} id={null} visible={visible} />
+    if (id.startsWith('turn:')) return <TurnTab task={task} id={id.slice(5)} visible={visible} />
     if (isWebTab(id)) return <WebTab tabId={id} task={task} visible={visible} />
     if (isPrTab(id)) return <PrTab tabId={id} task={task} visible={visible} />
     return null
@@ -286,8 +293,7 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
       }
     })),
     { label: 'Preview', glyph: '◎', glyphColor: 'var(--c-green)', separatorBefore: true, onClick: () => wsOpen(task.id, 'preview', gid) },
-    { label: 'Browser', glyph: '◍', glyphColor: 'var(--c-blue)', onClick: () => openBlankWeb(task.id, gid) },
-    { label: 'Timeline', glyph: '↺', glyphColor: 'var(--t2)', onClick: () => wsOpen(task.id, 'timeline', gid) }
+    { label: 'Browser', glyph: '◍', glyphColor: 'var(--c-blue)', onClick: () => openBlankWeb(task.id, gid) }
   ]
 
   const view = (id: ViewId, chrome: PanelChrome): React.ReactNode => {
@@ -304,6 +310,8 @@ function Bench({ task, project, panels }: { task: Task; project: Project; panels
         return <NotesList task={task} activeId={showing.startsWith('note:') ? showing.slice(5) : null} onOpen={(n) => wsOpen(task.id, `note:${n}`)} header={<PanelHeader title="Notes" chrome={chrome} />} />
       case 'sessions':
         return <SessionsView task={task} layout={layout} chrome={chrome} />
+      case 'timeline':
+        return <TimelineView task={task} chrome={chrome} activeId={showing.startsWith('turn:') ? showing.slice(5) : null} />
       case 'activity':
         return <ActivityView task={task} chrome={chrome} />
     }
